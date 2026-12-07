@@ -220,6 +220,44 @@
 
     </div>
 
+    <!-- ── GARMIN ───────────────────────────────────────────────────
+         Sta nel Profilo e non in dashboard perche' e' manutenzione dei
+         dati, non un gesto quotidiano: si usa per recuperare lo storico
+         e, ogni tanto, per colmare i giorni mancanti.
+         Il pulsante e' volutamente manuale. Una sincronizzazione
+         automatica che sbaglia, sbaglia mentre non guardi: quando questa
+         avra' dimostrato di funzionare si potra' programmare. -->
+    <section class="weight-section" id="garminSection">
+        <h2 class="weight-section-title"><i class="fas fa-rotate"></i> Garmin</h2>
+
+        <div class="garmin-card">
+            <p class="garmin-intro">
+                Scarica <strong>sonno, variabilità cardiaca e frequenza a riposo</strong>
+                dal tuo orologio e li scrive nelle metriche di recupero.
+                Sola lettura: su Garmin non cambia nulla.
+            </p>
+
+            <div class="garmin-range">
+                <label for="garminFrom">Dal</label>
+                <input type="date" id="garminFrom">
+                <label for="garminTo">al</label>
+                <input type="date" id="garminTo">
+            </div>
+
+            <div class="garmin-actions">
+                <button type="button" id="garminSyncBtn" class="btn btn-primary">
+                    <i class="fas fa-rotate"></i> <span>Sincronizza</span>
+                </button>
+                <button type="button" id="garminRecentBtn" class="btn btn-ghost">
+                    Ultimi 7 giorni
+                </button>
+            </div>
+
+            <div id="garminProgress" class="garmin-progress" hidden></div>
+            <div id="garminResult" class="garmin-result" hidden></div>
+        </div>
+    </section>
+
     <!-- ── PESO & PROGRESSI ─────────────────────────────────────── -->
     <section class="weight-section">
         <h2 class="weight-section-title"><i class="fas fa-weight"></i> Peso & Progressi</h2>
@@ -507,6 +545,7 @@
 <script src="/js/weight-tracker.js"></script>
 <script src="/js/danger-zone.js"></script>
 <script src="/js/app-core.js"></script>
+<script src="/js/garmin-sync.js"></script>
 
 </body>
 </html>

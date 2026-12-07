@@ -140,6 +140,12 @@ async function requireAuth(req, res, next) {
     }
 
     req.userId = user.id; // usato dal rate limiter per il conteggio per-utente
+    // Il token dell'utente serve alle rotte che SCRIVONO per suo conto
+    // (la sincronizzazione Garmin): passandolo a PostgREST, le policy RLS
+    // si applicano normalmente e il server non ha bisogno di nessuna
+    // credenziale elevata. Un service_role qui scavalcherebbe le regole
+    // che proteggono una riga dall'altra, per comodita' e basta.
+    req.userToken = token;
     return next();
 
   } catch (err) {
@@ -1422,6 +1428,279 @@ app.get('/api/garmin/ping', requireAuth, async (req, res) => {
 
   report.esito = 'Diagnosi completata. Nessun dato e stato scritto nel database.';
   return res.json(report);
+});
+
+// ─── Garmin: sincronizzazione del recupero e delle zone ───────────────────────
+//
+// COSA SCRIVE, E DOVE
+//   sonno, HRV e FC a riposo -> daily_metrics, una riga per giorno
+//   zone cardio              -> restituite al client, che le mostra
+//
+// COSA NON SCRIVE: le attivita'. Arrivano in un secondo momento, perche'
+// richiedono una chiave di deduplicazione contro le 107 gia' presenti e
+// meritano una revisione a parte.
+//
+// CHI SCRIVE: l'utente stesso. Le chiamate a PostgREST viaggiano con il
+// SUO token, quindi le policy RLS si applicano normalmente e il server
+// non detiene nessuna credenziale elevata.
+//
+// LA FINESTRA E' LIMITATA di proposito. Il recupero dello storico va dal
+// 5 luglio, cioe' circa centocinquanta giorni: sonno e HRV si leggono
+// per intervallo (due chiamate), ma la FC a riposo ha solo un endpoint
+// per singolo giorno, e centocinquanta chiamate in una richiesta sola
+// scadrebbero su Vercel. Il client spezza il periodo e chiama piu' volte,
+// mostrando a che punto e'.
+const GARMIN_SYNC_MAX_GIORNI = 31;
+
+/** Elenco di date 'AAAA-MM-GG' da `da` a `a`, estremi compresi. */
+function garminIntervallo(da, a) {
+  const giorni = [];
+  const fine = new Date(a + 'T12:00:00Z');
+  let d = new Date(da + 'T12:00:00Z');
+  while (d <= fine && giorni.length <= GARMIN_SYNC_MAX_GIORNI) {
+    giorni.push(d.toISOString().slice(0, 10));
+    d = new Date(d.getTime() + 86400000);
+  }
+  return giorni;
+}
+
+/** Secondi -> minuti interi. null resta null: non e' zero. */
+function garminMinuti(secondi) {
+  if (typeof secondi !== 'number' || !Number.isFinite(secondi)) return null;
+  return Math.round(secondi / 60);
+}
+
+/**
+ * Unisce in una mappa per data cio' che arriva dalle tre fonti.
+ * Il risultato e' { 'AAAA-MM-GG': { sleepMinutes, ... } }: una riga per
+ * giorno, pronta per daily_metrics.
+ */
+function garminRaccogliRecupero(sonno, hrv, fcPerGiorno) {
+  const perGiorno = {};
+  const riga = (d) => (perGiorno[d] = perGiorno[d] || { metric_date: d });
+
+  (Array.isArray(sonno) ? sonno : []).forEach(s => {
+    const d = s && s.calendarDate;
+    if (!d) return;
+    const r = riga(d);
+    const tot  = garminMinuti(s.sleepTimeSeconds);
+    const deep = garminMinuti(s.deepSleepSeconds);
+    const rem  = garminMinuti(s.remSleepSeconds);
+    if (tot !== null) r.sleep_minutes = tot;
+    // Il vincolo daily_metrics_sleep_phases_coherent pretende
+    // profondo + REM <= totale. Gli arrotondamenti su tre numeri possono
+    // sforare di un minuto, e il database rifiuterebbe l'intera riga: si
+    // scartano le fasi invece di perdere anche la durata totale.
+    if (deep !== null && rem !== null && tot !== null && (deep + rem) <= tot) {
+      r.sleep_deep_minutes = deep;
+      r.sleep_rem_minutes  = rem;
+    }
+  });
+
+  const sommari = (hrv && Array.isArray(hrv.hrvSummaries)) ? hrv.hrvSummaries : [];
+  sommari.forEach(h => {
+    if (!h || !h.calendarDate) return;
+    // lastNightAvg e' la media della notte, il numero grezzo. weeklyAvg
+    // e' gia' una media di medie: metterlo qui falserebbe la linea di
+    // base che l'app calcola per conto suo.
+    if (typeof h.lastNightAvg === 'number') {
+      riga(h.calendarDate).hrv_rmssd = h.lastNightAvg;
+    }
+  });
+
+  Object.keys(fcPerGiorno || {}).forEach(d => {
+    const v = fcPerGiorno[d];
+    if (typeof v === 'number' && v > 0) riga(d).resting_hr = v;
+  });
+
+  return perGiorno;
+}
+
+/**
+ * Confronta cio' che arriva da Garmin con cio' che c'e' gia'.
+ *
+ * E' LA SCELTA "C": Garmin vince, ma ogni valore cambiato viene
+ * ELENCATO. La colonna source nasce per non sostituire in silenzio un
+ * dato di una provenienza con uno di un'altra, e un aggiornamento che
+ * non dice cosa ha cambiato e' indistinguibile da una perdita.
+ *
+ * Un valore identico non e' un cambiamento e non va segnalato,
+ * altrimenti ogni sincronizzazione produrrebbe un elenco lungo quanto il
+ * periodo e nessuno lo leggerebbe piu'.
+ */
+const GARMIN_CAMPI_RECUPERO = [
+  ['sleep_minutes',      'sonno'],
+  ['sleep_deep_minutes', 'sonno profondo'],
+  ['sleep_rem_minutes',  'sonno REM'],
+  ['hrv_rmssd',          'variabilita'],
+  ['resting_hr',         'FC a riposo']
+];
+
+function garminDifferenze(nuove, esistenti) {
+  const perData = {};
+  (esistenti || []).forEach(r => { perData[r.metric_date] = r; });
+
+  const cambiati = [];
+  Object.keys(nuove).forEach(d => {
+    const vecchia = perData[d];
+    if (!vecchia) return; // riga nuova: non si sta sostituendo niente
+    GARMIN_CAMPI_RECUPERO.forEach(([col, etichetta]) => {
+      const dopo = nuove[d][col];
+      if (dopo === undefined || dopo === null) return;
+      const prima = vecchia[col];
+      if (prima === null || prima === undefined) return; // si riempie un vuoto
+      if (Number(prima) === Number(dopo)) return;        // identico
+      cambiati.push({
+        giorno: d, campo: etichetta,
+        prima: Number(prima), dopo: Number(dopo),
+        scrittoDa: vecchia.source || 'manual'
+      });
+    });
+  });
+  cambiati.sort((a, b) => a.giorno.localeCompare(b.giorno));
+  return cambiati;
+}
+
+app.post('/api/garmin/sync', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'GARMIN_API_KEY non configurata sul server.',
+      comeSiRisolve: 'Vercel -> Settings -> Environment Variables, poi un redeploy.'
+    });
+  }
+
+  const da = String((req.body && req.body.from) || '').slice(0, 10);
+  const a  = String((req.body && req.body.to)   || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(da) || !/^\d{4}-\d{2}-\d{2}$/.test(a) || da > a) {
+    return res.status(400).json({ error: 'Intervallo non valido: servono from e to come AAAA-MM-GG.' });
+  }
+  const giorni = garminIntervallo(da, a);
+  if (giorni.length > GARMIN_SYNC_MAX_GIORNI) {
+    return res.status(400).json({
+      error: `Intervallo troppo lungo: al massimo ${GARMIN_SYNC_MAX_GIORNI} giorni per volta.`
+    });
+  }
+
+  try {
+    // ── 1. Il token ───────────────────────────────────────────────
+    const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null,
+      { method: 'POST', auth: 'ApiKey ' + apiKey });
+    const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+    if (!token) {
+      // LA CHIAVE SCADE, ED E' IL GUASTO PIU' PROBABILE NEL TEMPO.
+      // Dirlo chiaramente vale piu' di qualunque altro messaggio: senza,
+      // ci si accorge mesi dopo che mancano dei giorni.
+      return res.status(502).json({
+        error: 'Garmin non ha accettato la chiave.',
+        comeSiRisolve: 'Di solito significa che la chiave personale e scaduta ' +
+                       'o e stata eliminata. Rigenerala su Garmin Connect ' +
+                       '(Impostazioni -> Chiave API personale), aggiorna ' +
+                       'GARMIN_API_KEY su Vercel e fai un redeploy.',
+        dettaglio: tokenRes.stato
+      });
+    }
+
+    // ── 2. Le tre fonti ───────────────────────────────────────────
+    // Sonno e HRV per intervallo: due chiamate per tutto il periodo.
+    // La FC a riposo ha solo l'endpoint per giorno singolo, quindi una
+    // chiamata al giorno — ed e' il motivo del tetto sul periodo.
+    const [sonnoRes, hrvRes, zoneRes] = await Promise.all([
+      garminCall('/sleep-service/sleep/dailySleepSummariesByDate' +
+                 '?startDate=' + da + '&endDate=' + a, token),
+      garminCall('/hrv-service/hrv/daily/' + da + '/' + a, token),
+      garminCall('/biometric-service/heartRateZones/v2', token)
+    ]);
+
+    const fcPerGiorno = {};
+    for (let i = 0; i < giorni.length; i += 8) {
+      const blocco = giorni.slice(i, i + 8);
+      const esiti = await Promise.all(blocco.map(g =>
+        garminCall('/wellness-service/wellness/dailyHeartRate?date=' + g, token)));
+      esiti.forEach((e, k) => {
+        const d = e._dati;
+        if (e.ok && d && typeof d.restingHeartRate === 'number') {
+          fcPerGiorno[blocco[k]] = d.restingHeartRate;
+        }
+      });
+    }
+
+    const righe = garminRaccogliRecupero(sonnoRes._dati, hrvRes._dati, fcPerGiorno);
+    const date = Object.keys(righe).sort();
+
+    // ── 3. Cosa c'era prima (per dire cosa cambia) ────────────────
+    const intestazioni = {
+      'Authorization': 'Bearer ' + req.userToken,
+      'apikey':        SUPABASE_ANON_KEY,
+      'Content-Type':  'application/json'
+    };
+    const esistentiRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/daily_metrics` +
+      `?select=metric_date,sleep_minutes,sleep_deep_minutes,sleep_rem_minutes,` +
+      `hrv_rmssd,resting_hr,source&metric_date=gte.${da}&metric_date=lte.${a}`,
+      { headers: intestazioni });
+    const esistenti = esistentiRes.ok ? await esistentiRes.json() : [];
+    const cambiati = garminDifferenze(righe, esistenti);
+
+    if (!date.length) {
+      return res.json({
+        periodo: { da, a }, giorniScritti: 0, cambiati: [],
+        nota: 'Garmin non ha dati per questo periodo. Normale per i giorni ' +
+              'in cui non hai indossato l orologio.'
+      });
+    }
+
+    // ── 4. La scrittura ───────────────────────────────────────────
+    // Upsert sul vincolo (user_id, metric_date): i campi non inviati
+    // restano com erano, come gia' fa mergeDay sul client. Verificato
+    // sul database vero prima di scrivere questo codice.
+    const payload = date.map(d => Object.assign(
+      { user_id: req.userId, source: 'garmin', updated_at: new Date().toISOString() },
+      righe[d]));
+
+    const scrivi = await fetch(
+      `${SUPABASE_URL}/rest/v1/daily_metrics?on_conflict=user_id,metric_date`,
+      { method: 'POST',
+        headers: Object.assign({ 'Prefer': 'resolution=merge-duplicates' }, intestazioni),
+        body: JSON.stringify(payload) });
+
+    if (!scrivi.ok) {
+      const testo = await scrivi.text();
+      logErr('Garmin sync: scrittura non riuscita', scrivi.status, testo.slice(0, 300));
+      return res.status(502).json({
+        error: 'Lettura da Garmin riuscita, ma la scrittura nel database no.',
+        comeSiRisolve: scrivi.status === 400 && /source/.test(testo)
+          ? 'Sembra mancare la migrazione 009: senza, la colonna source non ' +
+            'accetta il valore "garmin". Eseguila nel SQL Editor di Supabase.'
+          : 'Il dettaglio e nei log del server.',
+        dettaglio: testo.slice(0, 200)
+      });
+    }
+
+    const zone = (zoneRes.ok && Array.isArray(zoneRes._dati))
+      ? zoneRes._dati.find(z => z && z.sport === 'DEFAULT') || zoneRes._dati[0]
+      : null;
+
+    return res.json({
+      periodo: { da, a },
+      giorniScritti: date.length,
+      conSonno:  date.filter(d => righe[d].sleep_minutes !== undefined).length,
+      conHrv:    date.filter(d => righe[d].hrv_rmssd     !== undefined).length,
+      conFc:     date.filter(d => righe[d].resting_hr    !== undefined).length,
+      cambiati,
+      zone: zone ? {
+        metodo: zone.trainingMethod,
+        fcMax: zone.maxHeartRateUsed,
+        fcRiposo: zone.restingHeartRateUsed,
+        confini: [zone.zone1Floor, zone.zone2Floor, zone.zone3Floor,
+                  zone.zone4Floor, zone.zone5Floor]
+      } : null
+    });
+
+  } catch (err) {
+    logErr('Garmin sync:', err);
+    return res.status(500).json({ error: 'Sincronizzazione non riuscita: ' + err.message });
+  }
 });
 
 // ─── Catch-all ────────────────────────────────────────────────────────────────
