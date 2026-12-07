@@ -223,7 +223,16 @@
 //         + puntini sul calendario (archivio) + contesto IA.
 //   v70 → Cadenza dai file Garmin (TCX/GPX): import, dettaglio, archivio.
 //   v71 → Zone FC personalizzate: confini esatti copiati da Garmin.
-const CACHE_NAME  = 'didio-v71';
+//   v72 → Sincronizzazione Garmin: sonno, variabilità e FC a riposo
+//         scaricati dalla Personal API e scritti in daily_metrics,
+//         con un pulsante nel Profilo. Chiude un buco grosso: il
+//         sonno c'era in 4 giorni su 61, perché era l'unico campo
+//         che non compariva nella finestra di import.
+//         Garmin vince sui valori scritti a mano, ma OGNI
+//         sostituzione viene elencata a schermo. Richiede
+//         migrations/009: senza, la scrittura fallisce dicendo
+//         quale migrazione manca e il resto non cambia.
+const CACHE_NAME  = 'didio-v72';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
