@@ -118,8 +118,20 @@ check('anche ordinando in crescente',
   ['Giorno 1', 'Giorno 2', 'senza data']);
 
 console.log('\n— la dashboard mostra solo il da fare —');
+// Il controllo guarda l'INTENTO — esiste una sola pending(), ed esclude
+// le completate — non la forma esatta dell'espressione.
+//
+// Pretendeva "filter(w => !w.completed)" alla lettera, su una riga sola,
+// ed e' saltato quando 9fe98b0 ha aggiunto gli stati riposo e saltato:
+//     !w.completed && w.status !== 'riposo' && w.status !== 'saltato'
+// Il codice era diventato piu' giusto e il controllo lo segnalava come
+// guasto. Un controllo che si rompe quando il codice MIGLIORA costringe a
+// modificarlo ogni volta, e a furia di modificarlo si smette di leggerlo.
 checkTrue('esiste una sola definizione di "da fare"',
-  /function pending\(\)\s*\{[\s\S]*?filter\(w => !w\.completed\)/.test(DASH));
+  /function pending\(\)\s*\{[\s\S]*?!w\.completed/.test(DASH));
+checkTrue('e continua a escludere le completate',
+  !/function pending\(\)\s*\{[\s\S]*?filter\(w => w\.completed\)/.test(DASH),
+  'invertire il confronto lascerebbe in pagina solo cio che e gia fatto');
 checkTrue('e ogni disegno dell elenco ci passa',
   !/displayWorkouts\(workouts\)/.test(DASH),
   'un solo punto rimasto a passare l elenco completo basta a rimettere le completate in pagina');

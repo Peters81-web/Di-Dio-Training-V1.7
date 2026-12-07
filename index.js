@@ -1094,6 +1094,283 @@ app.get('/api/weather', requireAuth, async (req, res) => {
   return res.status(404).json({ error: 'Nessun dato meteo per quel luogo e orario.' });
 });
 
+// ─── Garmin Connect Personal API — diagnosi ───────────────────────────────────
+//
+// PERCHÉ ESISTE, E PERCHÉ NON SCRIVE NIENTE
+//
+// La Personal API di Garmin (gratuita, personale, in SOLA LETTURA) può
+// sostituire due lavori che oggi si fanno a mano: esportare il file
+// dell'attività da Garmin Connect e caricarlo, e digitare sonno, HRV,
+// VO2max e FC a riposo nella finestra di import.
+//
+// Prima di costruire la sincronizzazione vera serve sapere cosa risponde
+// davvero l'API, e un punto in particolare decide quanto lavoro sia:
+// /download-service/files/activity/{id} restituisce TCX o GPX — che
+// public/js/tcx-import.js sa gia' leggere — oppure solo FIT, che e'
+// binario e richiede un lettore nuovo. Stimarlo senza provarlo
+// significherebbe impostare settimane di lavoro su un'ipotesi.
+//
+// Questo endpoint risponde a quella domanda e non tocca il database. E'
+// una diagnosi, non una funzione: resta utile anche dopo, per capire
+// perche' una sincronizzazione non ha funzionato.
+const GARMIN_API_BASE   = 'https://personal.connectapi.garmin.com';
+const GARMIN_TOKEN_PATH = '/personalapitoken-service/personal-api/personal-api-key/token';
+// Per singola chiamata. Garmin risponde in genere in meno di un secondo:
+// oltre questa soglia qualcosa non va, e meglio dirlo che restare appesi.
+const GARMIN_TIMEOUT_MS = 8000;
+// Tetto complessivo della diagnosi, sotto il limite della funzione su
+// Vercel: se le chiamate si accumulano si interrompe e si riferisce cosa
+// si e' fatto in tempo, invece di far scadere la richiesta senza esito.
+const GARMIN_BUDGET_MS  = 25000;
+
+// I nomi di campo che non vanno mai riportati per intero: il report nasce
+// per essere copiato e incollato, quindi non deve poter contenere una
+// credenziale. Si sorveglia il NOME, non il valore.
+const GARMIN_CAMPI_SEGRETI = /token|secret|password|auth|credential|apikey|api_key|jwt|bearer/i;
+
+/** Data di N giorni fa come 'AAAA-MM-GG' (UTC). */
+function garminDay(giorniFa) {
+  const d = new Date(Date.now() - (giorniFa || 0) * 86400000);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * Descrive la FORMA di una risposta: nomi dei campi e tipi, non il
+ * contenuto. Serve a progettare la traduzione verso le nostre tabelle
+ * senza doversi far incollare interi documenti JSON.
+ *
+ * I numeri e le stringhe corte si riportano per intero di proposito: sono
+ * l'unico modo di capire le UNITA' (un sonno "27000" e' in secondi, "450"
+ * in minuti) e il formato delle date. Sono dati di salute dell'utente, e
+ * l'endpoint risponde solo a lui: la risposta lo dichiara, cosi' chi la
+ * copia altrove sa cosa sta copiando.
+ */
+function garminShape(v, livello) {
+  const l = livello || 0;
+  if (v === null || v === undefined) return 'null';
+  if (Array.isArray(v)) {
+    if (!v.length) return 'array vuoto';
+    return 'array[' + v.length + '] di ' +
+           (l >= 2 ? typeof v[0] : JSON.stringify(garminShape(v[0], l + 1)));
+  }
+  if (typeof v === 'object') {
+    if (l >= 3) return 'oggetto';
+    const campi = Object.keys(v);
+    const out = {};
+    campi.slice(0, 80).forEach(k => {
+      // UN CAMPO CHE SEMBRA UNA CREDENZIALE NON SI RIPORTA MAI.
+      //
+      // La regola generale qui sopra riporta per intero le stringhe fino a
+      // 60 caratteri, per far vedere il formato delle date. Ma la risposta
+      // dello scambio contiene l'access token: se fosse corto finirebbe
+      // nel report, che e' fatto apposta per essere copiato e incollato
+      // altrove. Si maschera per NOME del campo, prima di guardarne il
+      // valore, cosi' vale per qualunque risposta futura.
+      out[k] = GARMIN_CAMPI_SEGRETI.test(k) && typeof v[k] === 'string'
+        ? 'string (' + v[k].length + ' caratteri) [nascosto]'
+        : garminShape(v[k], l + 1);
+    });
+    if (campi.length > 80) out['...'] = 'altri ' + (campi.length - 80) + ' campi';
+    return out;
+  }
+  if (typeof v === 'string') {
+    return v.length <= 60 ? 'string "' + v + '"' : 'string (' + v.length + ' caratteri)';
+  }
+  if (typeof v === 'number') return 'number ' + v;
+  return typeof v;
+}
+
+/**
+ * Una chiamata a Garmin, con esito SEMPRE leggibile.
+ *
+ * Non lancia mai: ogni sonda deve poter fallire da sola senza far cadere
+ * l'intera diagnosi, altrimenti il primo endpoint che non esiste nasconde
+ * tutti gli altri. Il motivo del fallimento viene riportato, non inghiottito.
+ */
+async function garminCall(path, token, opts) {
+  const o = opts || {};
+  const url = GARMIN_API_BASE + path;
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), GARMIN_TIMEOUT_MS);
+  try {
+    const r = await fetch(url, {
+      method: o.method || 'GET',
+      headers: Object.assign(
+        { 'Authorization': token ? ('Bearer ' + token) : o.auth },
+        o.headers || {}),
+      signal: controller.signal
+    });
+    const tipo = r.headers.get('content-type') || '';
+    const esito = { path, stato: r.status, ok: r.ok, contentType: tipo };
+
+    if (o.binario) {
+      const buf = Buffer.from(await r.arrayBuffer());
+      esito.byte = buf.length;
+      esito.formato = garminFormatoFile(buf);
+      // Dei byte non si restituisce NIENTE: serve il formato, non il contenuto.
+      return esito;
+    }
+
+    const testo = await r.text();
+    if (!r.ok) {
+      // Il messaggio d'errore di Garmin e' la cosa piu' utile che ci sia:
+      // troncato, ma non nascosto.
+      esito.errore = testo.slice(0, 300);
+      return esito;
+    }
+    try {
+      const dati = JSON.parse(testo);
+      esito.forma = garminShape(dati);
+      // I dati veri servono a chi chiama (per estrarre il token o un id),
+      // ma NON vanno nel report: il campo si toglie prima di rispondere.
+      // Cosi' si evita di ripetere la stessa chiamata due volte, che su
+      // uno scambio di credenziali sarebbe anche sciocco oltre che lento.
+      Object.defineProperty(esito, '_dati', { value: dati, enumerable: false });
+    } catch (e) {
+      esito.forma = 'risposta non JSON (' + testo.length + ' caratteri)';
+      esito.inizio = testo.slice(0, 120);
+    }
+    return esito;
+  } catch (err) {
+    return { path, ok: false,
+             errore: err.name === 'AbortError' ? 'timeout' : err.message };
+  } finally {
+    clearTimeout(timeout);
+  }
+}
+
+/**
+ * Di che formato e' il file di un'attivita'.
+ *
+ * E' LA DOMANDA DA CUI DIPENDE TUTTO IL RESTO. Si guardano i byte
+ * iniziali invece di fidarsi del content-type, che su questi servizi e'
+ * spesso un generico application/octet-stream.
+ *   FIT -> i byte 8..11 sono ".FIT"
+ *   XML -> comincia con "<?xml" (TCX e GPX sono XML)
+ *   ZIP -> comincia con "PK" (un archivio che contiene il file vero)
+ */
+function garminFormatoFile(buf) {
+  if (buf.length >= 12 && buf.slice(8, 12).toString('latin1') === '.FIT') {
+    return 'FIT (binario, serve un lettore nuovo)';
+  }
+  const inizio = buf.slice(0, 400).toString('utf8');
+  if (inizio.indexOf('<?xml') !== -1 || inizio.trimStart().startsWith('<')) {
+    if (inizio.indexOf('TrainingCenterDatabase') !== -1) {
+      return 'TCX (gia leggibile da tcx-import.js)';
+    }
+    if (inizio.indexOf('<gpx') !== -1) return 'GPX (gia leggibile da tcx-import.js)';
+    return 'XML di tipo non riconosciuto';
+  }
+  if (buf.length >= 2 && buf[0] === 0x50 && buf[1] === 0x4b) {
+    return 'ZIP (archivio: dentro c e il file vero)';
+  }
+  return 'sconosciuto (primi byte: ' + buf.slice(0, 8).toString('hex') + ')';
+}
+
+app.get('/api/garmin/ping', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    // Non e' un guasto: e' una variabile non configurata, e dirlo com'e'
+    // risparmia un'ora di ricerca nel posto sbagliato.
+    return res.status(503).json({
+      error: 'GARMIN_API_KEY non configurata sul server.',
+      comeSiRisolve: 'Vercel -> Settings -> Environment Variables -> ' +
+                     'GARMIN_API_KEY, poi un redeploy (le variabili si ' +
+                     'leggono al deploy, non a ogni richiesta).'
+    });
+  }
+
+  const scadenza = Date.now() + GARMIN_BUDGET_MS;
+  const restaTempo = () => Date.now() < scadenza;
+  const report = {
+    avvertenza: 'Questa risposta contiene i NOMI dei campi e alcuni valori ' +
+                'numerici dei tuoi dati di salute, necessari a capire le unita ' +
+                'di misura. Guardala prima di copiarla altrove.',
+    base: GARMIN_API_BASE,
+    passi: {}
+  };
+
+  // ── 1. Chiave -> token (24 ore, senza refresh) ──────────────────────
+  const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null, {
+    method: 'POST',
+    auth: 'ApiKey ' + apiKey
+  });
+  // Della risposta del token si tiene solo la forma: il token stesso e'
+  // una credenziale e non deve comparire da nessuna parte.
+  report.passi['1_token'] = {
+    stato: tokenRes.stato, ok: tokenRes.ok,
+    forma: tokenRes.forma, errore: tokenRes.errore
+  };
+
+  // Il nome del campo che contiene il token non e' documentato: si prova
+  // con quelli usati di solito e si DICE quale ha funzionato, cosi' la
+  // sincronizzazione vera potra' usarlo senza tirare a indovinare.
+  let token = null;
+  const datiToken = tokenRes._dati;
+  if (datiToken && typeof datiToken === 'object') {
+    const nomi = ['access_token', 'accessToken', 'token', 'value'];
+    const trovato = nomi.find(n => typeof datiToken[n] === 'string' && datiToken[n]);
+    token = trovato ? datiToken[trovato] : null;
+    report.passi['1_token'].campoUsato = trovato || 'NESSUNO DEI NOMI ATTESI';
+  }
+
+  if (!token) {
+    report.esito = 'Scambio chiave -> token non riuscito: la diagnosi si ferma qui.';
+    return res.status(502).json(report);
+  }
+  report.passi['1_token'].tokenOttenuto = true;
+
+  // ── 2. Le attivita' ─────────────────────────────────────────────────
+  const lista = await garminCall(
+    '/activitylist-service/activities/search/activities?start=0&limit=3', token);
+  report.passi['2_elencoAttivita'] = lista;
+
+  // L'id della prima attivita' serve ai due passi seguenti. Si cerca con
+  // prudenza: se la forma e' diversa da quella attesa, si dice e si va avanti.
+  let primoId = null;
+  if (lista.ok && lista._dati) {
+    const d = lista._dati;
+    const arr = Array.isArray(d) ? d : (d.activities || d.activityList || null);
+    if (Array.isArray(arr) && arr.length) {
+      primoId = arr[0].activityId || arr[0].id || null;
+    }
+    report.passi['2_elencoAttivita'].idEstratto =
+      primoId ? 'si' : 'NO: la forma non e quella attesa, vedi sopra';
+  }
+
+  if (primoId && restaTempo()) {
+    report.passi['3_dettaglioAttivita'] =
+      await garminCall('/activity-service/activity/' + primoId, token);
+  }
+
+  // ── 3. LA DOMANDA DA UN MILIONE: in che formato arriva il file? ─────
+  if (primoId && restaTempo()) {
+    report.passi['4_fileAttivita'] =
+      await garminCall('/download-service/files/activity/' + primoId, token,
+                       { binario: true });
+  }
+
+  // ── 4. I dati del risveglio ─────────────────────────────────────────
+  // In parallelo: sono indipendenti, e sommare sette latenze non avrebbe
+  // senso dentro un budget di venticinque secondi.
+  if (restaTempo()) {
+    const da = garminDay(7), a = garminDay(0);
+    const sonde = [
+      ['5_sonno',      '/sleep-service/sleep/dailySleepSummariesByDate?startDate=' + da + '&endDate=' + a],
+      ['6_hrv',        '/hrv-service/hrv/daily/' + da + '/' + a],
+      ['7_vo2max',     '/metrics-service/metrics/maxmet/daily/' + da + '/' + a],
+      ['8_fcRiposo',   '/wellness-service/wellness/dailyHeartRate?date=' + a],
+      ['9_zoneCardio', '/biometric-service/heartRateZones/v2'],
+      ['10_profilo',   '/userprofile-service/userprofile/settings']
+    ];
+    const esiti = await Promise.all(sonde.map(s => garminCall(s[1], token)));
+    sonde.forEach((s, i) => { report.passi[s[0]] = esiti[i]; });
+  }
+
+  report.esito = 'Diagnosi completata. Nessun dato e stato scritto nel database.';
+  return res.json(report);
+});
+
 // ─── Catch-all ────────────────────────────────────────────────────────────────
 // Serve index.html per le rotte sconosciute (comportamento SPA), MA non per i
 // file statici: un .js mancante che risponde "200 + HTML" fa fallire il parse
