@@ -232,7 +232,16 @@
 //         sostituzione viene elencata a schermo. Richiede
 //         migrations/009: senza, la scrittura fallisce dicendo
 //         quale migrazione manca e il resto non cambia.
-const CACHE_NAME  = 'didio-v72';
+//   v73 → "Da Garmin" nelle schede, accanto a "Da file": completa
+//         l'allenamento prendendo l'attività dalla Personal API, senza
+//         esportare nulla. Scegli tu quale attività, così un
+//         abbinamento sbagliato non può finire nello storico.
+//         Arrivano anche tempo in zona e carico GIÀ calcolati da
+//         Garmin; NON arriva la traccia GPS, che sta nel FIT dentro
+//         uno ZIP — per la mappa resta "Da file".
+//         Richiede migrations/010: senza, il completamento funziona
+//         lo stesso e si perde solo il riquadro delle zone.
+const CACHE_NAME  = 'didio-v73';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

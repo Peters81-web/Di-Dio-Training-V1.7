@@ -113,7 +113,9 @@ document.addEventListener('DOMContentLoaded', function () {
   // questa colonna le zone reali e il carico TRIMP non sarebbero
   // consultabili da nessuna parte.
   var PLAN_COLS = ['name', 'activity_type', 'gps_track', 'max_heart_rate',
-                   'temperature', 'weather', 'humidity', 'hr_series', 'cadence_avg'];
+                   'temperature', 'weather', 'humidity', 'hr_series', 'cadence_avg',
+                   // 010: dalle schede completate via Personal API
+                   'garmin_zone_seconds', 'garmin_training_load'];
 
   function isMissingColumnError(err) {
     if (!err) return false;
@@ -462,7 +464,12 @@ document.addEventListener('DOMContentLoaded', function () {
       // Restituisce stringa vuota se manca il profilo o il tracciato:
       // le attività senza cardio non mostrano un riquadro vuoto.
       (window.HrModel
-        ? window.HrModel.zoneBreakdownHtml(plan.hr_series, hrProfile, esc)
+        // Il tracciato ha la precedenza; dove non c'è (scheda completata
+        // da Garmin, non da file) si usano i secondi per zona che Garmin
+        // ha già contato.
+        ? (window.HrModel.zoneBreakdownHtml(plan.hr_series, hrProfile, esc) ||
+           window.HrModel.zoneBreakdownFromSeconds(plan.garmin_zone_seconds,
+             hrProfile, esc, plan.garmin_training_load))
         : '') +
       (c.notes ? '<div class="arc-entry-note">' + esc(c.notes) + '</div>' : '') +
       '</div>';

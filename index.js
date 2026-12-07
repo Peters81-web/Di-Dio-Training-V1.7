@@ -1703,6 +1703,292 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
   }
 });
 
+// ─── Garmin: completare una scheda con un'attivita' ───────────────────────────
+//
+// PERCHE' DUE ROTTE E NON UNA SOLA "SINCRONIZZA TUTTO"
+//   Scaricare tutte le attivita' e abbinarle da sole alle schede
+//   significa indovinare quale corrisponde a quale, fra 107 gia'
+//   presenti. Qui invece sei tu a dire quale scheda e quale attivita':
+//   il problema dei doppioni quasi sparisce, e il gesto e' lo stesso che
+//   fai gia' con "Completa da file", senza il passaggio del file.
+//
+// COSA ARRIVA E COSA NO
+//   Dal JSON: durata, distanza, calorie, frequenze, temperatura, tempo
+//   in zona e carico, gia' calcolati da Garmin.
+//   NON arriva la traccia GPS: quella sta nel FIT dentro uno ZIP. Per la
+//   mappa serve ancora il file .tcx, e il pulsante vecchio resta.
+
+/** Da metri a chilometri, una cifra decimale. */
+function garminKm(metri) {
+  if (typeof metri !== 'number' || !Number.isFinite(metri) || metri <= 0) return null;
+  return Math.round(metri / 100) / 10;
+}
+
+/**
+ * I campi di un'attivita' che servono all'app, dal JSON di Garmin.
+ * Restituisce SOLO cio' che si sa leggere: un campo assente resta null e
+ * non diventa zero, perche' uno zero finto e' peggio di un vuoto.
+ */
+function garminDaAttivita(a) {
+  if (!a || typeof a !== 'object') return null;
+  const n = (v) => (typeof v === 'number' && Number.isFinite(v)) ? v : null;
+
+  const durataSec = n(a.duration);
+  const zone = [null,
+    n(a.hrTimeInZone_1) || 0, n(a.hrTimeInZone_2) || 0, n(a.hrTimeInZone_3) || 0,
+    n(a.hrTimeInZone_4) || 0, n(a.hrTimeInZone_5) || 0];
+  const zoneTotali = zone.slice(1).reduce((s, v) => s + v, 0);
+
+  // La temperatura: Garmin da' minima e massima dell'attivita'. Si usa la
+  // media, perche' la colonna ne vuole una sola e l'estremo direbbe una
+  // cosa piu' precisa ma meno vera della sessione nel suo insieme.
+  const tMin = n(a.minTemperature), tMax = n(a.maxTemperature);
+  const temperatura = (tMin !== null && tMax !== null)
+    ? Math.round(((tMin + tMax) / 2) * 10) / 10
+    : (tMax !== null ? tMax : tMin);
+
+  return {
+    activityId:   n(a.activityId),
+    nome:         typeof a.activityName === 'string' ? a.activityName.slice(0, 120) : null,
+    tipo:         (a.activityType && a.activityType.typeKey) || null,
+    inizioGMT:    typeof a.startTimeGMT === 'string' ? a.startTimeGMT : null,
+    inizioLocale: typeof a.startTimeLocal === 'string' ? a.startTimeLocal : null,
+    durataMin:    durataSec === null ? null : Math.round(durataSec / 60),
+    distanzaKm:   garminKm(n(a.distance)),
+    calorie:      n(a.calories) === null ? null : Math.round(a.calories),
+    fcMedia:      n(a.averageHR) === null ? null : Math.round(a.averageHR),
+    fcMax:        n(a.maxHR)     === null ? null : Math.round(a.maxHR),
+    temperatura,
+    zoneSecondi:  zoneTotali > 0 ? zone : null,
+    carico:       n(a.activityTrainingLoad),
+    passi:        n(a.steps),
+    serie:        n(a.totalSets),
+    ripetizioni:  n(a.totalReps)
+  };
+}
+
+/**
+ * L'istante di inizio come ISO. Garmin manda "2026-12-06 17:52:48" in
+ * GMT, senza fuso: concatenare la Z e' corretto e lo rende inequivocabile.
+ * Senza, new Date() lo interpreterebbe come ora LOCALE del server, che su
+ * Vercel e' UTC per caso e non per garanzia.
+ */
+function garminIstante(att) {
+  const g = att && att.inizioGMT;
+  if (typeof g !== 'string' || !/^\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2}$/.test(g)) return null;
+  const d = new Date(g.replace(' ', 'T') + 'Z');
+  return Number.isNaN(d.getTime()) ? null : d.toISOString();
+}
+
+// Le attivita' di un giorno, per farti scegliere quale.
+app.get('/api/garmin/activities', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: 'GARMIN_API_KEY non configurata sul server.' });
+  }
+  const giorno = String(req.query.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(giorno)) {
+    return res.status(400).json({ error: 'Data non valida: serve AAAA-MM-GG.' });
+  }
+
+  try {
+    const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null,
+      { method: 'POST', auth: 'ApiKey ' + apiKey });
+    const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+    if (!token) {
+      return res.status(502).json({
+        error: 'Garmin non ha accettato la chiave.',
+        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
+                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
+      });
+    }
+
+    // Si chiedono le ultime attivita' e si filtra per giorno LOCALE: e'
+    // quello che l'utente ha in testa. Una corsa delle 00:30 appartiene
+    // alla notte di chi l'ha fatta, non al giorno UTC precedente.
+    const lista = await garminCall(
+      '/activitylist-service/activities/search/activities?start=0&limit=20', token);
+    if (!lista.ok) {
+      return res.status(502).json({ error: 'Elenco attivita non disponibile.',
+                                    dettaglio: lista.stato });
+    }
+    const grezze = Array.isArray(lista._dati) ? lista._dati : [];
+    const delGiorno = grezze
+      .map(garminDaAttivita)
+      .filter(a => a && a.activityId &&
+                   String(a.inizioLocale || '').slice(0, 10) === giorno);
+
+    return res.json({ giorno, attivita: delGiorno });
+  } catch (err) {
+    logErr('Garmin attivita:', err);
+    return res.status(500).json({ error: 'Lettura non riuscita: ' + err.message });
+  }
+});
+
+// Completa UNA scheda con UNA attivita', scelte entrambe dall'utente.
+app.post('/api/garmin/complete', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: 'GARMIN_API_KEY non configurata sul server.' });
+  }
+  const body = req.body || {};
+  const planId = String(body.planId || '');
+  const activityId = Number(body.activityId);
+  const nota = String(body.note || '').slice(0, 2000);
+  if (!/^[0-9a-f-]{36}$/i.test(planId)) {
+    return res.status(400).json({ error: 'Scheda non valida.' });
+  }
+  if (!Number.isFinite(activityId) || activityId <= 0) {
+    return res.status(400).json({ error: 'Attivita non valida.' });
+  }
+
+  const intestazioni = {
+    'Authorization': 'Bearer ' + req.userToken,
+    'apikey':        SUPABASE_ANON_KEY,
+    'Content-Type':  'application/json'
+  };
+
+  try {
+    const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null,
+      { method: 'POST', auth: 'ApiKey ' + apiKey });
+    const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+    if (!token) {
+      return res.status(502).json({
+        error: 'Garmin non ha accettato la chiave.',
+        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
+                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
+      });
+    }
+
+    const dett = await garminCall('/activity-service/activity/' + activityId, token);
+    // Il dettaglio non ripete i campi di riepilogo: per quelli si torna
+    // all'elenco, che e' dove stanno hrTimeInZone e activityTrainingLoad.
+    const lista = await garminCall(
+      '/activitylist-service/activities/search/activities?start=0&limit=20', token);
+    const grezza = (Array.isArray(lista._dati) ? lista._dati : [])
+      .find(x => x && Number(x.activityId) === activityId);
+    if (!grezza) {
+      return res.status(404).json({
+        error: 'Attivita non trovata fra le ultime 20 di Garmin.',
+        comeSiRisolve: 'Se e piu vecchia, completala dal file .tcx come prima.'
+      });
+    }
+    const att = garminDaAttivita(grezza);
+    const quando = garminIstante(att);
+    if (!quando) {
+      return res.status(502).json({ error: 'Garmin non ha dato un orario leggibile.' });
+    }
+
+    // ── Il doppione: se quell'attivita' e' gia' legata a una scheda ──
+    // L'indice unico della 009 lo impedirebbe comunque, ma un messaggio
+    // chiaro vale piu' di un errore del database.
+    const giaRes = await fetch(
+      `${SUPABASE_URL}/rest/v1/workout_plans?select=id,name&garmin_activity_id=eq.${activityId}`,
+      { headers: intestazioni });
+    const gia = giaRes.ok ? await giaRes.json() : [];
+    if (Array.isArray(gia) && gia.length && gia[0].id !== planId) {
+      return res.status(409).json({
+        error: 'Questa attivita e gia stata usata per un altra scheda: "' +
+               String(gia[0].name || '').slice(0, 80) + '".'
+      });
+    }
+
+    // ── La scrittura, con ripiego graduale sulle colonne nuove ──────
+    // garmin_zone_seconds e garmin_training_load vengono dalla 010, che
+    // puo' non essere ancora stata eseguita. In quel caso si riprova
+    // senza, invece di perdere l'intero completamento.
+    const dateOnly = quando.slice(0, 10);
+    const base = {
+      completed: true,
+      completed_at: quando,
+      scheduled_date: dateOnly,
+      garmin_activity_id: activityId
+    };
+    if (att.durataMin   !== null) base.total_duration      = att.durataMin;
+    if (att.fcMedia     !== null) base.average_heart_rate  = att.fcMedia;
+    if (att.fcMax       !== null) base.max_heart_rate      = att.fcMax;
+    if (att.temperatura !== null) base.temperature         = att.temperatura;
+
+    const opzionali = {};
+    if (att.zoneSecondi) opzionali.garmin_zone_seconds  = att.zoneSecondi;
+    if (att.carico !== null) opzionali.garmin_training_load = att.carico;
+
+    const scartate = [];
+    let aggiornata = null;
+    for (let tentativo = 0; tentativo < 4; tentativo++) {
+      const corpo = Object.assign({}, base, opzionali);
+      const r = await fetch(
+        `${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
+        { method: 'PATCH',
+          headers: Object.assign({ 'Prefer': 'return=representation' }, intestazioni),
+          body: JSON.stringify(corpo) });
+      if (r.ok) { aggiornata = await r.json(); break; }
+
+      const testo = await r.text();
+      const mancante = /Could not find the '([^']+)' column/i.exec(testo);
+      const nome = mancante ? mancante[1] : null;
+      if (nome && Object.prototype.hasOwnProperty.call(opzionali, nome)) {
+        delete opzionali[nome];
+        scartate.push(nome);
+        continue;
+      }
+      logErr('Garmin complete: PATCH non riuscita', r.status, testo.slice(0, 300));
+      return res.status(502).json({
+        error: 'Lettura da Garmin riuscita, ma la scheda non e stata aggiornata.',
+        dettaglio: testo.slice(0, 200)
+      });
+    }
+    if (!aggiornata) {
+      return res.status(502).json({ error: 'Aggiornamento della scheda non riuscito.' });
+    }
+
+    // ── Il record di completamento ──────────────────────────────────
+    const comp = {
+      user_id: req.userId,
+      workout_id: planId,
+      completed_at: quando,
+      notes: nota || null
+    };
+    if (att.durataMin  !== null) comp.actual_duration = att.durataMin;
+    if (att.calorie    !== null) comp.calories_burned = att.calorie;
+    if (att.distanzaKm !== null) comp.distance        = att.distanzaKm;
+    if (att.fcMedia    !== null) comp.heart_rate_avg  = att.fcMedia;
+
+    const compRes = await fetch(`${SUPABASE_URL}/rest/v1/completed_workouts`,
+      { method: 'POST', headers: intestazioni, body: JSON.stringify(comp) });
+    if (!compRes.ok) {
+      // La scheda risulterebbe fatta senza il record che la racconta:
+      // si torna indietro invece di lasciare le due tabelle in disaccordo.
+      await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
+        { method: 'PATCH', headers: intestazioni,
+          body: JSON.stringify({ completed: false, completed_at: null,
+                                 garmin_activity_id: null }) });
+      const testo = await compRes.text();
+      logErr('Garmin complete: INSERT non riuscita', compRes.status, testo.slice(0, 300));
+      return res.status(502).json({
+        error: 'Completamento annullato: il record non e stato scritto.',
+        dettaglio: testo.slice(0, 200)
+      });
+    }
+
+    return res.json({
+      ok: true,
+      attivita: att,
+      spostataAl: dateOnly,
+      colonneIgnorate: scartate,
+      nota: scartate.length
+        ? 'Scheda completata, ma ' + scartate.join(' e ') + ' non esistono ancora ' +
+          'nel database: manca la migrazione 010. Il tempo in zona di Garmin non ' +
+          'sara mostrato finche non la esegui.'
+        : null
+    });
+
+  } catch (err) {
+    logErr('Garmin complete:', err);
+    return res.status(500).json({ error: 'Completamento non riuscito: ' + err.message });
+  }
+});
+
 // ─── Catch-all ────────────────────────────────────────────────────────────────
 // Serve index.html per le rotte sconosciute (comportamento SPA), MA non per i
 // file statici: un .js mancante che risponde "200 + HTML" fa fallire il parse
