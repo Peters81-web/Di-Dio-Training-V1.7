@@ -342,7 +342,10 @@ document.addEventListener('DOMContentLoaded', async function() {
         'difficulty', 'objective', 'warmup', 'main_phase', 'cooldown', 'notes',
         'created_at', 'scheduled_date', 'completed', 'completed_at',
         'gps_track', 'max_heart_rate', 'temperature', 'weather', 'humidity', 'source',
-        'hr_series', 'status', 'skip_reason', 'cadence_avg'
+        'hr_series', 'status', 'skip_reason', 'cadence_avg',
+        // 010: tempo in zona e carico come li calcola Garmin, per le
+        // schede completate dalla Personal API invece che da file.
+        'garmin_zone_seconds', 'garmin_training_load'
     ];
 
     function isMissingColumnError(err) {
@@ -771,6 +774,11 @@ document.addEventListener('DOMContentLoaded', async function() {
                         title="Completa caricando il file dell'attività registrata col Garmin">
                     <i class="fas fa-file-import"></i>
                     <span>Da file</span>
+                </button>
+                <button class="btn btn-garmin-api import-btn" onclick="completeFromGarmin('${workout.id}')"
+                        title="Prende l'attività direttamente da Garmin: niente file da esportare">
+                    <i class="fas fa-rotate"></i>
+                    <span>Da Garmin</span>
                 </button>
                 <button class="btn btn-success complete-btn" onclick="completeWorkout('${workout.id}')">
                     <i class="fas fa-check"></i>
@@ -1270,6 +1278,9 @@ document.addEventListener('DOMContentLoaded', async function() {
                     <button class="btn btn-garmin" onclick="completeFromFile('${workout.id}')">
                         <i class="fas fa-file-import"></i> Completa da file
                     </button>
+                    <button class="btn btn-garmin-api" onclick="completeFromGarmin('${workout.id}')">
+                        <i class="fas fa-rotate"></i> Da Garmin
+                    </button>
                     <button class="btn btn-success" onclick="completeWorkout('${workout.id}')">
                         <i class="fas fa-check"></i> A mano
                     </button>`}
@@ -1462,9 +1473,19 @@ document.addEventListener('DOMContentLoaded', async function() {
     // pagine, e due copie avrebbero significato due formule di Karvonen
     // che col tempo divergono.
     function zoneBreakdown(workout) {
-        return window.HrModel
-            ? window.HrModel.zoneBreakdownHtml(workout.hr_series, hrProfile, escapeHtml)
-            : '';
+        if (!window.HrModel) return '';
+        // DUE PROVENIENZE, LO STESSO RIQUADRO.
+        // Completando dal file .tcx arriva il tracciato secondo per
+        // secondo e il tempo in zona lo calcoliamo noi. Completando da
+        // Garmin il tracciato non c'è — sta nel FIT dentro uno ZIP — ma
+        // arrivano i secondi per zona già contati da Garmin.
+        // Il tracciato ha la precedenza: dove c'è, è il dato più ricco.
+        var daTracciato = window.HrModel.zoneBreakdownHtml(
+            workout.hr_series, hrProfile, escapeHtml);
+        if (daTracciato) return daTracciato;
+        return window.HrModel.zoneBreakdownFromSeconds(
+            workout.garmin_zone_seconds, hrProfile, escapeHtml,
+            workout.garmin_training_load);
     }
 
     /**
@@ -2280,6 +2301,16 @@ document.addEventListener('DOMContentLoaded', async function() {
     // Esponi le funzioni che devono essere accessibili dall'HTML
     window.openModal = openModal;
     window.closeModal = closeModal;
+
+    // Due appigli per garmin-complete.js, che vive in un file suo per non
+    // gonfiare ancora questo. Espone il minimo: la scheda da mostrare nel
+    // titolo della finestra e il modo di ricaricare dopo il
+    // completamento. Lasciare che quel file frughi dentro `workouts`
+    // significherebbe legarlo a una variabile interna che puo' cambiare.
+    window.findWorkout = function (id) {
+        return (workouts || []).find(function (w) { return w.id === id; }) || null;
+    };
+    window.dashboardRefresh = function () { loadDashboardData(); };
     
     // ===== AVVIA INIZIALIZZAZIONE =====
     

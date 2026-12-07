@@ -1803,3 +1803,75 @@
 }
 .btn-garmin:hover  { background: #075985; }
 .btn-garmin:active { background: #0c4a6e; }
+
+/* ── "Da Garmin": il pulsante e la finestra di scelta ──────────────
+   Il pulsante sta accanto a "Da file" e non lo sostituisce: da Garmin
+   non arriva la traccia GPS, quindi per le uscite di cui vuoi la mappa
+   il file resta la strada giusta. */
+.btn-garmin-api {
+  background: #fff;
+  border: 1.5px solid #d7dcf5;
+  color: var(--primary-color, #4361ee);
+  font-weight: 600;
+}
+.btn-garmin-api:hover { background: #eef1fe; border-color: var(--primary-color, #4361ee); }
+
+.gc-ov {
+  position: fixed; inset: 0; z-index: 10050;
+  background: rgba(15,23,42,.55);
+  display: flex; align-items: center; justify-content: center;
+  padding: 20px; opacity: 0; transition: opacity .2s ease;
+}
+.gc-ov.is-open { opacity: 1; }
+.gc-dlg {
+  background: #fff; border-radius: 16px; width: 100%; max-width: 480px;
+  display: flex; flex-direction: column;
+  max-height: calc(100vh - 40px); max-height: calc(100dvh - 40px);
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.gc-head {
+  display: flex; align-items: center; gap: .8rem;
+  padding: 18px 22px; border-bottom: 1px solid #e5e7eb; flex-shrink: 0;
+}
+.gc-head i { font-size: 1.3rem; color: var(--primary-color, #4361ee); }
+.gc-head small { display: block; font-size: .7rem; text-transform: uppercase;
+  letter-spacing: .06em; color: #94a3b8; font-weight: 700; }
+.gc-head h3 { margin: .15rem 0 0; font-size: 1rem; color: #1e293b; }
+
+/* min-height:0 e indispensabile: senza, il corpo non scorre e con piu
+   attivita si resta bloccati. Stessa trappola gia vista nella finestra
+   dell'import da file. */
+.gc-body { padding: 16px 22px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.gc-giorno, .gc-note { display: block; font-size: .75rem; font-weight: 700;
+  text-transform: uppercase; letter-spacing: .04em; color: #475569; margin-bottom: 1rem; }
+.gc-giorno input, .gc-note textarea {
+  display: block; width: 100%; margin-top: 6px; padding: 8px 10px;
+  border: 1px solid #cbd5e1; border-radius: 8px;
+  font-family: inherit; font-size: .9rem; font-weight: 400;
+  text-transform: none; letter-spacing: 0; color: #1e293b;
+}
+.gc-lista { display: flex; flex-direction: column; gap: .5rem; margin-bottom: 1rem;
+  font-size: .85rem; color: #64748b; }
+.gc-att {
+  display: grid; grid-template-columns: auto 1fr; gap: .15rem .7rem;
+  text-align: left; width: 100%;
+  padding: .7rem .85rem; border: 1px solid #e2e8f0; border-radius: 10px;
+  background: #fff; cursor: pointer; font-family: inherit;
+}
+.gc-att:hover:not(:disabled) { border-color: var(--primary-color, #4361ee); background: #f8faff; }
+.gc-att:disabled { opacity: .5; cursor: default; }
+.gc-att.is-loading { opacity: .6; }
+.gc-ora { grid-row: span 2; font-size: .95rem; font-weight: 700; color: var(--primary-color, #4361ee); }
+.gc-nome { font-weight: 600; color: #1e293b; font-size: .9rem; }
+.gc-dett { font-size: .78rem; color: #64748b; }
+.gc-vuoto, .gc-errore { font-size: .85rem; line-height: 1.5; margin: 0; }
+.gc-errore { color: #b91c1c; }
+.gc-avviso { display: flex; gap: .45rem; font-size: .78rem; line-height: 1.45;
+  color: #78350f; background: #fffbeb; border: 1px solid #fcd34d;
+  border-radius: 8px; padding: .6rem .7rem; margin: 0; }
+.gc-foot { display: flex; justify-content: flex-end; padding: 14px 22px;
+  background: #f9fafb; border-top: 1px solid #e5e7eb; flex-shrink: 0; }
+.gc-btn { padding: 9px 16px; border-radius: 10px; font-size: .9rem; font-weight: 600;
+  cursor: pointer; border: 1.5px solid transparent; font-family: inherit; }
+.gc-btn--sec { background: #fff; border-color: #e5e7eb; color: #4b5563; }
+

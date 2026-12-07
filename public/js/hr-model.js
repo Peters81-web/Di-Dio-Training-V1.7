@@ -281,7 +281,76 @@
         var tz = timeInZones(data, profile.maxHr, profile.restHr, lowers);
         if (!tz) return '';
         var load = trimp(data, profile.maxHr, profile.restHr);
+
+        return disegnaZone(tz, profile, esc, {
+            load: load,
+            loadEtichetta: 'carico ' + load,
+            loadTitolo: 'Carico di allenamento (TRIMP), stimato da noi dal tracciato cardiaco',
+            nota: 'Dal tracciato cardiaco della sessione, ' + data.length +
+                  ' campioni. Il carico e una nostra stima con il metodo TRIMP: ' +
+                  'Garmin ne calcola uno suo, su un altra scala, quindi i due ' +
+                  'numeri non sono confrontabili.'
+        });
+    }
+
+    /**
+     * Lo stesso riquadro, ma dai secondi GIA' CONTATI da Garmin.
+     *
+     * PERCHE' ESISTE
+     * Completando una scheda dal file .tcx arriva il tracciato secondo
+     * per secondo, e il tempo in zona lo calcoliamo noi. La Personal API
+     * non da' il tracciato — quello sta nel FIT dentro uno ZIP — ma da'
+     * direttamente hrTimeInZone_1..5 e il carico, gia' pronti.
+     *
+     * Senza questa funzione, una scheda completata da Garmin perderebbe
+     * il riquadro che oggi si vede completandola da file: il pulsante
+     * nuovo sarebbe piu' comodo e piu' povero.
+     *
+     * @param {Array} secs  [null, Z1..Z5] in secondi, da garmin_zone_seconds
+     * @param {Object} profile  serve solo per i NOMI e i confini delle zone
+     * @param {number|null} load  activityTrainingLoad, il carico di Garmin
+     */
+    function zoneBreakdownFromSeconds(secs, profile, esc, load) {
+        var data = secs;
+        if (typeof data === 'string') {
+            try { data = JSON.parse(data); } catch (e) { return ''; }
+        }
+        if (!Array.isArray(data) || data.length < 6) return '';
+
+        var tot = 0, pulito = [null];
+        for (var z = 1; z <= 5; z++) {
+            var v = Number(data[z]);
+            v = (isFinite(v) && v > 0) ? v : 0;
+            pulito.push(v);
+            tot += v;
+        }
+        // Tutte le zone a zero: non c'e' niente da disegnare, e un
+        // riquadro vuoto direbbe solo che qualcosa non ha funzionato.
+        if (tot <= 0) return '';
+
+        var pct = [null];
+        for (var k = 1; k <= 5; k++) pct.push(Math.round((pulito[k] / tot) * 100));
+
+        var caricoOk = (typeof load === 'number' && isFinite(load) && load > 0);
+        return disegnaZone({ secs: pulito, pct: pct, total: tot }, profile, esc, {
+            load: caricoOk ? Math.round(load) : null,
+            loadEtichetta: caricoOk ? 'carico Garmin ' + Math.round(load) : '',
+            loadTitolo: 'Carico di allenamento calcolato da Garmin (activityTrainingLoad)',
+            nota: 'Tempo in zona e carico come li ha calcolati Garmin, non ' +
+                  'ricavati da noi. La mappa del percorso non c e: per quella ' +
+                  'serve ancora il file .tcx.'
+        });
+    }
+
+    /**
+     * Il disegno vero e proprio, condiviso dalle due provenienze.
+     * Tenerlo in un posto solo evita che le barre finiscano per essere
+     * diverse a seconda di come la scheda e' stata completata.
+     */
+    function disegnaZone(tz, profile, esc, opt) {
+        var lowers = profile ? validLowers(profile.zoneLowers) : null;
         var e = typeof esc === 'function' ? esc : function (s) { return String(s); };
+        var load = opt.load;
 
         function fmt(s) {
             var m = Math.floor(s / 60), r = Math.round(s % 60);
@@ -312,9 +381,9 @@
         return '<div class="hrz-block">' +
             '<div class="hrz-head">' +
                 '<h4><i class="fas fa-heart-pulse" aria-hidden="true"></i> Tempo in zona</h4>' +
-                (load !== null
-                    ? '<span class="hrz-load" title="Carico di allenamento (TRIMP), stimato da noi: ' +
-                      'non è il valore di Garmin, che non lo espone">carico ' + load + '</span>'
+                (load !== null && load !== undefined
+                    ? '<span class="hrz-load" title="' + e(opt.loadTitolo) + '">' +
+                      e(opt.loadEtichetta) + '</span>'
                     : '') +
             '</div>' + rows +
             '<p class="hrz-note">' +
@@ -322,15 +391,14 @@
               ? 'Zone con i confini che hai copiato da Garmin. '
               : 'Zone calcolate dal tuo profilo (FC max/riposo). Per farle combaciare ' +
                 'con Garmin, copia i confini esatti nel profilo. ') +
-            'Dal tracciato cardiaco della sessione, ' + data.length +
-            ' campioni. Il carico è una nostra stima con il metodo TRIMP: Garmin non ' +
-            'espone il proprio, quindi i due numeri non sono confrontabili.</p>' +
+            e(opt.nota) + '</p>' +
         '</div>';
     }
 
     window.HrModel = {
         ZONES: ZONES,
         zoneBreakdownHtml: zoneBreakdownHtml,
+        zoneBreakdownFromSeconds: zoneBreakdownFromSeconds,
         ageFromBirthdate: ageFromBirthdate,
         estimateMaxHr: estimateMaxHr,
         hrAt: hrAt,
