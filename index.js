@@ -1212,6 +1212,10 @@ async function garminCall(path, token, opts) {
     }
 
     const testo = await r.text();
+    // Il testo grezzo serve a chi chiama (lo scambio del token risponde
+    // con il token NUDO, non dentro un JSON), ma non deve finire nel
+    // report: non enumerabile, quindi JSON.stringify lo salta.
+    Object.defineProperty(esito, '_testo', { value: testo, enumerable: false });
     if (!r.ok) {
       // Il messaggio d'errore di Garmin e' la cosa piu' utile che ci sia:
       // troncato, ma non nascosto.
@@ -1267,6 +1271,49 @@ function garminFormatoFile(buf) {
   return 'sconosciuto (primi byte: ' + buf.slice(0, 8).toString('hex') + ')';
 }
 
+/**
+ * Il token dalla risposta dello scambio. Due forme, entrambe lecite.
+ *
+ * La prima versione di questo codice dava per scontato un JSON con un
+ * campo tipo access_token. Sul servizio vero non e' cosi': lo scambio
+ * risponde 200 con il token NUDO, come testo semplice (circa 1200
+ * caratteri, un JWT). Cercando un campo dentro un JSON inesistente, la
+ * diagnosi si fermava al primo passo pur avendo gia' in mano un token
+ * valido — e il report diceva solo "risposta non JSON", che non bastava
+ * a capirlo.
+ *
+ * Si prova prima il JSON, perche' e' la forma piu' diffusa e potrebbe
+ * comparire piu' avanti; poi il corpo cosi' com'e'. Si restituisce anche
+ * COME e' stato trovato, perche' la sincronizzazione vera non debba
+ * tirare a indovinare una seconda volta.
+ *
+ * Non ritorna mai il token dentro `come`: quel campo finisce nel report.
+ */
+function garminEstraiToken(dati, testo) {
+  if (dati && typeof dati === 'object' && !Array.isArray(dati)) {
+    const nomi = ['access_token', 'accessToken', 'token', 'value'];
+    const trovato = nomi.find(n => typeof dati[n] === 'string' && dati[n]);
+    return trovato
+      ? { token: dati[trovato], come: 'campo JSON "' + trovato + '"' }
+      : { token: null, come: 'JSON senza nessuno dei nomi attesi' };
+  }
+  if (typeof testo === 'string') {
+    const grezzo = testo.trim();
+    // Un token non contiene spazi ne' a capo. Se ne contiene, quella non
+    // e' una credenziale ma una pagina d'errore travestita da 200, e
+    // usarla produrrebbe un fallimento incomprensibile due passi dopo.
+    const plausibile = grezzo.length >= 20 && grezzo.length <= 4000 &&
+                       !/\s/.test(grezzo);
+    return {
+      token: plausibile ? grezzo : null,
+      come: plausibile ? 'corpo della risposta, testo semplice'
+                       : 'risposta non JSON e non utilizzabile come token',
+      lunghezza: grezzo.length
+    };
+  }
+  return { token: null, come: 'nessuna risposta leggibile' };
+}
+
 app.get('/api/garmin/ping', requireAuth, async (req, res) => {
   const apiKey = process.env.GARMIN_API_KEY;
   if (!apiKey) {
@@ -1302,17 +1349,23 @@ app.get('/api/garmin/ping', requireAuth, async (req, res) => {
     forma: tokenRes.forma, errore: tokenRes.errore
   };
 
-  // Il nome del campo che contiene il token non e' documentato: si prova
-  // con quelli usati di solito e si DICE quale ha funzionato, cosi' la
-  // sincronizzazione vera potra' usarlo senza tirare a indovinare.
-  let token = null;
-  const datiToken = tokenRes._dati;
-  if (datiToken && typeof datiToken === 'object') {
-    const nomi = ['access_token', 'accessToken', 'token', 'value'];
-    const trovato = nomi.find(n => typeof datiToken[n] === 'string' && datiToken[n]);
-    token = trovato ? datiToken[trovato] : null;
-    report.passi['1_token'].campoUsato = trovato || 'NESSUNO DEI NOMI ATTESI';
-  }
+  // COME ARRIVA IL TOKEN: due forme, entrambe lecite.
+  //
+  // La prima versione di questo codice dava per scontato un JSON con un
+  // campo tipo access_token. Sul servizio vero non e' cosi': lo scambio
+  // risponde 200 con il token NUDO, come testo semplice (circa 1200
+  // caratteri, un JWT). Cercando un campo in un JSON inesistente la
+  // diagnosi si fermava al primo passo, pur avendo gia' in mano un token
+  // valido.
+  //
+  // Si prova prima il JSON, perche' e' la forma piu' comune e potrebbe
+  // comparire in futuro; se non e' JSON si usa il corpo cosi' com'e'. In
+  // entrambi i casi il report dice QUALE strada e' stata presa e la
+  // lunghezza, mai il contenuto.
+  const estratto = garminEstraiToken(tokenRes._dati, tokenRes._testo);
+  const token = estratto.token;
+  report.passi['1_token'].come = estratto.come;
+  if (estratto.lunghezza) report.passi['1_token'].lunghezza = estratto.lunghezza;
 
   if (!token) {
     report.esito = 'Scambio chiave -> token non riuscito: la diagnosi si ferma qui.';

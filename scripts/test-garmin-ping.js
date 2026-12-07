@@ -73,7 +73,8 @@ const mod = new Function(
   bodyOf(SRC, 'garminShape') + '\n' +
   bodyOf(SRC, 'garminFormatoFile') + '\n' +
   bodyOf(SRC, 'garminDay') + '\n' +
-  'return { garminShape, garminFormatoFile, garminDay };')();
+  bodyOf(SRC, 'garminEstraiToken') + '\n' +
+  'return { garminShape, garminFormatoFile, garminDay, garminEstraiToken };')();
 
 console.log('\n— la credenziale non esce mai dal server —');
 const conToken = mod.garminShape({ access_token: 'abc123', expires_in: 86400 });
@@ -94,6 +95,42 @@ checkTrue('ma i campi normali restano leggibili',
 checkTrue('e i numeri pure',
   JSON.stringify(mod.garminShape({ sleepTimeSeconds: 27000 })).includes('27000'),
   'e l unico modo di distinguere secondi da minuti');
+
+console.log('\n— il token arriva NUDO, non dentro un JSON —');
+// Trovato sul servizio vero: lo scambio risponde 200 con il token come
+// testo semplice, circa 1200 caratteri. La prima versione cercava un
+// campo access_token, non lo trovava, e la diagnosi si fermava al primo
+// passo pur avendo gia' in mano un token valido.
+const jwt = 'eyJhbGciOi' + 'x'.repeat(1172);
+const daTesto = mod.garminEstraiToken(null, jwt);
+check('il corpo in chiaro viene accettato', daTesto.token, jwt);
+check('e il report dice come', daTesto.come, 'corpo della risposta, testo semplice');
+check('con la lunghezza, non il contenuto', daTesto.lunghezza, 1182);
+checkTrue('"come" non contiene mai il token',
+  !JSON.stringify({ come: daTesto.come, lunghezza: daTesto.lunghezza }).includes(jwt.slice(0, 40)),
+  'quel campo finisce dritto nel report');
+check('gli spazi intorno si tolgono',
+  mod.garminEstraiToken(null, '\n  ' + jwt + '  \n').token, jwt);
+
+checkTrue('una pagina d errore travestita da 200 viene RIFIUTATA',
+  mod.garminEstraiToken(null, '<html><body>Service Unavailable</body></html>').token === null,
+  'usarla produrrebbe un fallimento incomprensibile due passi dopo');
+checkTrue('e una stringa troppo corta pure',
+  mod.garminEstraiToken(null, 'ok').token === null);
+
+console.log('  — ma se un giorno diventasse JSON, funziona lo stesso —');
+check('access_token',
+  mod.garminEstraiToken({ access_token: 'abc12345678901234567890' }, null).come,
+  'campo JSON "access_token"');
+check('accessToken',
+  mod.garminEstraiToken({ accessToken: 'abc12345678901234567890' }, null).come,
+  'campo JSON "accessToken"');
+check('un JSON senza i nomi attesi lo dichiara',
+  mod.garminEstraiToken({ qualcosaltro: 1 }, null).come,
+  'JSON senza nessuno dei nomi attesi');
+checkTrue('e il testo grezzo non viaggia nel report',
+  /Object\.defineProperty\(esito, '_testo', \{ value: testo, enumerable: false \}\)/.test(SRC),
+  'per lo scambio quel testo E la credenziale');
 
 console.log('\n— il formato del file: la domanda da cui dipende tutto —');
 const fit = Buffer.concat([Buffer.alloc(8), Buffer.from('.FIT')]);
