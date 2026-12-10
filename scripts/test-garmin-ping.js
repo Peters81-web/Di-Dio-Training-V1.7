@@ -68,8 +68,12 @@ const ROTTA = senzaCommenti(
 
 // Le funzioni pure, eseguite davvero.
 const SEG = /const GARMIN_CAMPI_SEGRETI = [^;]+;/.exec(SRC);
+// garminShape maschera anche le coordinate (vedi test-garmin-traccia.js):
+// senza questa costante la funzione gira ma lancia alla prima posizione,
+// e il guasto sembrerebbe suo invece che di questo caricamento.
+const POS = /const GARMIN_CAMPI_POSIZIONE = [^;]+;/.exec(SRC);
 const mod = new Function(
-  (SEG ? SEG[0] : '') + '\n' +
+  (SEG ? SEG[0] : '') + '\n' + (POS ? POS[0] : '') + '\n' +
   bodyOf(SRC, 'garminShape') + '\n' +
   bodyOf(SRC, 'garminFormatoFile') + '\n' +
   bodyOf(SRC, 'garminDay') + '\n' +

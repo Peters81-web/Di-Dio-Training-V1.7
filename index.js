@@ -1134,6 +1134,13 @@ const GARMIN_BUDGET_MS  = 25000;
 // credenziale. Si sorveglia il NOME, non il valore.
 const GARMIN_CAMPI_SEGRETI = /token|secret|password|auth|credential|apikey|api_key|jwt|bearer/i;
 
+// E i nomi che contengono una POSIZIONE. Non sono credenziali, ma il
+// punto di partenza di una corsa e' l'indirizzo di casa, e la regola
+// generale riporta i numeri per intero per far vedere le unita'. Del
+// valore non serve niente: serve sapere SE c'e', e quello lo dice
+// comunque il 'null' quando manca.
+const GARMIN_CAMPI_POSIZIONE = /^(lat|lon|lng)$|latitude|longitude/i;
+
 /** Data di N giorni fa come 'AAAA-MM-GG' (UTC). */
 function garminDay(giorniFa) {
   const d = new Date(Date.now() - (giorniFa || 0) * 86400000);
@@ -1172,9 +1179,14 @@ function garminShape(v, livello) {
       // nel report, che e' fatto apposta per essere copiato e incollato
       // altrove. Si maschera per NOME del campo, prima di guardarne il
       // valore, cosi' vale per qualunque risposta futura.
-      out[k] = GARMIN_CAMPI_SEGRETI.test(k) && typeof v[k] === 'string'
-        ? 'string (' + v[k].length + ' caratteri) [nascosto]'
-        : garminShape(v[k], l + 1);
+      if (GARMIN_CAMPI_SEGRETI.test(k) && typeof v[k] === 'string') {
+        out[k] = 'string (' + v[k].length + ' caratteri) [nascosto]';
+      } else if (GARMIN_CAMPI_POSIZIONE.test(k) && typeof v[k] === 'number') {
+        // Presente, e tanto basta: il numero sarebbe un luogo.
+        out[k] = 'number [coordinata, nascosta]';
+      } else {
+        out[k] = garminShape(v[k], l + 1);
+      }
     });
     if (campi.length > 80) out['...'] = 'altri ' + (campi.length - 80) + ' campi';
     return out;
@@ -1211,9 +1223,9 @@ async function garminCall(path, token, opts) {
 
     if (o.binario) {
       const buf = Buffer.from(await r.arrayBuffer());
-      esito.byte = buf.length;
-      esito.formato = garminFormatoFile(buf);
-      // Dei byte non si restituisce NIENTE: serve il formato, non il contenuto.
+      // Dei byte non si restituisce NIENTE: servono formato, conteggi e
+      // nomi, non il contenuto (ne' le coordinate che contiene).
+      Object.assign(esito, garminIspezionaFile(buf));
       return esito;
     }
 
@@ -1275,6 +1287,139 @@ function garminFormatoFile(buf) {
     return 'ZIP (archivio: dentro c e il file vero)';
   }
   return 'sconosciuto (primi byte: ' + buf.slice(0, 8).toString('hex') + ')';
+}
+
+/**
+ * L'INDICE di un archivio ZIP: i nomi dei file che contiene, non il
+ * contenuto.
+ *
+ * Serve a una domanda sola. La diagnosi del 7 dicembre ha stabilito che
+ * /download-service/files/activity/{id} risponde con uno ZIP, e li' si
+ * era fermata: "dentro c'e' il file vero" senza dire QUALE. Se dentro
+ * c'e' un .fit serve un lettore binario nuovo (settimane); se c'e' un
+ * .tcx o un .gpx, il lettore ce l'abbiamo gia' e basta scompattare.
+ * Sono due preventivi incomparabili, e distinguerli costa quaranta righe.
+ *
+ * Si legge l'indice centrale e non si scompatta niente: i nomi e le
+ * dimensioni bastano, e un archivio malformato deve poter essere
+ * descritto invece di far cadere la diagnosi.
+ */
+function garminZipVoci(buf) {
+  const EOCD = 0x06054b50; // fine dell'indice centrale
+  const CEN  = 0x02014b50; // una voce dell'indice centrale
+  if (buf.length < 22) return 'troppo corto per essere un archivio';
+
+  // L'indice si cerca dalla CODA: il commento finale ha lunghezza
+  // variabile, quindi la firma non sta a un offset fisso. 66000 byte
+  // sono il massimo che quel commento puo' occupare.
+  let fine = -1;
+  const limite = Math.max(0, buf.length - 66000);
+  for (let i = buf.length - 22; i >= limite; i--) {
+    if (buf.readUInt32LE(i) === EOCD) { fine = i; break; }
+  }
+  if (fine < 0) return 'archivio senza indice leggibile';
+
+  const quante = buf.readUInt16LE(fine + 10);
+  let p = buf.readUInt32LE(fine + 16);
+  const voci = [];
+  for (let k = 0; k < quante && k < 50; k++) {
+    if (p + 46 > buf.length || buf.readUInt32LE(p) !== CEN) break;
+    const lNome = buf.readUInt16LE(p + 28);
+    voci.push({
+      nome: buf.toString('utf8', p + 46, p + 46 + lNome),
+      byteCompressi:   buf.readUInt32LE(p + 20),
+      byteScompattati: buf.readUInt32LE(p + 24)
+    });
+    // nome + campo extra + commento: la voce successiva comincia dopo.
+    p += 46 + lNome + buf.readUInt16LE(p + 30) + buf.readUInt16LE(p + 32);
+  }
+  return voci.length ? voci : 'indice presente ma illeggibile';
+}
+
+/**
+ * Cosa c'e' DENTRO un file scaricato, al livello di dettaglio che serve
+ * a decidere se e' utilizzabile.
+ *
+ * Il formato da solo non basta piu'. Un 200 con una pagina d'errore
+ * dentro e' XML a tutti gli effetti, e la domanda vera non e' "e' XML"
+ * ma "ci sono punti con coordinate": e' quello che distingue un export
+ * valido da un rifiuto travestito da successo.
+ *
+ * Si contano i punti e si dice SE le coordinate ci sono. Non si
+ * riporta nemmeno una coordinata: il punto di partenza di una corsa e'
+ * l'indirizzo di casa, e questo report nasce per essere copiato altrove.
+ */
+function garminIspezionaFile(buf) {
+  const out = { byte: buf.length, formato: garminFormatoFile(buf) };
+
+  if (out.formato.startsWith('ZIP')) {
+    out.dentroLArchivio = garminZipVoci(buf);
+    return out;
+  }
+  if (/^(TCX|GPX|XML)/.test(out.formato)) {
+    // Un'ora di registrazione sta in pochi MB; oltre, si guarda l'inizio
+    // e si DICHIARA di averlo fatto, invece di contare su una parte del
+    // file facendo credere che sia il totale.
+    const TETTO = 8 * 1024 * 1024;
+    const t = buf.toString('utf8', 0, Math.min(buf.length, TETTO));
+    if (buf.length > TETTO) out.lettoSolo = TETTO + ' byte su ' + buf.length;
+    out.puntiTcx = (t.match(/<Trackpoint[\s>]/g) || []).length;
+    out.puntiGpx = (t.match(/<trkpt[\s>]/g) || []).length;
+    out.haCoordinate = /<LatitudeDegrees>|\slat\s*=\s*"/.test(t);
+  }
+  return out;
+}
+
+/**
+ * DOVE sta la traccia nella risposta di /activity-service/activity/{id}/details.
+ *
+ * E' la via meno costosa delle tre, se e' aperta: la traccia arriverebbe
+ * in JSON, senza scompattare archivi ne' leggere formati binari. Ma
+ * Garmin l'ha spostata fra le versioni dell'API, quindi si provano le
+ * forme viste finora invece di darne per buona una.
+ *
+ * Se nessuna c'e', si guarda la seconda possibilita': le coordinate come
+ * due COLONNE dentro activityDetailMetrics, dichiarate in
+ * metricDescriptors. In quel caso i nomi delle colonne disponibili sono
+ * la cosa piu' utile da riportare, perche' dicono cosa si potrebbe
+ * ricavare oltre alla posizione.
+ *
+ * Riporta NOMI di campo e CONTEGGI. Mai una coordinata.
+ */
+function garminTracciaDaDettaglio(d) {
+  const forme = [
+    ['geoPolylineDTO.polyline', d && d.geoPolylineDTO && d.geoPolylineDTO.polyline],
+    ['geoPolyline.polyline',    d && d.geoPolyline    && d.geoPolyline.polyline],
+    ['polyline',                d && d.polyline]
+  ];
+  const trovata = forme.find(f => Array.isArray(f[1]) && f[1].length);
+
+  if (trovata) {
+    const p0 = trovata[1][0];
+    const oggetto = p0 && typeof p0 === 'object' && !Array.isArray(p0);
+    return {
+      dove: trovata[0],
+      punti: trovata[1].length,
+      campiDiUnPunto: oggetto ? Object.keys(p0).slice(0, 20)
+                              : (Array.isArray(p0) ? 'array[' + p0.length + ']' : typeof p0),
+      coordinateLeggibili: oggetto &&
+        [p0.lat, p0.latitude].some(x => typeof x === 'number') &&
+        [p0.lon, p0.lng, p0.longitude].some(x => typeof x === 'number')
+    };
+  }
+
+  const desc = d && d.metricDescriptors;
+  if (Array.isArray(desc)) {
+    const chiavi = desc.map(x => x && (x.key || x.metricsKey)).filter(Boolean);
+    const geo = chiavi.filter(k => /latitude|longitude/i.test(k));
+    return geo.length
+      ? { dove: 'metricDescriptors + activityDetailMetrics',
+          colonne: geo,
+          campioni: Array.isArray(d.activityDetailMetrics)
+            ? d.activityDetailMetrics.length : null }
+      : { dove: null, chiaviDisponibili: chiavi.slice(0, 40) };
+  }
+  return { dove: null };
 }
 
 /**
@@ -1424,6 +1569,154 @@ app.get('/api/garmin/ping', requireAuth, async (req, res) => {
     ];
     const esiti = await Promise.all(sonde.map(s => garminCall(s[1], token)));
     sonde.forEach((s, i) => { report.passi[s[0]] = esiti[i]; });
+  }
+
+  report.esito = 'Diagnosi completata. Nessun dato e stato scritto nel database.';
+  return res.json(report);
+});
+
+// ─── Garmin: la traccia GPS esiste da qualche parte? ──────────────────────────
+//
+// PERCHE' ESISTE QUESTA SECONDA DIAGNOSI
+//
+// "Da Garmin" completa una scheda ma non porta la mappa, e la finestra lo
+// dice. La diagnosi del 7 dicembre si era fermata un passo prima della
+// risposta: /download-service/files/activity/{id} risponde con uno ZIP,
+// e "dentro c'e' il file vero" senza dire quale.
+//
+// Da quel punto si diramano tre strade di costo molto diverso, e nessuna
+// e' deducibile a tavolino:
+//
+//   1. /activity-service/activity/{id}/details — la traccia in JSON. Se
+//      e' aperta, il lavoro e' qualche decina di righe e arriva anche la
+//      serie cardiaca completa, quindi le zone per TRIMP: "Da Garmin"
+//      diventerebbe migliore di "Da file", non un suo ripiego.
+//   2. /download-service/export/tcx|gpx/activity/{id} — il file XML.
+//      public/js/tcx-import.js legge GIA' entrambi i formati, provati su
+//      file veri: il server farebbe da tramite e il browser il resto.
+//   3. Lo ZIP con un .fit dentro. Formato binario, lettore da scrivere:
+//      un ordine di grandezza in piu' delle altre due.
+//
+// Impostare settimane di lavoro sull'ipotesi sbagliata costa molto piu'
+// di questa chiamata. Come l'altra diagnosi, NON TOCCA IL DATABASE.
+//
+// COSA NON RIPORTA: nemmeno una coordinata. Il punto di partenza di una
+// corsa e' l'indirizzo di casa, e questo report nasce per essere
+// copiato e incollato. Si riportano conteggi e nomi di campo.
+app.get('/api/garmin/ping-traccia', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({
+      error: 'GARMIN_API_KEY non e configurata su questo ambiente.',
+      comeSiRisolve: 'Vercel > Settings > Environment Variables, poi redeploy.'
+    });
+  }
+
+  const avvio = Date.now();
+  const restaTempo = () => (Date.now() - avvio) < GARMIN_BUDGET_MS;
+  const report = { quando: new Date().toISOString(), base: GARMIN_API_BASE,
+                   nota: 'Nessuna coordinata viene riportata, di proposito.',
+                   passi: {} };
+
+  // ── 1. Token ────────────────────────────────────────────────────────
+  const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null,
+                                    { method: 'POST', auth: 'ApiKey ' + apiKey });
+  report.passi['1_token'] = tokenRes;
+  const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+  if (!token) {
+    report.esito = 'Scambio chiave -> token non riuscito: la diagnosi si ferma qui.';
+    return res.status(502).json(report);
+  }
+  report.passi['1_token'].tokenOttenuto = true;
+
+  // ── 2. Un'attivita' CON GPS ─────────────────────────────────────────
+  // L'ultima attivita' in assoluto puo' essere una seduta di pesi, che
+  // non ha traccia per sua natura: provare le vie su quella direbbe
+  // "niente coordinate" per il motivo sbagliato. Si cerca la piu'
+  // recente che dichiari una posizione di partenza.
+  let id = req.query.activityId ? String(req.query.activityId).replace(/\D/g, '') : null;
+  if (!id) {
+    const lista = await garminCall(
+      '/activitylist-service/activities/search/activities?start=0&limit=20', token);
+    report.passi['2_sceltaAttivita'] = { stato: lista.stato, ok: lista.ok };
+    const d = lista._dati;
+    const arr = Array.isArray(d) ? d : (d && (d.activities || d.activityList)) || [];
+    const conGps = arr.find(a => a && (a.hasPolyline === true || a.startLatitude != null));
+    if (conGps) {
+      id = String(conGps.activityId || conGps.id || '');
+      report.passi['2_sceltaAttivita'].scelta = {
+        // L'id non e' un segreto: serve a ripetere la sonda sulla stessa
+        // attivita'. Il nome e il tipo dicono se la scelta e' sensata.
+        activityId: id,
+        tipo: conGps.activityType && conGps.activityType.typeKey,
+        distanzaMetri: conGps.distance,
+        suQuanteEsaminate: arr.length
+      };
+    } else {
+      report.passi['2_sceltaAttivita'].scelta = null;
+      report.esito = arr.length
+        ? 'Nessuna delle ultime ' + arr.length + ' attivita dichiara una posizione: ' +
+          'prova con ?activityId=<id di una corsa o di un giro in bici>.'
+        : 'Elenco attivita non leggibile: vedi /api/garmin/ping.';
+      return res.json(report);
+    }
+  }
+
+  // ── 3. Le tre vie, in parallelo ─────────────────────────────────────
+  // Sono indipendenti e su uno stesso host: sommare quattro latenze
+  // dentro un budget di venticinque secondi non avrebbe senso.
+  if (!restaTempo()) {
+    report.esito = 'Tempo esaurito prima delle sonde: riprova.';
+    return res.json(report);
+  }
+  const sonde = [
+    ['3_dettaglioConTraccia',
+     '/activity-service/activity/' + id + '/details?maxChartSize=200&maxPolylineSize=1000',
+     {}],
+    ['4_esportTcx', '/download-service/export/tcx/activity/' + id, { binario: true }],
+    ['5_esportGpx', '/download-service/export/gpx/activity/' + id, { binario: true }],
+    ['6_fileOriginale', '/download-service/files/activity/' + id, { binario: true }]
+  ];
+  const esiti = await Promise.all(sonde.map(s => garminCall(s[1], token, s[2])));
+  sonde.forEach((s, i) => { report.passi[s[0]] = esiti[i]; });
+
+  // Della risposta JSON del dettaglio interessa una cosa sola, e
+  // garminShape non ci arriva: si fermerebbe prima dei campi di un punto.
+  const dett = esiti[0];
+  if (dett.ok && dett._dati) report.passi['3_dettaglioConTraccia'].traccia =
+    garminTracciaDaDettaglio(dett._dati);
+
+  // ── 4. Il verdetto ──────────────────────────────────────────────────
+  // Il report completo serve a me; questa riga serve a te.
+  const tr  = report.passi['3_dettaglioConTraccia'].traccia;
+  const tcx = report.passi['4_esportTcx'];
+  const gpx = report.passi['5_esportGpx'];
+  const zip = report.passi['6_fileOriginale'];
+  const xmlBuono = p => p && p.ok && p.haCoordinate &&
+                        ((p.puntiTcx || 0) + (p.puntiGpx || 0)) > 0;
+  const nelloZip = Array.isArray(zip && zip.dentroLArchivio)
+    ? zip.dentroLArchivio.map(v => v.nome).join(' ') : '';
+
+  if (tr && tr.dove && tr.coordinateLeggibili) {
+    report.verdetto = 'VIA 1 APERTA: la traccia arriva in JSON da ' + tr.dove +
+      ' (' + tr.punti + ' punti). E la via meno costosa: niente formati nuovi.';
+  } else if (tr && tr.dove === 'metricDescriptors + activityDetailMetrics') {
+    report.verdetto = 'VIA 1 APERTA in forma di colonne (' + tr.colonne.join(', ') +
+      '): la traccia si ricompone da activityDetailMetrics.';
+  } else if (xmlBuono(tcx)) {
+    report.verdetto = 'VIA 2 APERTA: l export TCX risponde con una traccia vera. ' +
+      'tcx-import.js lo legge gia: il server fa da tramite, il browser il resto.';
+  } else if (xmlBuono(gpx)) {
+    report.verdetto = 'VIA 2 APERTA con il GPX: stesso discorso, il parser c e gia.';
+  } else if (/\.(tcx|gpx)$/i.test(nelloZip)) {
+    report.verdetto = 'VIA 3, ma lieve: dentro l archivio c e un file che sappiamo ' +
+      'gia leggere (' + nelloZip + '). Serve solo scompattarlo.';
+  } else if (/\.fit$/i.test(nelloZip)) {
+    report.verdetto = 'SOLO VIA 3: dentro l archivio c e un .fit (' + nelloZip +
+      '), formato binario. Serve un lettore nuovo: e la strada piu lunga.';
+  } else {
+    report.verdetto = 'NESSUNA VIA CHIARA: leggi gli stati qui sopra. ' +
+      'Se sono tutti 403, la Personal API non espone questi servizi.';
   }
 
   report.esito = 'Diagnosi completata. Nessun dato e stato scritto nel database.';
