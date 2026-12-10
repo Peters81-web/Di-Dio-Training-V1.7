@@ -258,7 +258,35 @@
 //         pesi non descriverebbe nessuna delle due.
 //         Il tipo di Garmin viene tradotto nei sei che il database
 //         accetta: 'strength_training' faceva rifiutare la riga intera.
-const CACHE_NAME  = 'didio-v75';
+//   v76 → Recupero muscolare: la fatica si SOMMA. Prima contava solo
+//         l'ultima sessione per muscolo, e siccome una corsetta leggera
+//         dopo una seduta dura pesa meno, le ore di recupero previste
+//         SCENDEVANO: l'allenamento in più alzava il recupero. Ora ogni
+//         uscita lascia un residuo che si esaurisce, e il recupero è
+//         cento meno la somma dei residui. Gli allenamenti a meno di
+//         un'ora di stacco contano come una uscita sola, perché tre
+//         corse di fila sono una uscita spezzata dall'orologio.
+//         Sui dati del 9 dicembre: gambe a 24h passano da 45% a 26%.
+//   v77 → Recupero muscolare: i muscoli si leggono dagli ESERCIZI, nel
+//         corpo della scheda, non da pezzi di parola nel titolo. La
+//         seduta dell'8 dicembre risultava «gambe, braccia, core»:
+//         gambe perché il titolo diceva «gambe risparmiate», braccia
+//         perché «arm» sta dentro «rispARMiate», e la schiena mancava
+//         benché fosse tutta trazioni e rematore. Ora: petto, schiena,
+//         braccia, core. Le parole anatomiche valgono solo nel titolo
+//         (dove dichiarano l'intenzione) e solo se non negate; nel
+//         corpo sono indicazioni tecniche, «gambe ferme», non bersagli.
+//   v78 → La FC a riposo misurata da Garmin arriva finalmente al calcolo
+//         delle zone. Il profilo ce l'ha vuota, ma daily_metrics ha
+//         venti notti fra 50 e 56: se ne prende la MEDIANA (53) e le
+//         zone passano da «percentuale della FC massima» a Karvonen
+//         sulla riserva cardiaca. Un valore scritto a mano nel profilo
+//         ha sempre la precedenza.
+//         ATTENZIONE: cambia i confini di TUTTE le zone, quindi anche i
+//         riquadri «tempo in zona» degli allenamenti passati e il TRIMP.
+//         I numeri vecchi non erano sbagliati, erano calcolati con il
+//         metodo meno preciso.
+const CACHE_NAME  = 'didio-v78';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

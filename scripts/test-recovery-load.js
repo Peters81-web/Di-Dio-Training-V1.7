@@ -151,6 +151,208 @@ const veryShort = R.sessionLoad(
     workout_plans: { hr_series: seg(0, 300, 118) } }, HR);
 checkTrue('mai sotto 0,4', veryShort.factor >= 0.4);
 
+// ─── LA FATICA SI SOMMA ───────────────────────────────────────────────
+//
+// IL CASO VERO, del 9 dicembre 2026. Tre corse in quarantaquattro
+// minuti: Z1/Z2 alle 14:35, 3×800 VO2max alle 14:52 (68% del tempo in
+// Z4-Z5) e dieci minuti alle 15:19.
+//
+// Contando solo l'ultima sessione, la VO2max spariva dal calcolo — e
+// siccome la corsetta finale pesa MENO, le ore di recupero previste
+// scendevano da 68,7 a 53,7. A ventiquattr'ore il pannello mostrava 45%
+// invece di 36%: l'allenamento in più ALZAVA il recupero.
+//
+// Il controllo che conta e' l'ultimo di questa sezione: aggiungere un
+// allenamento non puo' MAI far salire il recupero.
+
+function oreFa(h) { return new Date(Date.now() - h * 3600000).toISOString(); }
+function corsa(oreFaIniziata, minuti, bpm) {
+  return { completed_at: oreFa(oreFaIniziata), actual_duration: minuti,
+           heart_rate_avg: bpm,
+           workout_plans: { name: 'Corsa', objective: '', activity_type: 'running' } };
+}
+function gambe(lista) {
+  return R.calcRecoveryStatus(lista, HR).find(r => r.id === 'gambe');
+}
+
+console.log('\n— le sessioni ravvicinate sono UNA uscita —');
+// Con maxHr 180 e riposo 53 (Karvonen): <129 Z1, <142 Z2, <155 Z3,
+// <167 Z4, oltre Z5.
+const DURA   = corsa(24.45, 20, 160); // Z4 → 1,4, come la VO2max vera
+const LEGGERA = corsa(24.00, 10, 135); // Z2 → 0,7, la corsetta dopo
+
+const uscite = R.raggruppaUscite([
+  { ts: Date.now() - 24.45 * 3600000, minuti: 20, zoneFactor: 1.4, zone: 4 },
+  { ts: Date.now() - 24.00 * 3600000, minuti: 10, zoneFactor: 0.7, zone: 2 }
+]);
+check('due corse a sette minuti di distanza fanno una uscita', uscite.length, 1);
+check('con la durata SOMMATA', uscite[0].minuti, 30);
+near('e l intensita media pesata sulla durata',
+     R.caricoUscita(uscite[0]).zoneFactor, (1.4 * 20 + 0.7 * 10) / 30, 0.001);
+checkTrue('la durata si somma PRIMA della crescita sotto-lineare',
+  R.caricoUscita(uscite[0]).factor > 1.4 * R.durationFactor(20) * 0.5);
+
+const lontane = R.raggruppaUscite([
+  { ts: Date.now() - 48 * 3600000, minuti: 30, zoneFactor: 1.0, zone: 3 },
+  { ts: Date.now() - 24 * 3600000, minuti: 30, zoneFactor: 1.0, zone: 3 }
+]);
+check('a ventiquattro ore di distanza restano due uscite', lontane.length, 2);
+check('la soglia e di un ora', R.BOUT_GAP_MIN, 60);
+
+console.log('\n— il recupero e cento meno la fatica che resta —');
+const solaDura = gambe([DURA]);
+const entrambe = gambe([DURA, LEGGERA]);
+const soloLeggera = gambe([LEGGERA]);
+
+checkTrue('una sola uscita da ancora una percentuale sensata',
+  solaDura.pct > 0 && solaDura.pct < 100);
+checkTrue('e la formula di prima: ore trascorse su ore necessarie',
+  Math.abs(solaDura.pct - Math.round(solaDura.hoursAgo / solaDura.hoursNeeded * 100)) <= 1);
+
+// QUESTO E' IL CONTROLLO CHE PRIMA FALLIVA.
+checkTrue('AGGIUNGERE un allenamento non alza MAI il recupero',
+  entrambe.pct <= solaDura.pct,
+  'prima la corsetta finale cancellava la VO2max e portava 36% a 45%');
+checkTrue('e la VO2max continua a pesare, invece di sparire',
+  entrambe.pct < soloLeggera.pct,
+  'contava solo l ultima: la seduta piu dura della settimana era ignorata');
+checkTrue('le due sessioni risultano una uscita sola',
+  entrambe.uscite === 1 && entrambe.sessioni === 2,
+  'sommarle come due stimoli distinti sarebbe l errore opposto');
+
+console.log('\n— uscite di giorni diversi si sommano —');
+const ieri   = corsa(24, 45, 150);
+const avanti = corsa(60, 45, 150);
+const unaSola = gambe([ieri]);
+const dueGiorni = gambe([ieri, avanti]);
+check('restano due uscite', dueGiorni.uscite, 2);
+checkTrue('e la piu vecchia pesa ancora', dueGiorni.pct < unaSola.pct);
+checkTrue('ma meno della recente',
+  (unaSola.pct - dueGiorni.pct) < unaSola.pct,
+  'il residuo si esaurisce col tempo, non resta intero');
+
+console.log('\n— i limiti —');
+const tante = gambe([corsa(1, 90, 165), corsa(30, 90, 165), corsa(50, 90, 165)]);
+checkTrue('con molta fatica accumulata non si scende sotto zero', tante.pct >= 0);
+check('e lo stato e "stanco"', tante.state, 'fatigued');
+const maiAllenato = R.calcRecoveryStatus([corsa(10, 30, 140)], HR)
+  .find(r => r.id === 'petto');
+check('un muscolo mai allenato resta riposato', maiAllenato.state, 'rested');
+check('e non mostra una percentuale', maiAllenato.hoursAgo, null);
+// Il residuo non puo' andare SOTTO zero. Senza questo limite, un
+// allenamento ormai smaltito non peserebbe zero: peserebbe in negativo,
+// cioe' regalerebbe recupero agli altri, e piu' e' vecchio piu' ne
+// regalerebbe. Allenarsi sette giorni fa ti farebbe risultare fresco
+// oggi.
+const vecchia = corsa(150, 10, 120);  // leggera e lontanissima: gia smaltita
+const recente = corsa(6, 60, 160);    // dura e vicina
+checkTrue('un allenamento gia smaltito non REGALA recupero',
+  gambe([recente, vecchia]).pct <= gambe([recente]).pct,
+  'un residuo negativo cancellerebbe la fatica di quelli recenti');
+
+const futuro = gambe([corsa(-5, 45, 150)]);
+checkTrue('un orario nel futuro non crea fatica inesistente',
+  futuro.pct >= 0 && futuro.pct <= 100,
+  'un residuo maggiore di uno sarebbe fatica che non e mai stata fatta');
+const vuoto = R.calcRecoveryStatus([], HR);
+check('senza allenamenti sono tutti riposati',
+      vuoto.every(r => r.state === 'rested'), true);
+check('e il conteggio resta a zero', vuoto.coverage.total, 0);
+
+// ─── QUALI MUSCOLI, DAL TESTO DELLA SCHEDA ────────────────────────────
+//
+// IL CASO VERO, la seduta dell'8 dicembre 2026. Il vecchio confronto
+// "la stringa contiene" produceva gambe, braccia, core:
+//   gambe   perche' il titolo dice che le gambe erano RISPARMIATE;
+//   braccia perche' "arm" sta dentro risp-ARM-iate;
+//   schiena MAI, benche' la seduta fosse trazioni e rematore.
+// Tre errori su una sessione sola.
+
+const FORZA_8DIC = { workout_plans: {
+  activity_type: 'gym',
+  name: '8 Dicembre – Forza in casa: parte alta, core e trazioni ' +
+        '(si ripete la scheda, gambe risparmiate)',
+  objective: "Ripetere la scheda dell'1/12, come hai chiesto. Le tenute da 15\" " +
+             'ci sono ma vanno pulite, gli scapular vanno migliorati e le ' +
+             'negative calano da 5" a 4".',
+  main_phase: 'BLOCCO A – TRAZIONI A SERIE (recupero 2\'). 1) Scapular pull-up ' +
+              '3 x 6, tenuta 2" in basso con le spalle. Gomiti sempre tesi. ' +
+              '2) Tenuta in alto 3 x 12-15". 3) Negative 3 x 3 in 5". ' +
+              'BLOCCO B – circuito: rematore con manubrio 12-15 kg 10 per lato ' +
+              '(schiena piatta, gomito verso il fianco); push-up 8-12 ' +
+              '(corpo in linea); dip alle parallele 5-8 (spalle basse, ' +
+              'gambe ferme).' } };
+
+console.log('\n— i muscoli si leggono dagli esercizi, non dalle parole —');
+const m8 = R.musclesFromWorkout(FORZA_8DIC).sort();
+checkTrue('la SCHIENA c e: trazioni, scapular, rematore',
+  m8.indexOf('schiena') !== -1,
+  'prima mancava, ed era il muscolo principale della seduta');
+checkTrue('il PETTO c e: push-up e dip',  m8.indexOf('petto') !== -1);
+checkTrue('il CORE c e: lo dice il titolo', m8.indexOf('core') !== -1);
+checkTrue('le GAMBE no: il titolo dice che erano risparmiate',
+  m8.indexOf('gambe') === -1,
+  'una scheda che dichiara di EVITARLE le registrava come allenate');
+
+console.log('\n— le due trappole, una per verso —');
+check('"arm" non si trova dentro "risparmiate"',
+      R.normalizzaTesto('gambe risparmiate').indexOf(' arm'), -1);
+// E il confronto deve cercarlo a INIZIO PAROLA: una seduta che nomina
+// "risparmiate" ma non tocca le braccia non deve risultare di braccia.
+// Un prefisso cercato in mezzo a una parola: "tirate" (alzate/tirate,
+// spalle) sta dentro "ritirate", che in una scheda ci finisce davvero.
+check('un prefisso non si fa trovare in mezzo a una parola',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Core', objective: '',
+        main_phase: 'plank 3 x 40" — le scapole non vanno ritirate' } }).sort(),
+      ['core']);
+check('una seduta con "risparmiate" e senza esercizi di braccia non le registra',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Forza: gambe risparmiate', objective: '',
+        main_phase: 'plank 3 x 40" e crunch 3 x 15' } }).sort(),
+      ['core']);
+checkTrue('e nemmeno "leg" dentro "leggera"',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Seduta leggera', objective: '',
+    main_phase: 'curl con manubri e plank' } }).indexOf('gambe') === -1,
+  'e la ragione per cui le parole corte si cercano INTERE');
+checkTrue('"gambe ferme" nel corpo della scheda e una indicazione tecnica',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Trazioni', objective: '',
+    main_phase: 'dip alle parallele (spalle basse, gambe ferme)' } })
+    .indexOf('gambe') === -1,
+  'nel corpo le parole anatomiche sono quasi sempre correzioni di postura');
+checkTrue('ma "gambe" nel TITOLO e una dichiarazione, e vale',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Forza gambe', objective: '', main_phase: 'tre blocchi' } })
+    .indexOf('gambe') !== -1);
+
+console.log('\n— le negazioni —');
+checkTrue('"senza gambe" nega',   R.negata(R.normalizzaTesto('oggi senza gambe'), 'gambe'));
+checkTrue('"niente braccia" nega', R.negata(R.normalizzaTesto('niente braccia'), 'braccia'));
+checkTrue('"gambe risparmiate" nega',
+  R.negata(R.normalizzaTesto('gambe risparmiate'), 'gambe'));
+check('"forza gambe" NON nega', R.negata(R.normalizzaTesto('forza gambe'), 'gambe'), false);
+check('e se compare due volte, una sola non negata basta',
+      R.negata(R.normalizzaTesto('gambe risparmiate ma poi squat gambe pesanti'), 'gambe'),
+      false);
+
+console.log('\n— quello che gia funzionava non cambia —');
+check('una corsa resta gambe e core',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'running' } }).sort(),
+      ['core', 'gambe']);
+check('una seduta senza niente di riconoscibile resta completa',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Allenamento', objective: '', main_phase: 'come da programma' } }).length,
+      6);
+check('lo yoga resta core e schiena',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'yoga' } }).sort(),
+      ['core', 'schiena']);
+checkTrue('e il corpo della scheda viene chiesto al database',
+  fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'fase3-features.js'), 'utf8')
+    .indexOf('workout_plans(name, objective, main_phase, activity_type') !== -1,
+  'senza, gli esercizi non arriverebbero mai al calcolo');
+
 console.log('\n' + (fail === 0
   ? `  Tutti i ${pass} controlli del peso sul recupero superati.`
   : `  ${fail} FALLITI su ${pass + fail}.`));

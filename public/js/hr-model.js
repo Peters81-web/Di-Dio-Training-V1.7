@@ -30,6 +30,19 @@
         return m.indexOf('could not find') !== -1 && m.indexOf('column') !== -1;
     }
 
+    // E la tabella intera, per daily_metrics (migrazione 007): se non è
+    // stata eseguita, l'assenza non è un guasto ed è giusto tacere. Un
+    // errore VERO — rete, permessi — deve invece restare visibile, o si
+    // smetterebbe di usare Karvonen senza che nessuno sappia perché.
+    // Stessa funzione di public/js/daily-metrics.js, stessi codici.
+    function isMissingTableError(err) {
+        if (!err) return false;
+        if (err.code === 'PGRST205' || err.code === '42P01') return true;
+        var m = String(err.message || '').toLowerCase();
+        if (m.indexOf('could not find the table') !== -1) return true;
+        return m.indexOf('relation') !== -1 && m.indexOf('does not exist') !== -1;
+    }
+
     function ageFromBirthdate(birthdate) {
         if (!birthdate) return null;
         var bd = new Date(String(birthdate).slice(0, 10));
@@ -224,10 +237,67 @@
                 age: age,
                 maxHr: maxHr,
                 restHr: row.resting_heart_rate > 0 ? row.resting_heart_rate : null,
+                restIsMeasured: row.resting_heart_rate > 0,
                 maxIsMeasured: measured,
                 // Confini personalizzati copiati da Garmin (o null)
                 zoneLowers: validLowers(row.hr_zone_lowers)
             };
+        }
+
+        /**
+         * La FC a riposo che l'orologio misura ogni notte, quando nel
+         * profilo non c'è.
+         *
+         * PERCHÉ SERVE: senza, le zone si calcolano come percentuale
+         * della FC massima; con, si usa Karvonen sulla riserva cardiaca,
+         * che è più aderente. Il dato c'è già — la sincronizzazione lo
+         * scrive in daily_metrics ogni giorno — ma non arrivava fin qui:
+         * il pannello del recupero mostrava "FC RIPOSO 50 bpm" in alto e
+         * sotto calcolava come se non la conoscesse.
+         *
+         * PERCHÉ LA MEDIANA E NON L'ULTIMA: la FC a riposo oscilla di
+         * qualche battito da una notte all'altra, e una notte storta
+         * sposterebbe TUTTI i confini di zona. La mediana di un mese è
+         * una linea di base, che è quello che serve qui; e resta un
+         * ripiego, perché un valore scritto a mano nel profilo ha
+         * sempre la precedenza.
+         */
+        function baseDaDiario(prof) {
+            if (prof.restHr) return Promise.resolve(prof);
+            var da = new Date(Date.now() - 30 * 86400000).toISOString().slice(0, 10);
+            return sc.from('daily_metrics')
+                .select('resting_hr').eq('user_id', userId)
+                .gte('metric_date', da).not('resting_hr', 'is', null)
+                .then(function (r) {
+                    // Senza la migrazione 007 si resta com'era: le zone
+                    // sulla percentuale del massimo funzionano, solo con
+                    // meno precisione. Ma un errore VERO va detto, o si
+                    // smetterebbe di usare Karvonen in silenzio.
+                    if (r.error) {
+                        if (isMissingTableError(r.error)) {
+                            console.warn('HR: tabella "daily_metrics" non presente, ' +
+                                'eseguire migrations/007-daily-metrics.sql. Zone ' +
+                                'sulla percentuale della FC massima.');
+                        } else {
+                            console.warn('HR: lettura della FC a riposo non riuscita.',
+                                         r.error);
+                        }
+                        return prof;
+                    }
+                    if (!Array.isArray(r.data) || !r.data.length) return prof;
+                    var v = r.data.map(function (x) { return x.resting_hr; })
+                                  .filter(function (x) { return x > 25 && x < 120; })
+                                  .sort(function (a, b) { return a - b; });
+                    if (!v.length) return prof;
+                    var mid = Math.floor(v.length / 2);
+                    prof.restHr = v.length % 2
+                        ? v[mid]
+                        : Math.round((v[mid - 1] + v[mid]) / 2);
+                    prof.restIsMeasured = false;
+                    prof.restGiorni = v.length;
+                    return prof;
+                })
+                .catch(function () { return prof; });
         }
 
         // hr_zone_lowers arriva dalla migrazione add_hr_zone_lowers: se manca,
@@ -246,6 +316,7 @@
                 return sc.from('profiles').select('birthdate').eq('id', userId).single()
                     .then(function (r2) { return apply(r2.error ? null : r2.data); });
             })
+            .then(baseDaDiario)
             .catch(function () { return apply(null); });
     }
 
