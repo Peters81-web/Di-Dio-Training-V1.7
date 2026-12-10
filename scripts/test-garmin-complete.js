@@ -74,14 +74,17 @@ const COMPLETA = senzaCommenti(SRC.slice(iComp, SRC.indexOf('\n});', iComp) + 4)
 const iList = SRC.indexOf("app.get('/api/garmin/activities'");
 const ELENCO = senzaCommenti(SRC.slice(iList, SRC.indexOf('\n});', iList) + 4));
 
-const KMAX = /const GARMIN_MAX_PUNTI = \d+;/.exec(SRC);
+const KMAX  = /const GARMIN_MAX_PUNTI = \d+;/.exec(SRC);
+const KTIPI = /const GARMIN_TIPI = \{[\s\S]*?\n\};/.exec(SRC);
 const srv = new Function(
-  (KMAX ? KMAX[0] : '') + '\n' +
+  (KMAX ? KMAX[0] : '') + '\n' + (KTIPI ? KTIPI[0] : '') + '\n' +
   bodyOf(SRC, 'garminKm') + bodyOf(SRC, 'garminDaAttivita') + bodyOf(SRC, 'garminIstante') +
   bodyOf(SRC, 'garminCampiona') + bodyOf(SRC, 'garminTracciaGps') +
-  bodyOf(SRC, 'garminSerieCardiaca') +
+  bodyOf(SRC, 'garminSerieCardiaca') + bodyOf(SRC, 'garminTipoApp') +
+  bodyOf(SRC, 'garminRiassunto') +
   'return { garminKm, garminDaAttivita, garminIstante, garminCampiona, ' +
-  'garminTracciaGps, garminSerieCardiaca, GARMIN_MAX_PUNTI };')();
+  'garminTracciaGps, garminSerieCardiaca, garminTipoApp, garminRiassunto, ' +
+  'GARMIN_MAX_PUNTI, GARMIN_TIPI };')();
 
 // L'attivita' VERA letta nella diagnosi del 7 dicembre.
 const VERA = {
@@ -161,8 +164,14 @@ checkTrue('e il carico di Garmin si distingue dal nostro TRIMP',
 console.log('\n— le due tabelle restano d accordo —');
 checkTrue('si scrive prima la scheda, poi il completamento',
   COMPLETA.indexOf('workout_plans?id=eq.') < COMPLETA.indexOf('rest/v1/completed_workouts'));
+// Si guardano i TRE campi che devono tornare indietro, ciascuno per
+// conto suo. La versione precedente pretendeva che fossero scritti di
+// fila in quell'ordine, e il controllo e' caduto appena ne e' stato
+// aggiunto un quarto (status) in mezzo — un fallimento che non
+// corrispondeva a nessun guasto.
+const RIPIEGO = /completed: false[\s\S]{0,200}?garmin_activity_id: null/.exec(COMPLETA);
 checkTrue('e se il secondo fallisce si torna indietro',
-  /completed: false, completed_at: null,\s*\n?\s*garmin_activity_id: null/.test(COMPLETA),
+  !!RIPIEGO && /completed_at: null/.test(RIPIEGO[0]),
   'altrimenti la scheda risulterebbe fatta senza il record che la racconta');
 checkTrue('dicendolo',
   /Completamento annullato/.test(COMPLETA));
@@ -337,6 +346,101 @@ checkTrue('non si avvisa per una seduta di pesi senza traccia',
 checkTrue('ma si avvisa se la frequenza c era e il tracciato no',
   /!serieFc && att\.fcMedia !== null/.test(COMPLETA));
 
+console.log('\n— piu di una attivita nello stesso giorno —');
+// I SEI VALORI che il database accetta davvero, letti dal vincolo
+// workout_plans_activity_type_check il 10 dicembre. Scrivere fuori da
+// questa lista non produce un campo strano: fa RIFIUTARE l'intera riga,
+// quindi l'attivita' non verrebbe importata affatto.
+const TIPI_AMMESSI = ['running', 'gym', 'yoga', 'cycling', 'mobility', 'walking'];
+
+check('running resta running',             srv.garminTipoApp('running'), 'running');
+check('strength_training diventa gym',     srv.garminTipoApp('strength_training'), 'gym');
+checkTrue('e non resta strength_training',
+  srv.garminTipoApp('strength_training') !== 'strength_training',
+  'il vincolo rifiuterebbe la riga INTERA, e l attivita sarebbe persa');
+check('indoor_cycling diventa cycling',    srv.garminTipoApp('indoor_cycling'), 'cycling');
+check('hiking diventa walking',            srv.garminTipoApp('hiking'), 'walking');
+check('trail_running diventa running',     srv.garminTipoApp('trail_running'), 'running');
+check('pilates diventa mobility',          srv.garminTipoApp('pilates'), 'mobility');
+check('una chiave sconosciuta che contiene "run" si colloca comunque',
+      srv.garminTipoApp('ultra_run_something'), 'running');
+check('e una del tutto ignota non blocca l import',
+      srv.garminTipoApp('padel'), 'gym');
+check('e nemmeno un tipo assente',         srv.garminTipoApp(null), 'gym');
+checkTrue('NESSUNA traduzione esce dai sei valori ammessi',
+  Object.keys(srv.GARMIN_TIPI).concat(
+    ['padel', 'swimming', null, undefined, '', 'cose_mai_viste', 'YOGA', 'Running'])
+    .every(k => TIPI_AMMESSI.indexOf(srv.garminTipoApp(k)) !== -1),
+  'basta un valore fuori lista perche la scheda non venga creata');
+checkTrue('e la tabella di traduzione punta solo a quei sei',
+  Object.keys(srv.GARMIN_TIPI).every(
+    k => TIPI_AMMESSI.indexOf(srv.GARMIN_TIPI[k]) !== -1));
+
+const riass = srv.garminRiassunto(srv.garminDaAttivita(VERA));
+checkTrue('il riepilogo di main_phase non e vuoto: la colonna e NOT NULL',
+  typeof riass === 'string' && riass.length > 10, riass);
+checkTrue('e dice da dove viene', /Garmin/.test(riass));
+check('anche di un attivita senza nessun dato', srv.garminRiassunto({
+  durataMin: null, distanzaKm: null, fcMedia: null, fcMax: null, calorie: null
+}), 'Importata da Garmin.');
+
+checkTrue('la rotta accetta una scheda NUOVA, oltre a una esistente',
+  /body\.nuova === true/.test(COMPLETA) && /if \(!nuova && !\/\^\[0-9a-f-\]/.test(COMPLETA),
+  'la seconda attivita del giorno non ha una scheda a cui attaccarsi');
+checkTrue('la crea coi soli campi obbligatori, e la riempie il PATCH',
+  /objective:/.test(COMPLETA) && /main_phase: garminRiassunto/.test(COMPLETA) &&
+  /activity_type: garminTipoApp/.test(COMPLETA),
+  'una sola strada di scrittura, ripiego compreso');
+checkTrue('nasce "da_fare" e non "completato"',
+  /status: 'da_fare',\s*\n?\s*completed: false/.test(COMPLETA),
+  'per un istante direbbe due cose diverse di se');
+checkTrue('e il completamento segna lo stato, come fa l app a mano',
+  /status: 'completato'/.test(COMPLETA),
+  'ometterlo lasciava "da fare" su una scheda fatta');
+checkTrue('se poi qualcosa va storto la scheda creata si CANCELLA',
+  /ripulisciSeCreata/.test(COMPLETA) && /method: 'DELETE'/.test(COMPLETA),
+  'lasciarla a "da fare" metterebbe in programma un allenamento inventato');
+checkTrue('e si ripulisce anche quando fallisce l aggiornamento, non solo il record',
+  (COMPLETA.match(/await ripulisciSeCreata\(\)/g) || []).length >= 3,
+  'tre uscite di errore dopo la creazione: PATCH fallita, PATCH a vuoto, INSERT fallita');
+checkTrue('una scheda che NON abbiamo creato torna a "da fare", non viene cancellata',
+  /status: 'da_fare', garmin_activity_id: null/.test(COMPLETA),
+  'e una scheda dell utente: si annulla il completamento, non la si butta');
+
+checkTrue('si possono spuntare piu attivita',
+  /type="checkbox" class="gc-sel"/.test(CLI),
+  'in un giorno si fa corsa la mattina e pesi la sera');
+checkTrue('e un radio dice QUALE completa la scheda aperta',
+  /name="gcPrim"/.test(CLI));
+checkTrue('il radio di una riga non spuntata e disabilitato',
+  /radio\.disabled = !dentro/.test(CLI),
+  'non si completa una scheda con un attivita che non si sta importando');
+checkTrue('se la principale viene despuntata il ruolo passa a un altra',
+  /if \(!prim && scelte\.length\)/.test(CLI),
+  'una selezione senza principale lascerebbe il pulsante senza significato');
+checkTrue('le altre si chiedono con nuova:true',
+  /nuova: true, activityId/.test(CLI));
+checkTrue('e una chiamata per attivita, non una sola per tutte',
+  /for \(var i = 0; i < ordine\.length; i\+\+\)/.test(CLI) &&
+  /await chiedi\('\/api\/garmin\/complete'/.test(CLI),
+  'ogni chiamata e atomica sul server: se la terza fallisce le prime due restano');
+checkTrue('un fallimento non ferma le altre',
+  /catch \(err\) \{[\s\S]{0,200}?segna\(id/.test(CLI),
+  'perdere le attivita riuscite per una fallita sarebbe un danno in piu');
+checkTrue('e l esito si vede riga per riga',
+  /gc-esito--ok/.test(CLI) && /gc-esito--ko/.test(CLI));
+checkTrue('la nota va SOLO alla sessione in cui e stata scritta',
+  /nuova: true, activityId: Number\(id\), note: ''/.test(CLI),
+  'darla anche alle altre attribuirebbe a ognuna parole scritte per un altra');
+checkTrue('se non entra niente la finestra resta aperta coi motivi',
+  /if \(!fatte\) \{/.test(CLI) && /disabled = false/.test(CLI),
+  'richiuderla costringerebbe a ricominciare alla cieca');
+checkTrue('il pulsante dice quante schede creera',
+  /schede nuove/.test(CLI),
+  'un pulsante che crea tre righe nel database deve dirlo prima');
+checkTrue('e il CSS della riga selezionata esiste',
+  /\.gc-att\.is-scelta/.test(CSS) && /\.gc-esito--ok/.test(CSS));
+
 console.log('\n— si dichiara cosa e arrivato, senza promesse —');
 // QUESTI CONTROLLI SONO STATI CAPOVOLTI il 10 dicembre.
 //
@@ -372,9 +476,17 @@ checkTrue('si chiede l elenco di UN giorno',
 checkTrue('filtrato sul giorno LOCALE',
   /inizioLocale \|\| ''\)\.slice\(0, 10\) === giorno/.test(ELENCO),
   'una corsa delle 00:30 appartiene alla notte di chi l ha fatta');
+// Il gesto e' cambiato il 10 dicembre: non piu' un clic che completa
+// subito, ma una spunta per riga e un pulsante di conferma. Quello che
+// NON e' cambiato, ed e' il motivo del controllo, e' che la scelta la fa
+// l'utente e non un abbinamento automatico.
 checkTrue('ed e l utente a scegliere quale',
-  /data-id="/.test(CLI) && /completa\(b\.dataset\.id/.test(CLI),
+  /data-id="/.test(CLI) && /selezionate\(\)/.test(CLI) && /#gcConferma/.test(CLI),
   'un abbinamento sbagliato finisce nello storico e falsa tutto il resto');
+checkTrue('e niente si scrive prima della conferma',
+  /conferma\.addEventListener\('click', esegui\)/.test(CLI) &&
+  !/addEventListener\('change',\s*esegui/.test(CLI),
+  'una spunta non deve scrivere nel database da sola');
 checkTrue('il giorno si puo correggere',
   /id="gcGiorno"/.test(CLI) && /addEventListener\('change'/.test(CLI));
 checkTrue('e c e il campo note, che arriva all AI',

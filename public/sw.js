@@ -249,7 +249,16 @@
 //         tolto perché non era più vero.
 //         Nessuna migrazione nuova: gps_track e hr_series esistono
 //         dalla 001 e dalla 008.
-const CACHE_NAME  = 'didio-v74';
+//   v75 → "Da Garmin" accetta PIÙ attività nello stesso giorno. Prima
+//         il primo clic completava la scheda e le altre attività
+//         restavano fuori, cioè perse. Ora si spuntano tutte: quella
+//         segnata «questa scheda» completa l'allenamento in programma,
+//         le altre si creano la propria scheda già completata, com'è
+//         per i file. Non si sommano: una media cardiaca fra corsa e
+//         pesi non descriverebbe nessuna delle due.
+//         Il tipo di Garmin viene tradotto nei sei che il database
+//         accetta: 'strength_training' faceva rifiutare la riga intera.
+const CACHE_NAME  = 'didio-v75';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

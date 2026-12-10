@@ -2251,6 +2251,62 @@ function garminSerieCardiaca(d, durataMin) {
   return garminCampiona(monotoni);
 }
 
+// ─── Da un'attivita' a una scheda NUOVA ──────────────────────────────────────
+//
+// Serve quando in un giorno si fa piu' di una cosa: la prima attivita'
+// completa la scheda in programma, le altre non hanno una scheda a cui
+// attaccarsi e se la creano. E' la stessa idea di "importa come scheda
+// nuova" che esiste per i file, per la stessa ragione: un'attivita' non
+// importata e' un'attivita' persa.
+
+// Il tipo di Garmin tradotto in uno dei sei che il database accetta.
+//
+// NON E' COSMETICA. workout_plans_activity_type_check ammette solo
+// running, gym, yoga, cycling, mobility, walking: scriverci dentro
+// 'strength_training' non produce un campo strano, fa RIFIUTARE l'intera
+// riga, e quindi l'attivita' non verrebbe importata affatto. Garmin ha
+// decine di chiavi e ne aggiunge: quelle note si traducono, le altre si
+// collocano per parola chiave, e in mancanza d'altro vanno in 'gym', che
+// e' la categoria piu' capiente e la meno impegnativa da correggere a
+// mano.
+const GARMIN_TIPI = {
+  running: 'running', trail_running: 'running', treadmill_running: 'running',
+  indoor_running: 'running', track_running: 'running', street_running: 'running',
+  virtual_run: 'running', obstacle_run: 'running',
+  cycling: 'cycling', road_biking: 'cycling', mountain_biking: 'cycling',
+  indoor_cycling: 'cycling', gravel_cycling: 'cycling', virtual_ride: 'cycling',
+  cyclocross: 'cycling', e_bike_fitness: 'cycling',
+  walking: 'walking', casual_walking: 'walking', speed_walking: 'walking',
+  hiking: 'walking', mountaineering: 'walking',
+  strength_training: 'gym', indoor_cardio: 'gym', elliptical: 'gym',
+  fitness_equipment: 'gym', cardio_training: 'gym', hiit: 'gym',
+  indoor_rowing: 'gym', stair_climbing: 'gym',
+  yoga: 'yoga',
+  pilates: 'mobility', stretching: 'mobility', breathwork: 'mobility',
+  mobility: 'mobility'
+};
+
+function garminTipoApp(tipo) {
+  const t = String(tipo || '').toLowerCase();
+  if (GARMIN_TIPI[t]) return GARMIN_TIPI[t];
+  if (t.indexOf('run') !== -1) return 'running';
+  if (t.indexOf('bik') !== -1 || t.indexOf('cycl') !== -1) return 'cycling';
+  if (t.indexOf('walk') !== -1 || t.indexOf('hik') !== -1) return 'walking';
+  if (t.indexOf('yoga') !== -1) return 'yoga';
+  return 'gym';
+}
+
+/** La riga di riepilogo per main_phase, che e' NOT NULL. */
+function garminRiassunto(att) {
+  const pezzi = [];
+  if (att.durataMin  !== null) pezzi.push(att.durataMin + ' min');
+  if (att.distanzaKm !== null) pezzi.push(String(att.distanzaKm).replace('.', ',') + ' km');
+  if (att.fcMedia    !== null) pezzi.push('FC media ' + att.fcMedia);
+  if (att.fcMax      !== null) pezzi.push('max ' + att.fcMax);
+  if (att.calorie    !== null) pezzi.push(att.calorie + ' kcal');
+  return 'Importata da Garmin' + (pezzi.length ? ': ' + pezzi.join(' · ') : '.');
+}
+
 // Le attivita' di un giorno, per farti scegliere quale.
 app.get('/api/garmin/activities', requireAuth, async (req, res) => {
   const apiKey = process.env.GARMIN_API_KEY;
@@ -2303,10 +2359,15 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     return res.status(503).json({ error: 'GARMIN_API_KEY non configurata sul server.' });
   }
   const body = req.body || {};
-  const planId = String(body.planId || '');
+  // Due modi di chiamare questa rotta: su una scheda che esiste, oppure
+  // con nuova:true, e allora la scheda la si crea da zero. La seconda
+  // serve alla seconda e alla terza attivita' di una stessa giornata,
+  // che non hanno una scheda in programma a cui attaccarsi.
+  const nuova = body.nuova === true;
+  let planId = String(body.planId || '');
   const activityId = Number(body.activityId);
   const nota = String(body.note || '').slice(0, 2000);
-  if (!/^[0-9a-f-]{36}$/i.test(planId)) {
+  if (!nuova && !/^[0-9a-f-]{36}$/i.test(planId)) {
     return res.status(400).json({ error: 'Scheda non valida.' });
   }
   if (!Number.isFinite(activityId) || activityId <= 0) {
@@ -2386,8 +2447,73 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     // puo' non essere ancora stata eseguita. In quel caso si riprova
     // senza, invece di perdere l'intero completamento.
     const dateOnly = quando.slice(0, 10);
+
+    // ── Con "nuova": la scheda si crea adesso ───────────────────────
+    // Si inseriscono SOLO i campi obbligatori e sicuri (name, objective,
+    // main_phase e status sono NOT NULL), e la riempie il PATCH qui
+    // sotto. Cosi' la strada di scrittura resta una sola, ripiego sulle
+    // colonne nuove compreso, invece di avere due punti da tenere
+    // allineati a mano.
+    let creata = false;
+    if (nuova) {
+      const nome = String(att.nome || att.tipo || 'Attivita').slice(0, 110);
+      const r = await fetch(`${SUPABASE_URL}/rest/v1/workout_plans`,
+        { method: 'POST',
+          headers: Object.assign({ 'Prefer': 'return=representation' }, intestazioni),
+          body: JSON.stringify({
+            user_id: req.userId,
+            name: nome,
+            objective: 'Attivita importata da Garmin',
+            main_phase: garminRiassunto(att),
+            activity_type: garminTipoApp(att.tipo),
+            difficulty: 'intermedio',
+            // Stato iniziale ONESTO: la riga esiste ma non e' ancora
+            // completata. Lo diventa nel PATCH qui sotto, insieme a
+            // tutto il resto; dichiararlo adesso significherebbe avere
+            // per un istante una riga che dice due cose diverse di se.
+            status: 'da_fare',
+            completed: false,
+            scheduled_date: dateOnly
+          }) });
+      if (!r.ok) {
+        const testo = await r.text();
+        logErr('Garmin complete: creazione scheda non riuscita', r.status,
+               testo.slice(0, 300));
+        return res.status(502).json({
+          error: 'La scheda nuova non e stata creata.',
+          dettaglio: testo.slice(0, 200)
+        });
+      }
+      const righe = await r.json();
+      planId = righe && righe[0] && righe[0].id;
+      if (!planId) {
+        return res.status(502).json({ error: 'La scheda nuova non ha restituito un id.' });
+      }
+      creata = true;
+    }
+
+    // Se la scheda l'abbiamo creata noi e poi qualcosa va storto, va
+    // cancellata: lasciarla a "da fare" metterebbe in programma un
+    // allenamento che nessuno ha programmato, e per di piu' uno che
+    // l'utente ha appena visto fallire. Best-effort di proposito: se
+    // anche questa non riesce, l'errore da riportare e' il primo.
+    const ripulisciSeCreata = async () => {
+      if (!creata) return;
+      try {
+        await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
+          { method: 'DELETE', headers: intestazioni });
+      } catch (e) {
+        logErr('Garmin complete: pulizia della scheda creata non riuscita', e);
+      }
+    };
+
     const base = {
       completed: true,
+      // La via dell'app segna anche lo stato quando si completa a mano
+      // (dashboard.js). Ometterlo qui lasciava 'da_fare' su una scheda
+      // fatta: il database aveva ragione a dire una cosa e l'app
+      // un'altra.
+      status: 'completato',
       completed_at: quando,
       scheduled_date: dateOnly,
       garmin_activity_id: activityId
@@ -2427,12 +2553,14 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
         continue;
       }
       logErr('Garmin complete: PATCH non riuscita', r.status, testo.slice(0, 300));
+      await ripulisciSeCreata();
       return res.status(502).json({
         error: 'Lettura da Garmin riuscita, ma la scheda non e stata aggiornata.',
         dettaglio: testo.slice(0, 200)
       });
     }
     if (!aggiornata) {
+      await ripulisciSeCreata();
       return res.status(502).json({ error: 'Aggiornamento della scheda non riuscito.' });
     }
 
@@ -2453,10 +2581,19 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     if (!compRes.ok) {
       // La scheda risulterebbe fatta senza il record che la racconta:
       // si torna indietro invece di lasciare le due tabelle in disaccordo.
-      await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
-        { method: 'PATCH', headers: intestazioni,
-          body: JSON.stringify({ completed: false, completed_at: null,
-                                 garmin_activity_id: null }) });
+      //
+      // E se la scheda l'abbiamo creata noi un attimo fa, tornare
+      // indietro vuol dire CANCELLARLA: rimetterla a "da fare"
+      // lascerebbe in programma un allenamento che nessuno ha
+      // programmato.
+      if (creata) {
+        await ripulisciSeCreata();
+      } else {
+        await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
+          { method: 'PATCH', headers: intestazioni,
+            body: JSON.stringify({ completed: false, completed_at: null,
+                                   status: 'da_fare', garmin_activity_id: null }) });
+      }
       const testo = await compRes.text();
       logErr('Garmin complete: INSERT non riuscita', compRes.status, testo.slice(0, 300));
       return res.status(502).json({
@@ -2491,6 +2628,8 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     return res.json({
       ok: true,
       attivita: att,
+      schedaCreata: creata,
+      planId: planId,
       spostataAl: dateOnly,
       colonneIgnorate: scartate,
       tracciaPunti: traccia ? traccia.length : 0,
