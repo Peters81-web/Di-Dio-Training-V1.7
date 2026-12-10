@@ -267,7 +267,16 @@
 //         un'ora di stacco contano come una uscita sola, perché tre
 //         corse di fila sono una uscita spezzata dall'orologio.
 //         Sui dati del 9 dicembre: gambe a 24h passano da 45% a 26%.
-const CACHE_NAME  = 'didio-v76';
+//   v77 → Recupero muscolare: i muscoli si leggono dagli ESERCIZI, nel
+//         corpo della scheda, non da pezzi di parola nel titolo. La
+//         seduta dell'8 dicembre risultava «gambe, braccia, core»:
+//         gambe perché il titolo diceva «gambe risparmiate», braccia
+//         perché «arm» sta dentro «rispARMiate», e la schiena mancava
+//         benché fosse tutta trazioni e rematore. Ora: petto, schiena,
+//         braccia, core. Le parole anatomiche valgono solo nel titolo
+//         (dove dichiarano l'intenzione) e solo se non negate; nel
+//         corpo sono indicazioni tecniche, «gambe ferme», non bersagli.
+const CACHE_NAME  = 'didio-v77';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

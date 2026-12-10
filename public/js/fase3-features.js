@@ -27,35 +27,155 @@ const ACTIVITY_MUSCLES = {
   walking:  ['gambe'],
 };
 
-// Keyword nei nomi allenamento → muscoli
-const KEYWORD_MUSCLES = {
-  petto:   ['petto', 'chest', 'panca', 'bench', 'push'],
-  schiena: ['schiena', 'back', 'pull', 'remator', 'stacch', 'dorsali', 'deadlift'],
-  gambe:   ['gambe', 'leg', 'squat', 'lunge', 'affond', 'quad', 'glutei', 'polpacci'],
-  spalle:  ['spalle', 'shoulder', 'military', 'deltoid', 'lateral'],
-  braccia: ['braccia', 'bicep', 'tricep', 'curl', 'arm'],
-  core:    ['core', 'addomin', 'plank', 'abs', 'lombare', 'crunch'],
+// ─── QUALI MUSCOLI HA ALLENATO UNA SEDUTA DI PALESTRA ────────────────────────
+//
+// COSA FACEVA PRIMA, E PERCHE' SBAGLIAVA
+// Cercava sei liste di parole dentro titolo e obiettivo, con un semplice
+// "la stringa contiene". Sulla seduta vera dell'8 dicembre — "Forza in
+// casa: parte alta, core e trazioni (si ripete la scheda, gambe
+// risparmiate)" — produceva gambe, braccia, core:
+//
+//   gambe   perche' il titolo dice che le gambe erano RISPARMIATE;
+//   braccia perche' "arm" e' dentro risp-ARM-iate;
+//   schiena MAI, benche' la seduta fosse fatta di trazioni e rematore.
+//
+// Tre errori su una sessione sola, tutti dallo stesso difetto: cercare
+// pezzi di parola invece di parole, e parole invece di esercizi.
+//
+// COSA FA ADESSO, E PERCHE' IN DUE MODI DIVERSI
+// Gli ESERCIZI si cercano ovunque, anche nel corpo della scheda
+// (main_phase), che e' dove stanno davvero: "Scapular pull-up",
+// "rematore con manubrio", "dip alle parallele". Un esercizio nominato e'
+// un esercizio fatto, in qualunque punto del testo compaia.
+//
+// Le PAROLE ANATOMICHE no: quelle si leggono solo nel titolo e
+// nell'obiettivo, dove dichiarano l'intenzione della seduta. Dentro
+// main_phase sono quasi sempre indicazioni tecniche — "gambe ferme",
+// "spalle basse", "gomiti verso le costole" — e prenderle per bersagli
+// rifarebbe lo stesso errore al contrario.
+//
+// E si guarda se sono NEGATE: "gambe risparmiate" vuol dire il contrario
+// di "gambe".
+//
+// Il registro esercizi (migrazione 006) sarebbe la fonte migliore, ma al
+// 10 dicembre la tabella e' vuota: quando comincerai a usarlo, i nomi che
+// scriverai passeranno da questo stesso dizionario.
+
+// Prefissi: si cercano a INIZIO PAROLA, mai in mezzo. E' la regola che
+// impedisce ad "arm" di farsi trovare dentro "risparmiate".
+const MUSCLE_EXERCISES = {
+  petto:   ['panca', 'bench', 'push', 'piegament', 'croci', 'chest', 'pullover',
+            'spinte'],
+  schiena: ['trazion', 'pull', 'scapular', 'remator', 'rowing', 'stacch',
+            'deadlift', 'dorsal', 'chin'],
+  gambe:   ['squat', 'affond', 'lunge', 'polpacc', 'calf', 'pistol', 'pressa',
+            'ponte', 'hip thrust', 'sissy'],
+  spalle:  ['military', 'alzate', 'shoulder', 'arnold', 'deltoid', 'lento avanti',
+            'tirate'],
+  braccia: ['curl', 'bicip', 'tricip', 'french', 'hammer', 'pushdown'],
+  core:    ['plank', 'crunch', 'addomin', 'hollow', 'russian', 'bird dog',
+            'mountain climber', 'sit up', 'plancia']
 };
 
-function musclesFromWorkout(workout) {
-  const actType = workout.activity_type || workout.workout_plans?.activity_type || 'gym';
-  const text = [
-    workout.workout_plans?.name,
-    workout.workout_plans?.objective,
-  ].filter(Boolean).join(' ').toLowerCase();
+// Parole intere: corte e ambigue come prefisso ("leg" sta dentro
+// "leggera", "dip" dentro "dipende"), quindi si pretende la parola esatta.
+const MUSCLE_EXERCISES_EXACT = {
+  petto:   ['dip', 'dips'],
+  schiena: ['lat', 'row', 'rematore'],
+  gambe:   ['leg', 'legs', 'step up', 'step ups'],
+  braccia: ['dip', 'dips', 'arm', 'arms']
+};
 
-  // If not gym, use activity map directly
+// Parole anatomiche: solo nel titolo e nell'obiettivo, e solo se non negate.
+const MUSCLE_WORDS = {
+  petto:   ['petto', 'pettoral', 'chest'],
+  schiena: ['schiena', 'dorsali', 'back'],
+  gambe:   ['gambe', 'quadricip', 'glutei', 'femoral', 'lower body'],
+  spalle:  ['spalle', 'deltoidi'],
+  braccia: ['braccia', 'bicipiti', 'tricipiti'],
+  core:    ['core', 'addominali', 'lombare', 'abs']
+};
+
+// Una parola anatomica preceduta o seguita da una di queste significa il
+// contrario di se stessa.
+const NEGAZIONI = ['senza', 'niente', 'nessun', 'nessuna', 'escluse', 'esclusi',
+                   'evita', 'evitare', 'evitando', 'salta', 'saltare', 'zero',
+                   'risparmiate', 'risparmiati', 'risparmiando', 'risparmiare',
+                   'no', 'non'];
+
+/**
+ * Testo ridotto a parole separate da spazi singoli, con uno spazio anche
+ * in testa e in coda: cosi' cercare " squat" trova solo un inizio di
+ * parola, e " dip " solo la parola intera.
+ */
+function normalizzaTesto(t) {
+  return ' ' + String(t || '')
+    .toLowerCase()
+    .replace(/[^a-zà-ÿ0-9]+/g, ' ')
+    .trim() + ' ';
+}
+
+function hasPrefisso(testo, p) { return testo.indexOf(' ' + p) !== -1; }
+function hasParola(testo, w)   { return testo.indexOf(' ' + w + ' ') !== -1; }
+
+/**
+ * La parola compare, ma c'e' una negazione accanto?
+ *
+ * La vicinanza si misura in PAROLE, non in caratteri. Una finestra di
+ * trenta caratteri sembra equivalente e non lo e': in "gambe risparmiate
+ * ma poi squat gambe pesanti" arrivava a coprire anche la seconda
+ * occorrenza, che negata non e', e bastava a dichiarare negata tutta la
+ * frase. Due parole per lato sono quanto si estende davvero una
+ * negazione: "senza gambe", "gambe risparmiate", "niente lavoro gambe".
+ *
+ * Basta UNA occorrenza non negata perche' il muscolo valga: chi scrive
+ * "gambe risparmiate" e poi nomina gli squat ha fatto gli squat.
+ */
+function negata(testo, parola) {
+  const parole = testo.trim().split(' ');
+  let trovata = false;
+  for (let i = 0; i < parole.length; i++) {
+    if (parole[i].indexOf(parola) !== 0) continue;
+    trovata = true;
+    let negato = false;
+    for (let k = Math.max(0, i - 2); k <= Math.min(parole.length - 1, i + 2); k++) {
+      if (k !== i && NEGAZIONI.indexOf(parole[k]) !== -1) { negato = true; break; }
+    }
+    if (!negato) return false;
+  }
+  return trovata;
+}
+
+function musclesFromWorkout(workout) {
+  const plan = workout.workout_plans || {};
+  const actType = workout.activity_type || plan.activity_type || 'gym';
+
   if (actType !== 'gym') {
     return ACTIVITY_MUSCLES[actType] || ['core'];
   }
 
-  // For gym, try to infer from workout name
-  const found = new Set();
-  for (const [muscle, keywords] of Object.entries(KEYWORD_MUSCLES)) {
-    if (keywords.some(kw => text.includes(kw))) found.add(muscle);
-  }
+  // Gli esercizi: ovunque, corpo della scheda compreso.
+  const tutto = normalizzaTesto(
+    [plan.name, plan.objective, plan.main_phase].filter(Boolean).join(' '));
+  // Le parole anatomiche: solo dove dichiarano l'intenzione.
+  const intenzione = normalizzaTesto([plan.name, plan.objective].filter(Boolean).join(' '));
 
-  // If no keywords matched, assume full body gym session
+  const found = new Set();
+  Object.keys(MUSCLE_EXERCISES).forEach(m => {
+    if (MUSCLE_EXERCISES[m].some(p => hasPrefisso(tutto, p))) found.add(m);
+  });
+  Object.keys(MUSCLE_EXERCISES_EXACT).forEach(m => {
+    if (MUSCLE_EXERCISES_EXACT[m].some(w => hasParola(tutto, w))) found.add(m);
+  });
+  Object.keys(MUSCLE_WORDS).forEach(m => {
+    if (MUSCLE_WORDS[m].some(w => hasPrefisso(intenzione, w) && !negata(intenzione, w))) {
+      found.add(m);
+    }
+  });
+
+  // Niente di riconoscibile: si torna a considerarla una seduta completa.
+  // E' la scelta prudente — sovrastimare il coinvolgimento tiene il
+  // recupero piu' basso, cioe' sbaglia dalla parte della cautela.
   if (found.size === 0) return ACTIVITY_MUSCLES.gym;
   return [...found];
 }
@@ -91,7 +211,11 @@ async function initRecovery() {
     // restare visibili.
     const RECOVERY_COLS = (extra) =>
       'completed_at, actual_duration, heart_rate_avg, ' +
-      'workout_plans(name, objective, activity_type' + (extra ? ', hr_series' : '') + ')';
+      // main_phase e' il corpo della scheda, dove stanno gli esercizi:
+      // "Scapular pull-up", "rematore con manubrio", "dip alle
+      // parallele". Senza, i muscoli si indovinano dal solo titolo.
+      'workout_plans(name, objective, main_phase, activity_type' +
+      (extra ? ', hr_series' : '') + ')';
 
     const runRecoveryQuery = (extra) => supabase
       .from('completed_workouts')
@@ -604,6 +728,8 @@ window.RecoveryModel = {
     raggruppaUscite: raggruppaUscite,
     caricoUscita: caricoUscita,
     musclesFromWorkout: musclesFromWorkout,
+    normalizzaTesto: normalizzaTesto,
+    negata: negata,
     MUSCLES: MUSCLES,
     BOUT_GAP_MIN: BOUT_GAP_MIN,
     ZONE_LOAD: ZONE_LOAD

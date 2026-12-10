@@ -259,6 +259,100 @@ check('senza allenamenti sono tutti riposati',
       vuoto.every(r => r.state === 'rested'), true);
 check('e il conteggio resta a zero', vuoto.coverage.total, 0);
 
+// ─── QUALI MUSCOLI, DAL TESTO DELLA SCHEDA ────────────────────────────
+//
+// IL CASO VERO, la seduta dell'8 dicembre 2026. Il vecchio confronto
+// "la stringa contiene" produceva gambe, braccia, core:
+//   gambe   perche' il titolo dice che le gambe erano RISPARMIATE;
+//   braccia perche' "arm" sta dentro risp-ARM-iate;
+//   schiena MAI, benche' la seduta fosse trazioni e rematore.
+// Tre errori su una sessione sola.
+
+const FORZA_8DIC = { workout_plans: {
+  activity_type: 'gym',
+  name: '8 Dicembre – Forza in casa: parte alta, core e trazioni ' +
+        '(si ripete la scheda, gambe risparmiate)',
+  objective: "Ripetere la scheda dell'1/12, come hai chiesto. Le tenute da 15\" " +
+             'ci sono ma vanno pulite, gli scapular vanno migliorati e le ' +
+             'negative calano da 5" a 4".',
+  main_phase: 'BLOCCO A – TRAZIONI A SERIE (recupero 2\'). 1) Scapular pull-up ' +
+              '3 x 6, tenuta 2" in basso con le spalle. Gomiti sempre tesi. ' +
+              '2) Tenuta in alto 3 x 12-15". 3) Negative 3 x 3 in 5". ' +
+              'BLOCCO B – circuito: rematore con manubrio 12-15 kg 10 per lato ' +
+              '(schiena piatta, gomito verso il fianco); push-up 8-12 ' +
+              '(corpo in linea); dip alle parallele 5-8 (spalle basse, ' +
+              'gambe ferme).' } };
+
+console.log('\n— i muscoli si leggono dagli esercizi, non dalle parole —');
+const m8 = R.musclesFromWorkout(FORZA_8DIC).sort();
+checkTrue('la SCHIENA c e: trazioni, scapular, rematore',
+  m8.indexOf('schiena') !== -1,
+  'prima mancava, ed era il muscolo principale della seduta');
+checkTrue('il PETTO c e: push-up e dip',  m8.indexOf('petto') !== -1);
+checkTrue('il CORE c e: lo dice il titolo', m8.indexOf('core') !== -1);
+checkTrue('le GAMBE no: il titolo dice che erano risparmiate',
+  m8.indexOf('gambe') === -1,
+  'una scheda che dichiara di EVITARLE le registrava come allenate');
+
+console.log('\n— le due trappole, una per verso —');
+check('"arm" non si trova dentro "risparmiate"',
+      R.normalizzaTesto('gambe risparmiate').indexOf(' arm'), -1);
+// E il confronto deve cercarlo a INIZIO PAROLA: una seduta che nomina
+// "risparmiate" ma non tocca le braccia non deve risultare di braccia.
+// Un prefisso cercato in mezzo a una parola: "tirate" (alzate/tirate,
+// spalle) sta dentro "ritirate", che in una scheda ci finisce davvero.
+check('un prefisso non si fa trovare in mezzo a una parola',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Core', objective: '',
+        main_phase: 'plank 3 x 40" — le scapole non vanno ritirate' } }).sort(),
+      ['core']);
+check('una seduta con "risparmiate" e senza esercizi di braccia non le registra',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Forza: gambe risparmiate', objective: '',
+        main_phase: 'plank 3 x 40" e crunch 3 x 15' } }).sort(),
+      ['core']);
+checkTrue('e nemmeno "leg" dentro "leggera"',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Seduta leggera', objective: '',
+    main_phase: 'curl con manubri e plank' } }).indexOf('gambe') === -1,
+  'e la ragione per cui le parole corte si cercano INTERE');
+checkTrue('"gambe ferme" nel corpo della scheda e una indicazione tecnica',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Trazioni', objective: '',
+    main_phase: 'dip alle parallele (spalle basse, gambe ferme)' } })
+    .indexOf('gambe') === -1,
+  'nel corpo le parole anatomiche sono quasi sempre correzioni di postura');
+checkTrue('ma "gambe" nel TITOLO e una dichiarazione, e vale',
+  R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+    name: 'Forza gambe', objective: '', main_phase: 'tre blocchi' } })
+    .indexOf('gambe') !== -1);
+
+console.log('\n— le negazioni —');
+checkTrue('"senza gambe" nega',   R.negata(R.normalizzaTesto('oggi senza gambe'), 'gambe'));
+checkTrue('"niente braccia" nega', R.negata(R.normalizzaTesto('niente braccia'), 'braccia'));
+checkTrue('"gambe risparmiate" nega',
+  R.negata(R.normalizzaTesto('gambe risparmiate'), 'gambe'));
+check('"forza gambe" NON nega', R.negata(R.normalizzaTesto('forza gambe'), 'gambe'), false);
+check('e se compare due volte, una sola non negata basta',
+      R.negata(R.normalizzaTesto('gambe risparmiate ma poi squat gambe pesanti'), 'gambe'),
+      false);
+
+console.log('\n— quello che gia funzionava non cambia —');
+check('una corsa resta gambe e core',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'running' } }).sort(),
+      ['core', 'gambe']);
+check('una seduta senza niente di riconoscibile resta completa',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'gym',
+        name: 'Allenamento', objective: '', main_phase: 'come da programma' } }).length,
+      6);
+check('lo yoga resta core e schiena',
+      R.musclesFromWorkout({ workout_plans: { activity_type: 'yoga' } }).sort(),
+      ['core', 'schiena']);
+checkTrue('e il corpo della scheda viene chiesto al database',
+  fs.readFileSync(path.join(__dirname, '..', 'public', 'js', 'fase3-features.js'), 'utf8')
+    .indexOf('workout_plans(name, objective, main_phase, activity_type') !== -1,
+  'senza, gli esercizi non arriverebbero mai al calcolo');
+
 console.log('\n' + (fail === 0
   ? `  Tutti i ${pass} controlli del peso sul recupero superati.`
   : `  ${fail} FALLITI su ${pass + fail}.`));
