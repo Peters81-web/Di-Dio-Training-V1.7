@@ -179,7 +179,94 @@ checkTrue('quindi 140 bpm risulta in una zona più alta',
 check('con Karvonen 140 bpm è Z2', H.zoneOf(140, MAX, REST), 2);
 check('senza riposo diventa Z3',   H.zoneOf(140, MAX, null), 3);
 
-console.log('\n' + (fail === 0
-  ? `  Tutti i ${pass} controlli del tracciato cardiaco superati.`
-  : `  ${fail} FALLITI su ${pass + fail}.`));
-process.exit(fail === 0 ? 0 : 1);
+// ─── LA FC A RIPOSO, QUANDO NEL PROFILO NON C'E' ──────────────────────
+//
+// Il profilo vero, al 10 dicembre, ha resting_heart_rate vuoto. Ma
+// daily_metrics ha venti notti misurate da Garmin fra 50 e 56, mediana
+// 53: il dato c'era e non arrivava al calcolo. Il pannello del recupero
+// mostrava "FC RIPOSO 50 bpm" in alto e sotto calcolava le zone come se
+// non la conoscesse.
+//
+// PERCHE' LA MEDIANA: la FC a riposo oscilla di qualche battito da una
+// notte all'altra, e una notte storta sposterebbe TUTTI i confini di
+// zona. Venti notti fra 50 e 56 danno una linea di base; l'ultima notte,
+// da sola, darebbe un numero che balla.
+
+function finto(profilo, notti) {
+  // Imita quel tanto del client Supabase che loadProfile usa: le due
+  // catene sono diverse, e la seconda deve poter fallire da sola.
+  return {
+    from: function (tabella) {
+      if (tabella === 'profiles') {
+        return { select: () => ({ eq: () => ({
+          single: () => Promise.resolve(
+            profilo ? { data: profilo, error: null }
+                    : { data: null, error: { message: 'boom' } })
+        }) }) };
+      }
+      const risposta = notti === 'errore'
+        ? { data: null, error: { message: 'relation does not exist' } }
+        : { data: (notti || []).map(v => ({ resting_hr: v })), error: null };
+      return { select: () => ({ eq: () => ({ gte: () => ({
+        not: () => Promise.resolve(risposta)
+      }) }) }) };
+    }
+  };
+}
+
+const NATO = '1985-11-27';
+
+(async function () {
+  console.log('\n— la FC a riposo dal diario, se il profilo tace —');
+
+  const dalDiario = await H.loadProfile(
+    finto({ birthdate: NATO, max_heart_rate: null, resting_heart_rate: null },
+          [50, 51, 52, 53, 54, 55, 56]), 'u');
+  check('si usa la mediana delle notti misurate', dalDiario.restHr, 53);
+  check('e si dichiara che non viene dal profilo', dalDiario.restIsMeasured, false);
+  check('dicendo su quante notti', dalDiario.restGiorni, 7);
+  check('la FC massima resta stimata dall eta', dalDiario.maxHr, 208 - Math.round(0.7 * 41));
+
+  const scritta = await H.loadProfile(
+    finto({ birthdate: NATO, max_heart_rate: null, resting_heart_rate: 48 },
+          [50, 51, 52]), 'u');
+  check('un valore scritto a mano ha la PRECEDENZA', scritta.restHr, 48);
+  check('ed e dichiarato come misurato', scritta.restIsMeasured, true);
+
+  const pari = await H.loadProfile(
+    finto({ birthdate: NATO, resting_heart_rate: null }, [50, 52, 54, 56]), 'u');
+  check('con un numero pari di notti si fa la media delle due centrali',
+        pari.restHr, 53);
+
+  const sporche = await H.loadProfile(
+    // Tre zeri da un import andato storto: con la mediana presi in
+    // mezzo agli altri sposterebbero il risultato a 26, cioe' una
+    // riserva cardiaca sbagliata di trenta battiti. Un fixture con un
+    // solo valore assurdo non basterebbe a provarlo: la mediana lo
+    // assorbe da sola, e il controllo resterebbe verde comunque.
+    finto({ birthdate: NATO, resting_heart_rate: null }, [0, 0, 0, 52, 53, 54]), 'u');
+  check('i valori impossibili si scartano prima della mediana', sporche.restHr, 53);
+
+  const nessuna = await H.loadProfile(
+    finto({ birthdate: NATO, resting_heart_rate: null }, []), 'u');
+  check('senza notti misurate si resta senza, invece di inventare',
+        nessuna.restHr, null);
+  check('e le zone restano sulla percentuale del massimo',
+        H.usingKarvonen(nessuna.maxHr, nessuna.restHr), false);
+
+  const rotta = await H.loadProfile(
+    finto({ birthdate: NATO, resting_heart_rate: null }, 'errore'), 'u');
+  check('se la tabella non c e il profilo arriva lo stesso', rotta.maxHr > 0, true);
+  check('solo senza FC a riposo', rotta.restHr, null);
+
+  console.log('\n— e cambia davvero le zone —');
+  const M = dalDiario.maxHr;
+  checkTrue('con Karvonen i confini si alzano',
+    H.zoneOf(130, M, 53) < H.zoneOf(130, M, null),
+    'la stessa frequenza cade in una zona piu bassa: la riserva parte da 53, non da 0');
+
+  console.log('\n' + (fail === 0
+    ? `  Tutti i ${pass} controlli del tracciato cardiaco superati.`
+    : `  ${fail} FALLITI su ${pass + fail}.`));
+  process.exit(fail === 0 ? 0 : 1);
+})();

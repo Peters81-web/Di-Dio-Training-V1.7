@@ -276,7 +276,17 @@
 //         braccia, core. Le parole anatomiche valgono solo nel titolo
 //         (dove dichiarano l'intenzione) e solo se non negate; nel
 //         corpo sono indicazioni tecniche, «gambe ferme», non bersagli.
-const CACHE_NAME  = 'didio-v77';
+//   v78 → La FC a riposo misurata da Garmin arriva finalmente al calcolo
+//         delle zone. Il profilo ce l'ha vuota, ma daily_metrics ha
+//         venti notti fra 50 e 56: se ne prende la MEDIANA (53) e le
+//         zone passano da «percentuale della FC massima» a Karvonen
+//         sulla riserva cardiaca. Un valore scritto a mano nel profilo
+//         ha sempre la precedenza.
+//         ATTENZIONE: cambia i confini di TUTTE le zone, quindi anche i
+//         riquadri «tempo in zona» degli allenamenti passati e il TRIMP.
+//         I numeri vecchi non erano sbagliati, erano calcolati con il
+//         metodo meno preciso.
+const CACHE_NAME  = 'didio-v78';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

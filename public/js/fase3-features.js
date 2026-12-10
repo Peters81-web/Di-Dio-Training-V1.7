@@ -535,7 +535,9 @@ function renderRecovery(container, status, hr) {
 
   const method = (hr && hr.maxHr)
     ? (hr.restHr
-        ? `Zone calcolate sulla riserva cardiaca (FC max ${hr.maxHr}, riposo ${hr.restHr}).`
+        ? `Zone calcolate sulla riserva cardiaca (FC max ${hr.maxHr}` +
+          `${hr.maxIsMeasured ? '' : ', stimata dall\'età'}, riposo ${hr.restHr}` +
+          `${hr.restIsMeasured ? '' : `, mediana di ${hr.restGiorni || 0} notti misurate`}).`
         : `Zone calcolate sulla percentuale della FC massima (${hr.maxHr}${hr.maxIsMeasured ? '' : ', stimata dall\'età'}). Aggiungi la FC a riposo nel <a href="/profile">profilo</a> per un calcolo più aderente.`)
     : 'FC massima non disponibile: aggiungi data di nascita o FC massima nel <a href="/profile">profilo</a> per pesare l\'intensità.';
 
