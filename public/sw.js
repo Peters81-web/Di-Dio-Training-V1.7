@@ -241,7 +241,15 @@
 //         uno ZIP — per la mappa resta "Da file".
 //         Richiede migrations/010: senza, il completamento funziona
 //         lo stesso e si perde solo il riquadro delle zone.
-const CACHE_NAME  = 'didio-v73';
+//   v74 → la mappa adesso arriva anche "Da Garmin". La diagnosi del 10
+//         dicembre ha trovato la traccia in JSON (608 punti su una
+//         corsa di 1,4 km), e con essa i campioni cardiaci: il tempo
+//         in zona si calcola dal tracciato invece che dai totali di
+//         Garmin, come dal file .tcx. L'avviso "niente mappa" è stato
+//         tolto perché non era più vero.
+//         Nessuna migrazione nuova: gps_track e hr_series esistono
+//         dalla 001 e dalla 008.
+const CACHE_NAME  = 'didio-v74';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

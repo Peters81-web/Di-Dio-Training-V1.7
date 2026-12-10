@@ -21,8 +21,10 @@
  *    giorno sbagliato.
  * 4. IL RIPIEGO sulla migrazione 010. Senza, il completamento deve
  *    funzionare lo stesso, perdendo solo il tempo in zona.
- * 5. SI DICE COSA NON ARRIVA. Da questa strada non viene la traccia GPS:
- *    tacerlo farebbe cercare una mappa che non ci sara'.
+ * 5. SI DICE COSA E' ARRIVATO, SENZA PROMETTERLO PRIMA. La traccia ora
+ *    arriva (diagnosi del 10 dicembre), ma non per ogni attivita': una
+ *    seduta di pesi non ne ha. Annunciare una mappa che non c'e'
+ *    manderebbe a cercarla.
  *
  * Le funzioni pure vengono ESEGUITE sui dati veri dell'attivita' letta
  * nella diagnosi del 7 dicembre.
@@ -72,9 +74,14 @@ const COMPLETA = senzaCommenti(SRC.slice(iComp, SRC.indexOf('\n});', iComp) + 4)
 const iList = SRC.indexOf("app.get('/api/garmin/activities'");
 const ELENCO = senzaCommenti(SRC.slice(iList, SRC.indexOf('\n});', iList) + 4));
 
+const KMAX = /const GARMIN_MAX_PUNTI = \d+;/.exec(SRC);
 const srv = new Function(
+  (KMAX ? KMAX[0] : '') + '\n' +
   bodyOf(SRC, 'garminKm') + bodyOf(SRC, 'garminDaAttivita') + bodyOf(SRC, 'garminIstante') +
-  'return { garminKm, garminDaAttivita, garminIstante };')();
+  bodyOf(SRC, 'garminCampiona') + bodyOf(SRC, 'garminTracciaGps') +
+  bodyOf(SRC, 'garminSerieCardiaca') +
+  'return { garminKm, garminDaAttivita, garminIstante, garminCampiona, ' +
+  'garminTracciaGps, garminSerieCardiaca, GARMIN_MAX_PUNTI };')();
 
 // L'attivita' VERA letta nella diagnosi del 7 dicembre.
 const VERA = {
@@ -181,26 +188,183 @@ checkTrue('e solo se la colonna e fra le opzionali',
   /hasOwnProperty\.call\(opzionali, nome\)/.test(COMPLETA),
   'un errore su una colonna che pretendiamo non va mascherato');
 checkTrue('l utente viene avvisato di cosa manca',
-  /manca la migrazione 010/.test(COMPLETA));
+  // Senza la /i il controllo cadeva per una maiuscola: ora l'avviso e'
+  // una frase a se', non un pezzo di frase.
+  /manca la migrazione 010/i.test(COMPLETA));
 
-console.log('\n— si dichiara cosa NON arriva —');
-// ATTENZIONE: qui il controllo ovvio NON basta.
+// ─── La traccia e il tracciato cardiaco dal dettaglio JSON ────────────
+// I numeri sono quelli VERI misurati il 10 dicembre sull'attivita'
+// 25343285068: 608 punti, il primo a 1796829543000 ms e l'ultimo a
+// 1796830150000, cioe' 607 secondi, un punto al secondo.
+const T0 = 1796829543000;
+function polilinea(n, opt) {
+  const o = opt || {};
+  const p = [];
+  for (let i = 0; i < n; i++) {
+    p.push({ lat: 39.896172573789954 + i * 0.00001,
+             lon: 8.581701926887035 + i * 0.00001,
+             altitude: null, time: T0 + i * 1000, valid: true });
+  }
+  if (o.conZero)    p.splice(2, 0, { lat: 0, lon: 0, time: T0, valid: true });
+  if (o.conInvalido) p.splice(1, 0, { lat: 39.9, lon: 8.58, time: T0, valid: false });
+  if (o.conAssurdo)  p.splice(1, 0, { lat: 999, lon: 8.58, time: T0, valid: true });
+  return { geoPolylineDTO: { polyline: p } };
+}
+
+console.log('\n— la traccia GPS dal JSON —');
+const tre = srv.garminTracciaGps(polilinea(3));
+check('tre punti diventano tre coppie', tre.length, 3);
+check('arrotondate a 5 decimali, circa un metro', tre[0], [39.89617, 8.5817]);
+checkTrue('e sono coppie [lat, lon], come vuole gps_track',
+  Array.isArray(tre[0]) && tre[0].length === 2,
+  'la colonna esiste dalla migrazione 001 e la disegna route-map.js');
+
+check('il punto (0,0) si scarta: e in mezzo all Atlantico',
+      srv.garminTracciaGps(polilinea(3, { conZero: true })).length, 3);
+check('e un punto marcato non valido pure',
+      srv.garminTracciaGps(polilinea(3, { conInvalido: true })).length, 3);
+check('e una latitudine impossibile',
+      srv.garminTracciaGps(polilinea(3, { conAssurdo: true })).length, 3);
+checkTrue('un punto solo non e un percorso',
+  srv.garminTracciaGps(polilinea(1)) === null,
+  'sarebbe una mappa con uno spillo');
+checkTrue('niente polilinea, niente traccia',
+  srv.garminTracciaGps({ geoPolylineDTO: { polyline: [] } }) === null);
+checkTrue('e un dettaglio vuoto non fa cadere niente',
+  srv.garminTracciaGps(null) === null);
+
+const lunga = srv.garminTracciaGps(polilinea(608));
+check('608 punti veri scendono a 500', lunga.length, 500);
+check('la partenza resta esatta', lunga[0], [39.89617, 8.5817]);
+check('e l arrivo anche', lunga[499],
+      [Math.round((39.896172573789954 + 607 * 0.00001) * 1e5) / 1e5,
+       Math.round((8.581701926887035  + 607 * 0.00001) * 1e5) / 1e5]);
+check('il tetto e lo stesso del percorso dal file', srv.GARMIN_MAX_PUNTI, 500);
+checkTrue('e il file lo conferma, non e una coincidenza',
+  /MAX_TRACK_POINTS = 500/.test(fs.readFileSync(p('public', 'js', 'tcx-import.js'), 'utf8')),
+  'le due provenienze scrivono nella stessa colonna');
+
+console.log('\n— il tracciato cardiaco dai campioni —');
+// Le colonne come le dichiara Garmin: 24 descrittori, directHeartRate
+// in posizione 0 (misurato il 10 dicembre).
+function dettaglioFc(n, opt) {
+  const o = opt || {};
+  const desc = [
+    { metricsIndex: 0, key: 'directHeartRate' },
+    { metricsIndex: 1, key: o.tempo === 'nessuno' ? 'directSpeed' : 'directTimestamp' },
+    { metricsIndex: 2, key: 'directSpeed' }
+  ];
+  if (o.senzaFc) desc[0].key = 'directCadence';
+  // Le colonne SCAMBIATE: la frequenza in fondo invece che in testa.
+  // Serve a distinguere una ricerca per NOME da una per posizione, che
+  // sui dati veri darebbero lo stesso risultato per caso.
+  if (o.fcAltrove) { desc[0].key = 'directSpeed'; desc[2].key = 'directHeartRate'; }
+  const righe = [];
+  for (let i = 0; i < n; i++) {
+    const t = o.tempoX1000 ? (T0 + i * 1000) * 1000 : T0 + i * 1000;
+    const bpm = 120 + (i % 10);
+    righe.push({ metrics: o.fcAltrove ? [3.1, t, bpm] : [bpm, t, 3.1] });
+  }
+  if (o.fuoriOrdine && righe.length > 3) {
+    righe[2].metrics[1] = righe[1].metrics[1];
+  }
+  return { metricDescriptors: desc, activityDetailMetrics: righe };
+}
+
+const fc = srv.garminSerieCardiaca(dettaglioFc(608), 10);
+check('608 campioni scendono a 500',       fc.length, 500);
+check('il primo parte da zero secondi',    fc[0][0], 0);
+check('coi bpm arrotondati',               fc[0][1], 120);
+check('e l ultimo e la durata vera: 607 s', fc[499][0], 607);
+checkTrue('sono coppie [secondi, bpm], come vuole hr_series',
+  Array.isArray(fc[0]) && fc[0].length === 2,
+  'la colonna esiste dalla migrazione 008 e la legge hr-model.js');
+
+const scambiate = srv.garminSerieCardiaca(dettaglioFc(608, { fcAltrove: true }), 10);
+check('la colonna si cerca per NOME, non per posizione',
+      scambiate[0][1], 120);
+checkTrue('e infatti non legge la velocita al posto dei battiti',
+  scambiate.every(x => x[1] >= 120 && x[1] <= 129),
+  'l ordine e quello che manda Garmin, e un giorno potrebbe non esserlo');
+
+checkTrue('senza la colonna della frequenza non si inventa niente',
+  srv.garminSerieCardiaca(dettaglioFc(10, { senzaFc: true }), 10) === null);
+const senzaTempo = srv.garminSerieCardiaca(dettaglioFc(11, { tempo: 'nessuno' }), 10);
+checkTrue('senza una colonna del tempo si ripiega sulla spaziatura uniforme',
+  Array.isArray(senzaTempo) && senzaTempo.length === 11,
+  'i campioni di Garmin sono equidistanti');
+check('distribuiti sulla durata dell attivita', senzaTempo[10][0], 600);
+checkTrue('ma senza nemmeno la durata si rinuncia',
+  srv.garminSerieCardiaca(dettaglioFc(11, { tempo: 'nessuno' }), null) === null,
+  'un tracciato inventato falserebbe le zone in silenzio');
+
+// IL CONTROLLO CHE CONTA DI PIU'.
+checkTrue('un tempo mille volte troppo grande viene RIFIUTATO',
+  srv.garminSerieCardiaca(dettaglioFc(20, { tempoX1000: true }), 10) === null,
+  'e il guasto che la migrazione 008 e stata scritta per chiudere: ' +
+  'le percentuali in zona sarebbero false senza che nulla lo segnali');
+checkTrue('un tracciato piu corto dell attivita invece si accetta',
+  Array.isArray(srv.garminSerieCardiaca(dettaglioFc(200), 10)),
+  'la fascia puo perdere il contatto, o fermarsi prima');
+checkTrue('e un tracciato lungo nove secondi su dieci minuti pure',
+  srv.garminSerieCardiaca(dettaglioFc(10), 10) === null,
+  'l 1,5% della sessione non descrive la sessione: le percentuali in ' +
+  'zona sarebbero calcolate su niente');
+const ordinati = srv.garminSerieCardiaca(dettaglioFc(608, { fuoriOrdine: true }), 10);
+checkTrue('i campioni fuori ordine si scartano',
+  ordinati.every((x, i) => i === 0 || x[0] > ordinati[i - 1][0]),
+  'il tempo in zona si calcola per intervalli: uno all indietro lo spezza');
+
+console.log('\n— come finiscono nel database —');
+checkTrue('la traccia e il tracciato si scrivono fra le colonne opzionali',
+  /opzionali\.gps_track = traccia/.test(COMPLETA) &&
+  /opzionali\.hr_series = serieFc/.test(COMPLETA),
+  'se una colonna mancasse, il completamento non deve morire con lei');
+checkTrue('i tentativi del ripiego bastano per TUTTE le opzionali',
+  /Object\.keys\(opzionali\)\.length \+ 1/.test(COMPLETA),
+  'con un numero fisso, l ultima colonna scartata porterebbe via tutto');
+checkTrue('il dettaglio si chiede con la risoluzione piena',
+  /maxChartSize=1000&maxPolylineSize=1000/.test(COMPLETA),
+  'col default tornavano 166 campioni sui 608 misurati');
+checkTrue('e in parallelo con l elenco, non in fila',
+  /Promise\.all\(\[/.test(COMPLETA));
+checkTrue('se il dettaglio non arriva, la scheda si completa comunque',
+  /dettRes && dettRes\.ok \? dettRes\._dati : null/.test(COMPLETA),
+  'fallire il completamento per la mappa sarebbe un peggioramento');
+checkTrue('non si avvisa per una seduta di pesi senza traccia',
+  /!traccia && att\.distanzaKm/.test(COMPLETA),
+  'avvisare sempre insegna a ignorare gli avvisi');
+checkTrue('ma si avvisa se la frequenza c era e il tracciato no',
+  /!serieFc && att\.fcMedia !== null/.test(COMPLETA));
+
+console.log('\n— si dichiara cosa e arrivato, senza promesse —');
+// QUESTI CONTROLLI SONO STATI CAPOVOLTI il 10 dicembre.
 //
-// La prima versione cercava "traccia GPS" in tutto il file. L'ho rotta
-// togliendo la frase dalla finestra ed e' rimasta VERDE: quelle parole
-// compaiono anche nel commento in cima, che spiega perche' l'avviso
-// serve — e un commento sopravvive proprio alla rimozione del codice che
-// descrive. Si guarda il MARKUP, senza commenti.
+// Pretendevano che la finestra avvertisse "la mappa non c e", ed era
+// giusto finche' era vero. Ora la traccia arriva in JSON, l'avviso e'
+// stato tolto, e il controllo giusto e' l'opposto: che la frase NON ci
+// sia piu', e che quello che si annuncia venga da cosa il server ha
+// davvero letto.
+//
+// La versione precedente cercava "traccia GPS" in tutto il file ed e'
+// rimasta verde quando ho rotto la finestra: quelle parole compaiono
+// anche nei commenti, e un commento sopravvive alla rimozione del codice
+// che descrive. Si guarda il MARKUP, senza commenti.
 const CLI_CODICE = senzaCommenti(CLI);
-checkTrue('la finestra dice che la mappa non c e',
-  /gc-avviso[\s\S]{0,400}?traccia GPS/.test(CLI_CODICE),
-  'tacerlo farebbe cercare una mappa che non ci sara');
-checkTrue('e indirizza a "Da file" per averla',
-  /gc-avviso[\s\S]{0,500}?Da file/.test(CLI_CODICE));
-checkTrue('e il riquadro delle zone pure', /serve ancora il file/.test(HR));
+checkTrue('la finestra NON avverte piu che la mappa manca',
+  !/gc-avviso/.test(CLI_CODICE) && !/niente mappa/.test(CLI_CODICE),
+  'sarebbe falso, e insegnerebbe a ignorare gli avvisi');
+checkTrue('cosa e arrivato lo dice il SERVER, attivita per attivita',
+  /r\.tracciaPunti/.test(CLI_CODICE) && /r\.serieFcPunti/.test(CLI_CODICE),
+  'una seduta di pesi non ha traccia: annunciarla manderebbe a cercarla');
+checkTrue('e il messaggio nomina la mappa solo se c e',
+  /if \(r\.tracciaPunti\) [\s\S]{0,60}?'mappa'/.test(CLI_CODICE));
+checkTrue('il riquadro delle zone non dice piu che serve il file',
+  !/serve ancora il file/.test(HR) && !/mappa del percorso non c/.test(HR),
+  'il riquadro compare per i campioni cardiaci, non per la mappa');
 checkTrue('"Da file" non e stato toccato',
   /completeFromFile\('\$\{workout\.id\}'\)/.test(DASH),
-  'resta la strada per le uscite di cui vuoi la mappa');
+  'resta la strada per i file che si hanno gia, e per le attivita vecchie');
 
 console.log('\n— scelta a mano, non indovinata —');
 checkTrue('si chiede l elenco di UN giorno',

@@ -14,10 +14,15 @@
  * quale: il doppione diventa quasi impossibile, e l'indice unico della
  * migrazione 009 copre il resto.
  *
- * COSA NON ARRIVA, E VA DETTO
- * La traccia GPS, quindi la mappa. Sta nel FIT dentro uno ZIP, e questa
- * strada non lo apre. Per le uscite di cui vuoi la mappa resta "Da file",
- * che non e' stato toccato.
+ * LA MAPPA ADESSO ARRIVA
+ * Fino al 10 dicembre questa finestra avvertiva che la traccia GPS non
+ * c'era: stava nel FIT dentro uno ZIP, e questa strada non lo apriva. La
+ * diagnosi ha poi trovato la traccia in JSON, insieme ai campioni
+ * cardiaci, e l'avviso e' stato tolto perche' non era piu' vero.
+ *
+ * Non si promette comunque niente in anticipo: cosa e' arrivato lo dice
+ * il server, attivita' per attivita', e il messaggio finale lo riporta.
+ * Una seduta di pesi non ha traccia, e va bene cosi'.
  */
 (function () {
   'use strict';
@@ -98,9 +103,6 @@
             '<textarea id="gcNote" rows="3" placeholder="Ritmi per tratto, fondo, ' +
             'sensazioni: è quello che l\'AI non ricava dalle medie."></textarea>' +
           '</label>' +
-          '<p class="gc-avviso"><i class="fas fa-circle-info" aria-hidden="true"></i> ' +
-            'Da qui non arriva la traccia GPS, quindi niente mappa: per quella ' +
-            'serve ancora «Da file».</p>' +
         '</div>' +
         '<div class="gc-foot">' +
           '<button class="gc-btn gc-btn--sec" id="gcAnnulla">Annulla</button>' +
@@ -145,7 +147,15 @@
         });
         chiudi(ov);
         if (window.showToast) {
-          window.showToast(r.nota || 'Scheda completata da Garmin.',
+          // Cosa e' arrivato lo dice il server: una seduta di pesi non ha
+          // traccia, e annunciare una mappa che non c'e' manderebbe a
+          // cercarla.
+          var pezzi = [];
+          if (r.tracciaPunti) pezzi.push('mappa');
+          if (r.serieFcPunti) pezzi.push('tracciato cardiaco');
+          var riuscito = 'Scheda completata da Garmin' +
+            (pezzi.length ? ', con ' + pezzi.join(' e ') + '.' : '.');
+          window.showToast(r.nota || riuscito,
                            r.nota ? 'warning' : 'success', r.nota ? 9000 : 5000);
         }
         if (typeof window.dashboardRefresh === 'function') window.dashboardRefresh();

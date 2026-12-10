@@ -2096,6 +2096,161 @@ function garminIstante(att) {
   return Number.isNaN(d.getTime()) ? null : d.toISOString();
 }
 
+// ─── La traccia e il tracciato cardiaco dal dettaglio JSON ────────────────────
+//
+// La diagnosi del 10 dicembre ha chiuso la questione: la traccia arriva
+// in JSON da geoPolylineDTO.polyline (608 punti su una corsa di 1,4 km),
+// e l'export TCX e GPX non esiste su questa API (404 entrambi). Il file
+// originale e' uno ZIP con dentro un .fit, cioe' la strada lunga.
+//
+// Quindi si legge il JSON. E arriva piu' di quanto si cercasse: fra i 24
+// metricDescriptors c'e' directHeartRate, percio' si ricava anche il
+// tracciato cardiaco, e le zone si calcolano dal tracciato invece che dai
+// secondi gia' contati da Garmin. "Da Garmin" diventa buono come "Da
+// file", non un suo ripiego.
+
+// Quanti punti si conservano, su entrambe le serie.
+//
+// E' lo stesso tetto del percorso dal file (MAX_TRACK_POINTS in
+// public/js/tcx-import.js), e non per simmetria: le due provenienze
+// scrivono nella STESSA colonna e vengono disegnate dallo stesso codice.
+// Se divergessero, la stessa uscita importata per due vie darebbe due
+// grafici diversi. La misura e' verificata sul file reale: da 3153 punti
+// a 500, l'errore sulle zone e' 0,45 punti percentuali.
+const GARMIN_MAX_PUNTI = 500;
+
+/**
+ * Sottocampiona tenendo sempre il PRIMO e l'ULTIMO punto: su una traccia
+ * sono partenza e arrivo, e devono restare esatti.
+ */
+function garminCampiona(punti) {
+  if (punti.length <= GARMIN_MAX_PUNTI) return punti;
+  const passo = (punti.length - 1) / (GARMIN_MAX_PUNTI - 1);
+  const out = [];
+  for (let i = 0; i < GARMIN_MAX_PUNTI; i++) out.push(punti[Math.round(i * passo)]);
+  // Con QUESTO passo l'ultimo campionato e' sempre l'ultimo reale, perche'
+  // 499 * (n-1)/499 fa esattamente n-1. La riga percio' non fa niente
+  // oggi, e nessun controllo puo' accorgersi se la si toglie: resta come
+  // rete per il giorno in cui il passo cambiasse, perche' perdere
+  // l'arrivo di un percorso e' il genere di errore che non si nota.
+  out[out.length - 1] = punti[punti.length - 1];
+  return out;
+}
+
+/**
+ * La traccia GPS come la vuole gps_track (migrazione 001): coppie
+ * [lat, lon] arrotondate a 5 decimali, circa un metro.
+ *
+ * I punti non validi si scartano invece di disegnarli. Garmin li marca
+ * con valid:false, ma non sempre: capita anche di trovare (0, 0), che e'
+ * in mezzo all'Atlantico e su un GPS vuol dire "nessuna posizione", non
+ * una posizione. Un solo punto cosi' su una mappa tira una riga da qui
+ * all'Africa e rende illeggibile tutto il resto.
+ */
+function garminTracciaGps(d) {
+  const p = d && d.geoPolylineDTO && d.geoPolylineDTO.polyline;
+  if (!Array.isArray(p) || !p.length) return null;
+  const arrotonda = v => Math.round(v * 1e5) / 1e5;
+  const buoni = [];
+  for (const punto of p) {
+    if (!punto || typeof punto !== 'object' || punto.valid === false) continue;
+    const la = punto.lat, lo = punto.lon;
+    if (typeof la !== 'number' || typeof lo !== 'number') continue;
+    if (!Number.isFinite(la) || !Number.isFinite(lo)) continue;
+    if (la === 0 && lo === 0) continue;
+    if (la < -90 || la > 90 || lo < -180 || lo > 180) continue;
+    buoni.push([arrotonda(la), arrotonda(lo)]);
+  }
+  // Un punto solo non e' un percorso: sarebbe una mappa con uno spillo.
+  return buoni.length >= 2 ? garminCampiona(buoni) : null;
+}
+
+/**
+ * Il tracciato cardiaco come lo vuole hr_series (migrazione 008): coppie
+ * [secondi dall'inizio, bpm].
+ *
+ * I campioni stanno in activityDetailMetrics come righe di numeri, e il
+ * significato di ogni colonna e' dichiarato in metricDescriptors. Si
+ * cerca la colonna PER NOME e non per posizione: l'ordine e' quello che
+ * manda Garmin, e un giorno potrebbe non esserlo piu'.
+ *
+ * IL TEMPO, E PERCHE' SI CONTROLLA. Si preferisce directTimestamp, che
+ * e' in millisecondi dall'epoca e quindi inequivocabile. In mancanza si
+ * usa la durata trascorsa, ma di quella non si conosce l'unita' con
+ * certezza: leggerla in secondi quando sono millisecondi (o viceversa)
+ * non produce un errore, produce un tracciato lungo mille volte tanto,
+ * con le percentuali in zona falsate in silenzio. E' esattamente il
+ * guasto che la migrazione 008 e' stata scritta per chiudere.
+ *
+ * Percio' alla fine si confronta la durata del tracciato con quella
+ * dell'attivita'. Se non tornano, si restituisce null: meglio una scheda
+ * senza tracciato, che si vede, di una con un tracciato sbagliato, che
+ * non si vede.
+ */
+function garminSerieCardiaca(d, durataMin) {
+  const desc  = d && d.metricDescriptors;
+  const righe = d && d.activityDetailMetrics;
+  if (!Array.isArray(desc) || !Array.isArray(righe) || righe.length < 2) return null;
+
+  const colonna = nomi => {
+    const t = desc.find(x => x && nomi.indexOf(x.key || x.metricsKey) !== -1);
+    if (!t) return -1;
+    return typeof t.metricsIndex === 'number' ? t.metricsIndex : desc.indexOf(t);
+  };
+  const iFc = colonna(['directHeartRate']);
+  if (iFc < 0) return null;
+  const iMs  = colonna(['directTimestamp']);
+  const iSec = colonna(['sumElapsedDuration', 'sumDuration', 'sumMovingDuration']);
+
+  const grezzi = [];
+  righe.forEach((r, i) => {
+    const m = r && r.metrics;
+    if (!Array.isArray(m)) return;
+    const bpm = m[iFc];
+    if (typeof bpm !== 'number' || !Number.isFinite(bpm) || bpm <= 0) return;
+    let t = null;
+    if (iMs >= 0 && typeof m[iMs] === 'number' && Number.isFinite(m[iMs])) {
+      t = m[iMs] / 1000;
+    } else if (iSec >= 0 && typeof m[iSec] === 'number' && Number.isFinite(m[iSec])) {
+      t = m[iSec];
+    }
+    grezzi.push({ t, bpm: Math.round(bpm), i });
+  });
+  if (grezzi.length < 2) return null;
+
+  let punti;
+  if (grezzi.every(g => g.t !== null)) {
+    const zero = grezzi[0].t;
+    punti = grezzi.map(g => [Math.max(0, Math.round(g.t - zero)), g.bpm]);
+  } else {
+    // Senza un tempo dichiarato restano i campioni, che Garmin spazia in
+    // modo uniforme: si distribuiscono sulla durata dell'attivita'. Senza
+    // nemmeno quella non si inventa niente.
+    const sec = typeof durataMin === 'number' && durataMin > 0 ? durataMin * 60 : null;
+    if (!sec) return null;
+    const ultimo = Math.max(1, righe.length - 1);
+    punti = grezzi.map(g => [Math.round(g.i * sec / ultimo), g.bpm]);
+  }
+
+  // Il tempo deve crescere: un campione fuori ordine spezzerebbe il
+  // calcolo per intervalli che sta a monte del tempo in zona.
+  const monotoni = [];
+  punti.forEach(p => {
+    if (!monotoni.length || p[0] > monotoni[monotoni.length - 1][0]) monotoni.push(p);
+  });
+  if (monotoni.length < 2) return null;
+
+  // Il controllo sull'unita'. Asimmetrico di proposito: il tracciato puo'
+  // essere piu' CORTO dell'attivita' (la fascia perde il contatto, o si
+  // ferma prima), ma non piu' lungo, e non mille volte piu' corto.
+  const span = monotoni[monotoni.length - 1][0];
+  if (typeof durataMin === 'number' && durataMin > 0) {
+    const atteso = durataMin * 60;
+    if (span > atteso * 1.5 || span < atteso / 10) return null;
+  }
+  return garminCampiona(monotoni);
+}
+
 // Le attivita' di un giorno, per farti scegliere quale.
 app.get('/api/garmin/activities', requireAuth, async (req, res) => {
   const apiKey = process.env.GARMIN_API_KEY;
@@ -2176,11 +2331,20 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
       });
     }
 
-    const dett = await garminCall('/activity-service/activity/' + activityId, token);
-    // Il dettaglio non ripete i campi di riepilogo: per quelli si torna
-    // all'elenco, che e' dove stanno hrTimeInZone e activityTrainingLoad.
-    const lista = await garminCall(
-      '/activitylist-service/activities/search/activities?start=0&limit=20', token);
+    // DUE chiamate, perche' i dati stanno in due posti: il riepilogo
+    // (hrTimeInZone, activityTrainingLoad) nell'ELENCO, la traccia e i
+    // campioni cardiaci nel DETTAGLIO. Sono indipendenti: in parallelo.
+    //
+    // I due tetti a 1000 non sono scaramantici: con i valori di default
+    // il dettaglio torna sottocampionato (166 campioni sui 608 misurati
+    // dalla diagnosi su una corsa di 1,4 km), e sarebbe risoluzione
+    // buttata prima di arrivare al tempo in zona.
+    const [lista, dettRes] = await Promise.all([
+      garminCall('/activitylist-service/activities/search/activities?start=0&limit=20',
+                 token),
+      garminCall('/activity-service/activity/' + activityId +
+                 '/details?maxChartSize=1000&maxPolylineSize=1000', token)
+    ]);
     const grezza = (Array.isArray(lista._dati) ? lista._dati : [])
       .find(x => x && Number(x.activityId) === activityId);
     if (!grezza) {
@@ -2190,6 +2354,14 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
       });
     }
     const att = garminDaAttivita(grezza);
+
+    // La traccia e il tracciato cardiaco. Se il dettaglio non arriva, la
+    // scheda si completa comunque: senza mappa, come prima di oggi. Un
+    // completamento che fallisce per la mappa sarebbe un peggioramento.
+    const datiDett = dettRes && dettRes.ok ? dettRes._dati : null;
+    const traccia  = datiDett ? garminTracciaGps(datiDett) : null;
+    const serieFc  = datiDett ? garminSerieCardiaca(datiDett, att.durataMin) : null;
+
     const quando = garminIstante(att);
     if (!quando) {
       return res.status(502).json({ error: 'Garmin non ha dato un orario leggibile.' });
@@ -2228,10 +2400,16 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     const opzionali = {};
     if (att.zoneSecondi) opzionali.garmin_zone_seconds  = att.zoneSecondi;
     if (att.carico !== null) opzionali.garmin_training_load = att.carico;
+    if (traccia) opzionali.gps_track = traccia;
+    if (serieFc) opzionali.hr_series = serieFc;
 
     const scartate = [];
+    // Un tentativo per ogni colonna opzionale che potrebbe mancare, piu'
+    // quello che riesce: con meno, l'ultima colonna scartata porterebbe
+    // via tutto il completamento.
+    const TENTATIVI = Object.keys(opzionali).length + 1;
     let aggiornata = null;
-    for (let tentativo = 0; tentativo < 4; tentativo++) {
+    for (let tentativo = 0; tentativo < TENTATIVI; tentativo++) {
       const corpo = Object.assign({}, base, opzionali);
       const r = await fetch(
         `${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${planId}`,
@@ -2287,16 +2465,37 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
       });
     }
 
+    // Gli avvisi si danno solo quando c'e' qualcosa da dire. Una seduta
+    // di pesi senza traccia GPS non e' un problema da segnalare: e' una
+    // seduta di pesi. Avvisare sempre insegna a ignorare gli avvisi.
+    const avvisi = [];
+    const DELLA_010 = scartate.filter(
+      c => c === 'garmin_zone_seconds' || c === 'garmin_training_load');
+    const ALTRE = scartate.filter(c => DELLA_010.indexOf(c) === -1);
+    if (DELLA_010.length) {
+      avvisi.push('Manca la migrazione 010: il tempo in zona calcolato da Garmin ' +
+                  'non sara mostrato finche non la esegui.');
+    }
+    if (ALTRE.length) {
+      avvisi.push('Queste colonne non esistono nel database: ' + ALTRE.join(', ') + '.');
+    }
+    if (!traccia && att.distanzaKm) {
+      avvisi.push('Garmin non ha dato la traccia di questa attivita, quindi non ci ' +
+                  'sara la mappa. Per averla, importala da file.');
+    }
+    if (!serieFc && att.fcMedia !== null) {
+      avvisi.push('E arrivata la frequenza media ma non il tracciato campione per ' +
+                  'campione: il tempo in zona sara quello gia calcolato da Garmin.');
+    }
+
     return res.json({
       ok: true,
       attivita: att,
       spostataAl: dateOnly,
       colonneIgnorate: scartate,
-      nota: scartate.length
-        ? 'Scheda completata, ma ' + scartate.join(' e ') + ' non esistono ancora ' +
-          'nel database: manca la migrazione 010. Il tempo in zona di Garmin non ' +
-          'sara mostrato finche non la esegui.'
-        : null
+      tracciaPunti: traccia ? traccia.length : 0,
+      serieFcPunti: serieFc ? serieFc.length : 0,
+      nota: avvisi.length ? avvisi.join(' ') : null
     });
 
   } catch (err) {

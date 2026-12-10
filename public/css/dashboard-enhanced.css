@@ -1866,9 +1866,6 @@
 .gc-dett { font-size: .78rem; color: #64748b; }
 .gc-vuoto, .gc-errore { font-size: .85rem; line-height: 1.5; margin: 0; }
 .gc-errore { color: #b91c1c; }
-.gc-avviso { display: flex; gap: .45rem; font-size: .78rem; line-height: 1.45;
-  color: #78350f; background: #fffbeb; border: 1px solid #fcd34d;
-  border-radius: 8px; padding: .6rem .7rem; margin: 0; }
 .gc-foot { display: flex; justify-content: flex-end; padding: 14px 22px;
   background: #f9fafb; border-top: 1px solid #e5e7eb; flex-shrink: 0; }
 .gc-btn { padding: 9px 16px; border-radius: 10px; font-size: .9rem; font-weight: 600;

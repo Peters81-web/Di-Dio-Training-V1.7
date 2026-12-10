@@ -336,9 +336,13 @@
             load: caricoOk ? Math.round(load) : null,
             loadEtichetta: caricoOk ? 'carico Garmin ' + Math.round(load) : '',
             loadTitolo: 'Carico di allenamento calcolato da Garmin (activityTrainingLoad)',
-            nota: 'Tempo in zona e carico come li ha calcolati Garmin, non ' +
-                  'ricavati da noi. La mappa del percorso non c e: per quella ' +
-                  'serve ancora il file .tcx.'
+            // La frase diceva anche che la mappa non c'era. Dal 10
+            // dicembre la traccia arriva in JSON, quindi la mappa c'e'
+            // anche quando si finisce qui: questo riquadro compare
+            // perche' mancano i CAMPIONI cardiaci, che e' un'altra cosa.
+            nota: 'Tempo in zona e carico come li ha calcolati Garmin: per questa ' +
+                  'attivita i campioni cardiaci non sono arrivati, quindi non sono ' +
+                  'ricavati dal tracciato.'
         });
     }
 
