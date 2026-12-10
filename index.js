@@ -1139,7 +1139,18 @@ const GARMIN_CAMPI_SEGRETI = /token|secret|password|auth|credential|apikey|api_k
 // generale riporta i numeri per intero per far vedere le unita'. Del
 // valore non serve niente: serve sapere SE c'e', e quello lo dice
 // comunque il 'null' quando manca.
-const GARMIN_CAMPI_POSIZIONE = /^(lat|lon|lng)$|latitude|longitude/i;
+//
+// LA PRIMA VERSIONE DI QUESTA REGOLA ERA /^(lat|lon|lng)$|latitude|longitude/,
+// e ha lasciato passare minLat, maxLat, minLon, maxLon: il rettangolo che
+// contiene l'attivita', cioe' il quartiere, in un report nato per essere
+// incollato. Elencava i nomi che si avevano in mente invece di cercare la
+// forma per cui la regola esiste.
+//
+// Ora si guarda il SUFFISSO, perche' in questi nomi la parte che dice
+// "posizione" sta in fondo (startLatitude, minLat, cornerLng). Un nome
+// che finisce per caso in -lat verrebbe mascherato senza danno: coprire
+// un numero in piu' costa niente, scoprirne uno costa un indirizzo.
+const GARMIN_CAMPI_POSIZIONE = /lat(itude)?$|lon(gitude)?$|lng$|^(lat|lon|lng)[^a-z]/i;
 
 /** Data di N giorni fa come 'AAAA-MM-GG' (UTC). */
 function garminDay(giorniFa) {
@@ -1250,7 +1261,19 @@ async function garminCall(path, token, opts) {
       Object.defineProperty(esito, '_dati', { value: dati, enumerable: false });
     } catch (e) {
       esito.forma = 'risposta non JSON (' + testo.length + ' caratteri)';
-      esito.inizio = testo.slice(0, 120);
+      // L'inizio della risposta serve a capire COS'E' arrivato quando non
+      // e' JSON: una pagina d'errore, un file, un testo inatteso.
+      //
+      // Tranne su una rotta. Lo scambio risponde col token nudo, e quei
+      // primi caratteri sono i primi caratteri di una credenziale, dentro
+      // un report fatto per essere incollato. Centoventi caratteri su
+      // milleottanta non autenticano niente, ma la regola di questo file
+      // e' che del credenziale non esca NULLA, non che ne esca poco.
+      if (path.indexOf('personal-api-key/token') === -1) {
+        esito.inizio = testo.slice(0, 120);
+      } else {
+        esito.inizio = '[non riportato: questa rotta risponde con la credenziale]';
+      }
     }
     return esito;
   } catch (err) {
