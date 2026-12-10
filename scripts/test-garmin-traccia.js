@@ -160,6 +160,25 @@ checkTrue('il numero non compare da nessuna parte',
 check('ma l altitudine si vede, non e un luogo', forma.altitude, 'number 122.4');
 check('e nemmeno gli altri numeri cambiano', forma.time, 'number 1765000000000');
 
+// IL CASO CHE E' SFUGGITO DAVVERO, il 10 dicembre. La prima regola
+// elencava /^(lat|lon|lng)$|latitude|longitude/ e questi quattro nomi non
+// le somigliavano: il rettangolo che contiene l'attivita' e' finito in un
+// report, ed e' il quartiere. I valori qui sotto sono quelli veri.
+const RETTANGOLO = {
+  minLat: 39.896172573789954, maxLat: 39.9006480909884,
+  minLon: 8.581701926887035, maxLon: 8.591784434393048
+};
+const rett = srv.garminShape(RETTANGOLO);
+check('minLat e nascosta', rett.minLat, 'number [coordinata, nascosta]');
+check('maxLat e nascosta', rett.maxLat, 'number [coordinata, nascosta]');
+check('minLon e nascosta', rett.minLon, 'number [coordinata, nascosta]');
+check('maxLon e nascosta', rett.maxLon, 'number [coordinata, nascosta]');
+checkTrue('il rettangolo non compare: era il quartiere',
+  !/39\.|8\.58|8\.59/.test(JSON.stringify(rett)),
+  'quattro numeri bastano a dire dove abiti');
+check('e la forma abbreviata in mezzo a un nome composto',
+      srv.garminShape({ cornerLng: 9.1 }).cornerLng, 'number [coordinata, nascosta]');
+
 const LISTA = { startLatitude: 45.1, startLongitude: 9.1, distance: 10234.5 };
 check('startLatitude e nascosta anche col nome composto',
   srv.garminShape(LISTA).startLatitude, 'number [coordinata, nascosta]');
@@ -167,6 +186,13 @@ check('la distanza resta leggibile: serve a capire le unita',
   srv.garminShape(LISTA).distance, 'number 10234.5');
 check('e il null resta VISIBILE: dice che il GPS non c era',
   srv.garminShape({ startLatitude: null }).startLatitude, 'null');
+checkTrue('e nemmeno l inizio di un token esce, su quella rotta',
+  /personal-api-key\/token.*===\s*-1|non riportato: questa rotta risponde con la credenziale/s
+    .test(senzaCommenti(SRC)),
+  'lo scambio risponde col token nudo: i primi caratteri sono i suoi');
+checkTrue('ma sulle altre rotte l inizio si vede ancora, serve a capire',
+  /esito\.inizio = testo\.slice\(0, 120\)/.test(senzaCommenti(SRC)),
+  'una pagina d errore non JSON va letta');
 checkTrue('il token resta nascosto come prima',
   /nascosto/.test(srv.garminShape({ access_token: 'x'.repeat(1182) }).access_token),
   'la maschera nuova non ha scalzato quella vecchia');
