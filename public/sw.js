@@ -258,7 +258,16 @@
 //         pesi non descriverebbe nessuna delle due.
 //         Il tipo di Garmin viene tradotto nei sei che il database
 //         accetta: 'strength_training' faceva rifiutare la riga intera.
-const CACHE_NAME  = 'didio-v75';
+//   v76 → Recupero muscolare: la fatica si SOMMA. Prima contava solo
+//         l'ultima sessione per muscolo, e siccome una corsetta leggera
+//         dopo una seduta dura pesa meno, le ore di recupero previste
+//         SCENDEVANO: l'allenamento in più alzava il recupero. Ora ogni
+//         uscita lascia un residuo che si esaurisce, e il recupero è
+//         cento meno la somma dei residui. Gli allenamenti a meno di
+//         un'ora di stacco contano come una uscita sola, perché tre
+//         corse di fila sono una uscita spezzata dall'orologio.
+//         Sui dati del 9 dicembre: gambe a 24h passano da 45% a 26%.
+const CACHE_NAME  = 'didio-v76';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

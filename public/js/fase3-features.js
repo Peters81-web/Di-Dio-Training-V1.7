@@ -199,43 +199,150 @@ function sessionLoad(workout, hr) {
 
   return {
     factor: Math.min(2, Math.max(0.4, factor)),
+    // Il coefficiente di intensità SENZA la durata serve a unire più
+    // sessioni in una sola uscita: la durata va sommata prima, non dopo,
+    // o la crescita sotto-lineare verrebbe applicata a ogni pezzo.
+    zoneFactor: zoneFactor,
     zone: zone,
     hasHr: !!(bpm > 0),
     fromSeries: fromSeries
   };
 }
 
+// ─── LA FATICA SI SOMMA ──────────────────────────────────────────────────────
+//
+// Fino al 10 dicembre, per ogni muscolo contava SOLO la sessione più
+// recente. Su dati veri questo sbaglia nel verso peggiore.
+//
+// Il 9 dicembre: 3×800 VO2max alle 14:52, con il 68% del tempo in Z4-Z5,
+// e poi dieci minuti di corsa alle 15:19. La VO2max spariva dal calcolo
+// perché l'ultima sessione era l'altra — e siccome la corsetta pesa meno,
+// le ore di recupero previste SCENDEVANO da 68,7 a 53,7. A ventiquattr'ore
+// il pannello mostrava 45% invece di 36%: l'allenamento in più ALZAVA il
+// recupero, proprio dopo la seduta più dura della settimana.
+//
+// Ora ogni uscita lascia un residuo di fatica che si esaurisce col tempo,
+// e il recupero è cento meno la somma dei residui. Con una sola uscita il
+// numero è identico a prima: è una generalizzazione, non un altro modello.
+//
+// PRIMA PERÒ SI RAGGRUPPA. Tre corse in quarantaquattro minuti sono una
+// uscita sola spezzata dall'orologio, non tre stimoli distinti: sommarne i
+// residui conterebbe tre volte un allenamento solo, che è l'errore opposto
+// e altrettanto falso. Si uniscono le sessioni che si toccano, e l'uscita
+// unita ha la durata totale e l'intensità media pesata sulla durata.
+const BOUT_GAP_MIN = 60;
+
+/**
+ * Le sessioni che toccano un muscolo, unite in uscite.
+ *
+ * La fine di una sessione si stima come inizio + durata: completed_at è
+ * l'istante di PARTENZA per tutto ciò che viene importato. Un errore qui
+ * sposta solo il confine fra "stessa uscita" e "uscite diverse", che a
+ * un'ora di tolleranza è innocuo.
+ */
+function raggruppaUscite(sessioni) {
+  const ord = sessioni.slice().sort((a, b) => a.ts - b.ts);
+  const uscite = [];
+  ord.forEach(s => {
+    const min = s.minuti > 0 ? s.minuti : 0;
+    const u = uscite[uscite.length - 1];
+    if (u && (s.ts - u.fine) <= BOUT_GAP_MIN * 60000) {
+      u.fine = Math.max(u.fine, s.ts + min * 60000);
+      u.ultimoInizio = Math.max(u.ultimoInizio, s.ts);
+      u.minuti += min;
+      u.pezzi.push(s);
+    } else {
+      uscite.push({
+        inizio: s.ts, fine: s.ts + min * 60000, ultimoInizio: s.ts,
+        minuti: min, pezzi: [s]
+      });
+    }
+  });
+  return uscite;
+}
+
+/**
+ * Intensità e durata di un'uscita intera.
+ *
+ * L'intensità è la media dei coefficienti pesata sulla durata dei pezzi:
+ * venti minuti di VO2max dentro quarantacinque di corsa contano per i
+ * venti che sono, né più né meno. La durata si somma PRIMA di applicare
+ * la crescita sotto-lineare, altrimenti tre spezzoni da quindici minuti
+ * peserebbero meno di una sessione unica da quarantacinque.
+ */
+function caricoUscita(u) {
+  let somma = 0, peso = 0;
+  u.pezzi.forEach(p => {
+    const w = p.minuti > 0 ? p.minuti : 1;
+    somma += p.zoneFactor * w;
+    peso  += w;
+  });
+  const zf = peso > 0 ? somma / peso : 1;
+  const f  = zf * durationFactor(u.minuti);
+  return { zoneFactor: zf, factor: Math.min(2, Math.max(0.4, f)) };
+}
+
+/** La zona del pezzo più lungo: la sintesi più onesta quando se ne dà una sola. */
+function zonaDominante(u) {
+  let best = null, dur = -1;
+  u.pezzi.forEach(p => {
+    const w = p.minuti > 0 ? p.minuti : 1;
+    if (p.zone && w > dur) { best = p.zone; dur = w; }
+  });
+  return best;
+}
+
 function calcRecoveryStatus(completedWorkouts, hr) {
   const now = Date.now();
 
-  // muscolo → { ts, hours } dell'ultima sollecitazione, con le ore di
-  // recupero già pesate sull'intensità di QUELLA sessione.
-  const lastWorked = {};
+  // muscolo → tutte le sessioni che lo hanno coinvolto nel periodo. Non
+  // più soltanto l'ultima: vedi "LA FATICA SI SOMMA" qui sopra.
+  const perMuscolo = {};
   let withHr = 0, total = 0, withSeries = 0;
 
   completedWorkouts.forEach(w => {
     const ts = new Date(w.completed_at).getTime();
+    if (!isFinite(ts)) return;
     const load = sessionLoad(w, hr);
     total++;
     if (load.hasHr && load.zone) withHr++;
     if (load.fromSeries) withSeries++;
 
+    const s = { ts: ts, minuti: w.actual_duration,
+                zoneFactor: load.zoneFactor, zone: load.zone };
     musclesFromWorkout(w).forEach(m => {
-      if (!lastWorked[m] || ts > lastWorked[m].ts) {
-        lastWorked[m] = { ts: ts, factor: load.factor, zone: load.zone };
-      }
+      (perMuscolo[m] = perMuscolo[m] || []).push(s);
     });
   });
 
   const rows = MUSCLES.map(muscle => {
-    const last = lastWorked[muscle.id];
-    if (!last) {
+    const sessioni = perMuscolo[muscle.id];
+    if (!sessioni || !sessioni.length) {
       return Object.assign({}, muscle, { pct: 100, state: 'rested', hoursAgo: null, zone: null });
     }
 
-    const needed  = muscle.recoveryHours * last.factor;
-    const hoursAgo = (now - last.ts) / (1000 * 60 * 60);
-    const pct = Math.min(100, Math.round((hoursAgo / needed) * 100));
+    const uscite = raggruppaUscite(sessioni);
+    let residuo = 0, recente = null;
+
+    uscite.forEach(u => {
+      const needed = muscle.recoveryHours * caricoUscita(u).factor;
+      // Il tempo si conta dall'inizio dell'ultimo pezzo dell'uscita,
+      // com'era prima: completed_at ha significati diversi a seconda di
+      // come l'allenamento è entrato (inizio per gli import, momento del
+      // clic per i completamenti a mano), e inventare una fine
+      // sposterebbe il conto proprio dove il dato è meno affidabile.
+      const ore = (now - u.ultimoInizio) / 3600000;
+      // Fra 0 e 1 anche con l'orologio sfasato: un completed_at nel
+      // futuro darebbe un residuo maggiore di uno, cioè una fatica che
+      // non esiste.
+      residuo += Math.max(0, Math.min(1, 1 - ore / needed));
+      if (!recente || u.ultimoInizio > recente.ts) {
+        recente = { ts: u.ultimoInizio, ore: ore, needed: needed,
+                    zone: zonaDominante(u), pezzi: u.pezzi.length };
+      }
+    });
+
+    const pct = Math.max(0, Math.min(100, Math.round((1 - residuo) * 100)));
 
     let state;
     if (pct >= 85)      state = 'recovered';
@@ -245,9 +352,11 @@ function calcRecoveryStatus(completedWorkouts, hr) {
     return Object.assign({}, muscle, {
       pct: pct,
       state: state,
-      hoursAgo: Math.round(hoursAgo),
-      hoursNeeded: Math.round(needed),
-      zone: last.zone
+      hoursAgo: Math.round(recente.ore),
+      hoursNeeded: Math.round(recente.needed),
+      uscite: uscite.length,
+      sessioni: sessioni.length,
+      zone: recente.zone
     });
   });
 
@@ -267,7 +376,13 @@ function renderRecovery(container, status, hr) {
     const detail = m.state === 'rested'
       ? 'Nessun allenamento negli ultimi 7 giorni'
       : `Ultimo lavoro ${m.hoursAgo}h fa · recupero stimato ${m.hoursNeeded}h` +
-        (m.zone ? ` · sessione in Z${m.zone}` : ' · intensità non disponibile');
+        (m.zone ? ` · sessione in Z${m.zone}` : ' · intensità non disponibile') +
+        // Se contribuisce più di un'uscita bisogna dirlo: altrimenti la
+        // percentuale non torna con le ore scritte qui accanto, e sembra
+        // sbagliata proprio quando è più completa.
+        (m.uscite > 1
+          ? ` · pesano anche le ${m.uscite - 1} uscite precedenti`
+          : (m.sessioni > 1 ? ` · ${m.sessioni} sessioni in un'unica uscita` : ''));
 
     return `
     <div class="muscle-row ${m.state}" title="${detail}">
@@ -306,8 +421,8 @@ function renderRecovery(container, status, hr) {
       <div>
         <strong>È una stima, non una misura.</strong>
         Calcolata da tipo di attività, durata e intensità. Dove l'allenamento
-        è stato importato da un file con il tracciato cardiaco, l'intensità è
-        pesata sul tempo davvero passato in ogni zona; altrimenti sulla FC
+        porta con sé il tracciato cardiaco (da file o da Garmin), l'intensità
+        è pesata sul tempo davvero passato in ogni zona; altrimenti sulla FC
         media della sessione. Restano fuori la variabilità cardiaca e il
         sonno, che puoi aggiungere qui sotto. Usala come indicazione di
         massima, non al posto di come ti senti.
@@ -328,8 +443,13 @@ function renderRecovery(container, status, hr) {
       <div class="recovery-details-body">
         <p>Per ogni gruppo muscolare si parte da un tempo di recupero di
         riferimento (gambe 72h, petto/schiena/spalle 48h, braccia 36h, core 24h),
-        poi lo si moltiplica per l'intensità e la durata dell'ultima sessione
-        che lo ha coinvolto.</p>
+        poi lo si moltiplica per l'intensità e la durata dell'uscita che lo ha
+        coinvolto.</p>
+        <p><strong>Le uscite si sommano.</strong> Ognuna lascia una quota di
+        fatica che si esaurisce col passare delle ore, e il recupero è quanto
+        resta una volta sottratte tutte. Prima però gli allenamenti ravvicinati
+        (meno di un'ora di stacco) vengono uniti in un'uscita sola: tre corse di
+        seguito sono una uscita spezzata dall'orologio, non tre stimoli.</p>
         <table class="recovery-table">
           <tr><th>Zona della FC media</th><th>Effetto sul recupero</th></tr>
           <tr><td>Z1 — Recupero</td><td>×0,5</td></tr>
@@ -343,7 +463,7 @@ function renderRecovery(container, status, hr) {
         <p class="recovery-caveat"><strong>Cosa NON entra nel calcolo:</strong>
         la variabilità cardiaca, la frequenza a riposo del mattino, il sonno e
         lo stress. Il tracciato cardiaco continuo invece ora c'è, per gli
-        allenamenti importati da un file che lo contiene: per quelli un
+        allenamenti che lo portano con sé (da file o da Garmin): per quelli un
         intervallato Z2/Z5 non risulta più un Z3 costante.</p>
         <p class="recovery-caveat">${intensityNote} ${method}</p>
       </div>
@@ -480,6 +600,12 @@ window.RecoveryModel = {
   _internals: {
     sessionLoad: sessionLoad,
     durationFactor: durationFactor,
+    calcRecoveryStatus: calcRecoveryStatus,
+    raggruppaUscite: raggruppaUscite,
+    caricoUscita: caricoUscita,
+    musclesFromWorkout: musclesFromWorkout,
+    MUSCLES: MUSCLES,
+    BOUT_GAP_MIN: BOUT_GAP_MIN,
     ZONE_LOAD: ZONE_LOAD
   }
 };
