@@ -145,7 +145,13 @@ function renderWeeklyCalendar(completedWorkouts) {
             cls += ' completed';
             icon = '<i class="fas fa-check"></i>';
             if (dayData.kcal > 0) {
-                kcalLine = `<span class="wc-day-kcal">${dayData.kcal} kcal</span>`;
+                // L'unita' in un elemento suo, perche' sotto i 420px di
+                // larghezza sparisce: in una colonna da trentasette pixel
+                // "554 kcal" non entra, "554" si'. Non si perde niente —
+                // la legenda qui sotto dice gia' che quel numero sono le
+                // calorie bruciate, e il title lo ripete per esteso.
+                kcalLine = `<span class="wc-day-kcal">${dayData.kcal}` +
+                           `<span class="wc-day-kcal-u"> kcal</span></span>`;
             }
         } else if (d > today) {
             // future day — plain

@@ -312,6 +312,10 @@
 .wt-stat-card {
     background: #fff;
     border-radius: 12px;
+    /* Vincolo strutturale, come per la striscia dei giorni: senza, il
+       contenuto rialza il minimo della colonna e la griglia esce dal
+       contenitore invece di stringersi. */
+    min-width: 0;
     padding: 1.1rem 1.25rem;
     box-shadow: 0 2px 10px rgba(0,0,0,0.06);
     display: flex;
@@ -517,7 +521,12 @@
     .weight-bottom-row{ grid-template-columns: 1fr; }
 }
 @media (max-width: 480px) {
-    .weight-top-row { grid-template-columns: 1fr 1fr; }
+    /* Una colonna, non due. Ogni riquadro contiene un'icona da 44px,
+       un'etichetta e un numero: due affiancati chiedono piu' di 370px e
+       su un telefono da 360 la pagina finiva per scorrere di lato
+       (misurati 11px di troppo). Due riquadri strizzati non si leggono
+       comunque meglio di due incolonnati. */
+    .weight-top-row { grid-template-columns: 1fr; }
     .wt-form-row    { grid-template-columns: 1fr; }
 }
 
