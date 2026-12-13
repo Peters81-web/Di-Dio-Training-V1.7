@@ -73,7 +73,22 @@
 
 .weekly-calendar {
     display: grid;
-    grid-template-columns: repeat(7, 1fr);
+    /* minmax(0, 1fr) e non 1fr.
+       Sembrano la stessa cosa e non lo sono: "1fr" vale
+       "minmax(auto, 1fr)", e quel minimo "auto" impedisce alla colonna
+       di scendere sotto la larghezza del suo contenuto. Col badge delle
+       calorie in nowrap la griglia diventava larga 531px a qualunque
+       viewport: su un telefono da 320 non scorreva la striscia,
+       scorreva TUTTA la pagina, e titoli e riquadri finivano fuori.
+
+       DA SOLA QUESTA RIGA NON BASTAVA E NON BASTA: provata togliendola,
+       il test resta verde, perche' a far entrare il contenuto sono le
+       regole sotto i 420px (unita' "kcal" nascosta, padding ridotti).
+       Qui resta come vincolo STRUTTURALE — la griglia non puo' crescere
+       oltre il suo contenitore qualunque cosa le si metta dentro — ed e'
+       voluto che le due difese si sovrappongano: una regola la cambia
+       chi lavora sul badge, l'altra chi lavora sulla griglia. */
+    grid-template-columns: repeat(7, minmax(0, 1fr));
     gap: .5rem;
     margin-bottom: 1rem;
 }
@@ -82,6 +97,9 @@
     display: flex;
     flex-direction: column;
     align-items: center;
+    /* Senza, il contenuto piu' largo (il badge) rialza il minimo della
+       cella e annulla il minmax(0, 1fr) qui sopra. */
+    min-width: 0;
     gap: .3rem;
     padding: .6rem .3rem;
     border-radius: var(--border-radius);
@@ -323,8 +341,17 @@
     .weekly-calendar { gap: .3rem; }
     .wc-day-name { font-size: .6rem; }
     .wc-day-num  { font-size: .9rem; }
+    .wc-day      { padding: .6rem .15rem; }
     .timer-panel { right: 1rem; left: 1rem; width: auto; }
     .timer-fab   { bottom: 1.5rem; right: 1.5rem; }
+}
+
+/* Sotto questa larghezza la colonna sta in una quarantina di pixel: la
+   parola "kcal" non ci entra, il numero si'. Resta nel title e nella
+   legenda, quindi non sparisce davvero. */
+@media (max-width: 420px) {
+    .wc-day-kcal-u { display: none; }
+    .wc-day-kcal   { font-size: .6rem; padding: 1px 3px; }
 }
 
 /* ── PROGRESSIONE AUTOMATICA ────────────────────────────── */

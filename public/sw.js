@@ -286,7 +286,15 @@
 //         riquadri «tempo in zona» degli allenamenti passati e il TRIMP.
 //         I numeri vecchi non erano sbagliati, erano calcolati con il
 //         metodo meno preciso.
-const CACHE_NAME  = 'didio-v78';
+//   v79 → Su telefono la pagina non scorre più di lato. La striscia dei
+//         giorni rendeva la dashboard larga 531px a qualunque schermo:
+//         non scorreva la striscia, scorreva tutta la pagina, e titoli
+//         e riquadri finivano fuori a sinistra. Sotto i 420px l'unità
+//         «kcal» sparisce dal badge (resta il numero, e la legenda dice
+//         già cosa sia) e le colonne possono stringersi davvero.
+//         Stesso difetto corretto nel riquadro dei pesi del profilo:
+//         due schede affiancate chiedevano 371px su uno schermo da 360.
+const CACHE_NAME  = 'didio-v79';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
