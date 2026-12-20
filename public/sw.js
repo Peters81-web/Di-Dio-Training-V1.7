@@ -294,7 +294,18 @@
 //         già cosa sia) e le colonne possono stringersi davvero.
 //         Stesso difetto corretto nel riquadro dei pesi del profilo:
 //         due schede affiancate chiedevano 371px su uno schermo da 360.
-const CACHE_NAME  = 'didio-v79';
+//   v80 → La sincronizzazione Garmin tornava a funzionare. Dal 14 al 20
+//         dicembre falliva con 400 e non scriveva più nulla: Garmin
+//         manda la variabilità a 0 per le notti in cui non riesce a
+//         misurarla, il database pretende >= 1, e siccome le giornate
+//         partivano in una richiesta sola quella notte ne faceva
+//         perdere otto. Ora ogni valore è confrontato con i limiti
+//         veri dei vincoli, gli scarti vengono elencati a schermo, e
+//         se il blocco fallisce si riprova giorno per giorno: si tiene
+//         quel che si può, e si dice QUALE giornata non è passata e
+//         perché, invece di rimandare a log che dal telefono non si
+//         aprono.
+const CACHE_NAME  = 'didio-v80';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

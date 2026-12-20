@@ -71,9 +71,11 @@ const KC = /const GARMIN_CAMPI_RECUPERO = \[[\s\S]*?\];/.exec(SRC);
 const srv = new Function(
   (KS ? KS[0] : '') + '\n' + (KC ? KC[0] : '') + '\n' +
   bodyOf(SRC, 'garminIntervallo') + '\n' + bodyOf(SRC, 'garminMinuti') + '\n' +
+  (/const GARMIN_LIMITI = \{[\s\S]*?\n\};/.exec(SRC) || [''])[0] + '\n' +
+  bodyOf(SRC, 'garminNelLimite') + '\n' +
   bodyOf(SRC, 'garminRaccogliRecupero') + '\n' + bodyOf(SRC, 'garminDifferenze') + '\n' +
   'return { garminIntervallo, garminMinuti, garminRaccogliRecupero, ' +
-  'garminDifferenze, GARMIN_SYNC_MAX_GIORNI };')();
+  'garminDifferenze, garminNelLimite, GARMIN_LIMITI, GARMIN_SYNC_MAX_GIORNI };')();
 
 // E quella del client.
 const cli = (function () {
@@ -234,6 +236,80 @@ checkTrue('il testo passa dall escape',
 const ver = /const CACHE_NAME  = 'didio-v(\d+)'/.exec(SW);
 checkTrue('CACHE_NAME bumpato oltre la v71', ver && Number(ver[1]) > 71,
   ver ? 'v' + ver[1] : 'non trovato');
+
+// ─── I LIMITI DEL DATABASE ────────────────────────────────────────────
+//
+// IL GUASTO DEL 20 DICEMBRE. Dal 14 al 20 la sincronizzazione falliva
+// con 400 e non entrava piu' niente. Causa: una notte con la
+// variabilita' a 0 — Garmin la manda cosi' quando non riesce a
+// misurarla — contro il vincolo daily_metrics_hrv_rmssd >= 1. E siccome
+// le giornate partivano in una POST sola, quella notte ne faceva
+// perdere otto.
+//
+// La FC a riposo era gia' controllata, il sonno pure: la variabilita'
+// era l'unico campo senza difesa. Questi controlli esistono perche' non
+// torni a esserlo, e perche' nessun campo nuovo nasca senza.
+
+console.log('\n— i valori che il database non accetta —');
+check('i limiti sono quelli dei vincoli CHECK veri', srv.GARMIN_LIMITI, {
+  hrv_rmssd:          [1, 300],
+  resting_hr:         [30, 120],
+  sleep_minutes:      [0, 1440],
+  sleep_deep_minutes: [0, 1440],
+  sleep_rem_minutes:  [0, 1440]
+});
+check('una variabilita a 0 viene rifiutata', srv.garminNelLimite('hrv_rmssd', 0), null);
+check('una a 41 passa',                      srv.garminNelLimite('hrv_rmssd', 41), 41);
+check('una FC a riposo di 25 viene rifiutata', srv.garminNelLimite('resting_hr', 25), null);
+check('un sonno di 2000 minuti pure',        srv.garminNelLimite('sleep_minutes', 2000), null);
+check('e un valore non numerico',            srv.garminNelLimite('hrv_rmssd', '41'), null);
+check('e NaN',                               srv.garminNelLimite('hrv_rmssd', NaN), null);
+
+console.log('\n— una notte storta non fa perdere la giornata —');
+const SONNO_OK = [{ calendarDate: '2026-12-18', sleepTimeSeconds: 27000,
+                    deepSleepSeconds: 4260, remSleepSeconds: 1980 }];
+const HRV_ZERO = { hrvSummaries: [{ calendarDate: '2026-12-18', lastNightAvg: 0 }] };
+const scartati = [];
+const r18 = srv.garminRaccogliRecupero(SONNO_OK, HRV_ZERO,
+                                       { '2026-12-18': 54 }, scartati)['2026-12-18'];
+check('la variabilita a 0 non finisce nella riga', r18.hrv_rmssd, undefined);
+check('ma il sonno si',      r18.sleep_minutes, 450);
+check('e la FC a riposo si', r18.resting_hr, 54);
+check('e lo scarto viene DETTO, non taciuto', scartati,
+      [{ giorno: '2026-12-18', campo: 'hrv_rmssd', valore: 0 }]);
+
+console.log('\n— e una giornata tutta da buttare non diventa una riga vuota —');
+// Dal ramo del SONNO, che e' l'unico a creare la riga prima di sapere
+// se i valori sono buoni. Con la variabilita' la riga non nasce proprio,
+// quindi un fixture fatto con quella non proverebbe la cancellazione.
+const soloScarti = srv.garminRaccogliRecupero(
+  [{ calendarDate: '2026-12-19', sleepTimeSeconds: 120000 }], null, {}, []);
+check('nessuna riga per quel giorno', Object.keys(soloScarti).length, 0);
+checkTrue('perche sarebbe una riga marcata "garmin" senza un solo dato',
+  soloScarti['2026-12-19'] === undefined);
+
+console.log('\n— la scrittura non e piu tutto-o-niente —');
+checkTrue('se il blocco fallisce si riprova giorno per giorno',
+  /for \(const riga of payload\)/.test(ROTTA) && /upsert\(\[riga\]\)/.test(ROTTA),
+  'in blocco una riga rifiutata ne faceva perdere trenta');
+checkTrue('le giornate riuscite si tengono',
+  /if \(!riusciti\)/.test(ROTTA),
+  'si fallisce solo se non ne e entrata NESSUNA');
+checkTrue('e si dice QUALE giornata ha fallito, e perche',
+  /giorniFalliti\.push/.test(ROTTA) && /motivo:/.test(ROTTA));
+checkTrue('il motivo viene dal messaggio di PostgREST, che nomina il vincolo',
+  /JSON\.parse\(t\)\.message/.test(ROTTA));
+// Si guarda chi PASSA il dato, non chi lo disegna: rompendo solo
+// l'assegnazione, il codice che stampa resta li' e un controllo sul
+// disegno continuerebbe a passare su una finestra ormai vuota.
+checkTrue('il client raccoglie il motivo dalla risposta',
+  /e\.giorniFalliti = dati\.giorniFalliti/.test(CLI) &&
+  /e\.dettaglio\s*= dati\.dettaglio/.test(CLI),
+  'dal telefono i log del server non si aprono');
+checkTrue('e lo mostra, invece di rimandare ai log',
+  /err\.giorniFalliti/.test(CLI) && /err\.dettaglio/.test(CLI));
+checkTrue('i valori scartati arrivano fino allo schermo',
+  /r\.scartati/.test(CLI) && /gr-scartati/.test(CLI));
 
 console.log('\n' + (fail === 0
   ? `  Tutti i ${pass} controlli della sincronizzazione Garmin superati.`
