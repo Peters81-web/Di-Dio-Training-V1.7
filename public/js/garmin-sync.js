@@ -72,6 +72,8 @@
       // cosa piu' utile che ci sia: si mostra, non si riassume.
       var e = new Error(dati.error || ('HTTP ' + r.status));
       e.comeSiRisolve = dati.comeSiRisolve;
+      e.dettaglio     = dati.dettaglio;
+      e.giorniFalliti = dati.giorniFalliti;
       throw e;
     }
     return dati;
@@ -115,6 +117,31 @@
                'sostituito.</div>';
     }
 
+    // I VALORI SCARTATI, e perché. Garmin a volte manda una variabilità
+    // a 0 per una notte in cui non è riuscito a misurarla, e il database
+    // non accetta zero. Toglierlo in silenzio lascerebbe un buco nel
+    // grafico che sembra colpa tua.
+    if (totale.scartati && totale.scartati.length) {
+      righe += '<div class="gr-scartati"><p><strong>' + totale.scartati.length +
+               '</strong> valori non erano utilizzabili e sono stati ignorati ' +
+               '(il resto della giornata è stato scritto):</p><ul>';
+      totale.scartati.slice(0, 20).forEach(function (s) {
+        righe += '<li>' + esc(s.giorno) + ' — ' + esc(s.campo) + ': ' +
+                 esc(s.valore) + '</li>';
+      });
+      righe += '</ul></div>';
+    }
+
+    // E le giornate che il database ha comunque rifiutato.
+    if (totale.giorniFalliti && totale.giorniFalliti.length) {
+      righe += '<div class="gr-errore"><p><strong>' + totale.giorniFalliti.length +
+               '</strong> giornate non sono state scritte:</p><ul>';
+      totale.giorniFalliti.slice(0, 10).forEach(function (g) {
+        righe += '<li><strong>' + esc(g.giorno) + '</strong> — ' + esc(g.motivo) + '</li>';
+      });
+      righe += '</ul></div>';
+    }
+
     box.innerHTML = righe;
     box.hidden = false;
   }
@@ -122,9 +149,20 @@
   function mostraErrore(err, fatti) {
     var box = el('garminResult');
     if (!box) return;
+    // IL MOTIVO VA MOSTRATO. Il server lo manda da sempre in "dettaglio"
+    // — è il messaggio di PostgREST, che nomina il vincolo violato — ma
+    // qui non veniva stampato, e a schermo restava solo «il dettaglio è
+    // nei log del server». Log che da telefono non si aprono: il 20
+    // dicembre è costato una diagnosi che quel testo avrebbe chiuso in
+    // cinque secondi.
     box.innerHTML =
       '<div class="gr-errore"><strong>' + esc(err.message) + '</strong>' +
       (err.comeSiRisolve ? '<p>' + esc(err.comeSiRisolve) + '</p>' : '') +
+      (Array.isArray(err.giorniFalliti) && err.giorniFalliti.length
+        ? '<ul class="gr-falliti">' + err.giorniFalliti.slice(0, 10).map(function (g) {
+            return '<li><strong>' + esc(g.giorno) + '</strong> — ' + esc(g.motivo) + '</li>';
+          }).join('') + '</ul>'
+        : (err.dettaglio ? '<p class="gr-tecnico">' + esc(err.dettaglio) + '</p>' : '')) +
       (fatti ? '<p>I primi ' + fatti + ' periodi erano già stati scritti: ' +
                'non si sono persi.</p>' : '') +
       '</div>';
@@ -138,7 +176,8 @@
     if (res) { res.hidden = true; res.innerHTML = ''; }
 
     var pezzi = tronconi(da, a);
-    var totale = { giorniScritti: 0, conSonno: 0, conHrv: 0, conFc: 0, cambiati: [] };
+    var totale = { giorniScritti: 0, conSonno: 0, conHrv: 0, conFc: 0,
+                   cambiati: [], scartati: [], giorniFalliti: [] };
     var zone = null;
 
     if (btn) { btn.disabled = true; }
@@ -157,6 +196,12 @@
         totale.conFc         += r.conFc    || 0;
         if (Array.isArray(r.cambiati)) {
           totale.cambiati = totale.cambiati.concat(r.cambiati);
+        }
+        if (Array.isArray(r.scartati)) {
+          totale.scartati = totale.scartati.concat(r.scartati);
+        }
+        if (Array.isArray(r.giorniFalliti)) {
+          totale.giorniFalliti = totale.giorniFalliti.concat(r.giorniFalliti);
         }
         if (r.zone) zone = r.zone;
       }

@@ -1791,17 +1791,58 @@ function garminMinuti(secondi) {
  * Il risultato e' { 'AAAA-MM-GG': { sleepMinutes, ... } }: una riga per
  * giorno, pronta per daily_metrics.
  */
-function garminRaccogliRecupero(sonno, hrv, fcPerGiorno) {
+// I limiti che il database impone davvero, copiati dai vincoli CHECK di
+// daily_metrics (letti il 20 dicembre).
+//
+// PERCHE' VANNO CONTROLLATI QUI. Un valore fuori scala non produce un
+// campo strano: fa rifiutare l'INTERA richiesta con 400, e siccome le
+// giornate partono insieme si perdono tutte. E' successo: dal 14 al 20
+// dicembre non e' entrato piu' niente perche' bastava una notte con la
+// variabilita' a 0 — Garmin la manda cosi' quando l'orologio non riesce
+// a misurarla — e il vincolo pretende hrv_rmssd >= 1.
+//
+// La FC a riposo era gia' controllata (v > 0), il sonno pure (le fasi
+// non possono superare il totale): la variabilita' era l'unico campo
+// senza difesa, ed e' esattamente quello che e' saltato.
+const GARMIN_LIMITI = {
+  hrv_rmssd:          [1, 300],
+  resting_hr:         [30, 120],
+  sleep_minutes:      [0, 1440],
+  sleep_deep_minutes: [0, 1440],
+  sleep_rem_minutes:  [0, 1440]
+};
+
+/** Il valore se il database puo' accettarlo, altrimenti null. */
+function garminNelLimite(campo, v) {
+  if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+  const l = GARMIN_LIMITI[campo];
+  if (!l) return v;
+  return (v >= l[0] && v <= l[1]) ? v : null;
+}
+
+function garminRaccogliRecupero(sonno, hrv, fcPerGiorno, scartati) {
   const perGiorno = {};
   const riga = (d) => (perGiorno[d] = perGiorno[d] || { metric_date: d });
+  // Un valore scartato si DICE. Toglierlo in silenzio e' lo stesso
+  // difetto che la scelta "C" evita altrove: chi guarda il grafico deve
+  // sapere perche' quel giorno manca, invece di crederlo un buco suo.
+  const scarta = (d, campo, v) => {
+    if (Array.isArray(scartati)) scartati.push({ giorno: d, campo: campo, valore: v });
+    return null;
+  };
+  const dentro = (d, campo, v) => {
+    if (v === null || v === undefined) return null;
+    const ok = garminNelLimite(campo, v);
+    return ok === null ? scarta(d, campo, v) : ok;
+  };
 
   (Array.isArray(sonno) ? sonno : []).forEach(s => {
     const d = s && s.calendarDate;
     if (!d) return;
     const r = riga(d);
-    const tot  = garminMinuti(s.sleepTimeSeconds);
-    const deep = garminMinuti(s.deepSleepSeconds);
-    const rem  = garminMinuti(s.remSleepSeconds);
+    const tot  = dentro(d, 'sleep_minutes',      garminMinuti(s.sleepTimeSeconds));
+    const deep = dentro(d, 'sleep_deep_minutes', garminMinuti(s.deepSleepSeconds));
+    const rem  = dentro(d, 'sleep_rem_minutes',  garminMinuti(s.remSleepSeconds));
     if (tot !== null) r.sleep_minutes = tot;
     // Il vincolo daily_metrics_sleep_phases_coherent pretende
     // profondo + REM <= totale. Gli arrotondamenti su tre numeri possono
@@ -1819,14 +1860,20 @@ function garminRaccogliRecupero(sonno, hrv, fcPerGiorno) {
     // lastNightAvg e' la media della notte, il numero grezzo. weeklyAvg
     // e' gia' una media di medie: metterlo qui falserebbe la linea di
     // base che l'app calcola per conto suo.
-    if (typeof h.lastNightAvg === 'number') {
-      riga(h.calendarDate).hrv_rmssd = h.lastNightAvg;
-    }
+    const v = dentro(h.calendarDate, 'hrv_rmssd', h.lastNightAvg);
+    if (v !== null) riga(h.calendarDate).hrv_rmssd = v;
   });
 
   Object.keys(fcPerGiorno || {}).forEach(d => {
-    const v = fcPerGiorno[d];
-    if (typeof v === 'number' && v > 0) riga(d).resting_hr = v;
+    const v = dentro(d, 'resting_hr', fcPerGiorno[d]);
+    if (v !== null) riga(d).resting_hr = v;
+  });
+
+  // Una giornata a cui sono stati scartati TUTTI i valori resta con la
+  // sola data: scriverla creerebbe una riga vuota marcata "garmin", che
+  // a schermo sembrerebbe un dato e non lo e'.
+  Object.keys(perGiorno).forEach(d => {
+    if (Object.keys(perGiorno[d]).length <= 1) delete perGiorno[d];
   });
 
   return perGiorno;
@@ -1941,7 +1988,11 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       });
     }
 
-    const righe = garminRaccogliRecupero(sonnoRes._dati, hrvRes._dati, fcPerGiorno);
+    // I valori che Garmin manda ma il database non puo' accettare: si
+    // raccolgono per dirlo, invece di toglierli in silenzio.
+    const scartati = [];
+    const righe = garminRaccogliRecupero(sonnoRes._dati, hrvRes._dati,
+                                         fcPerGiorno, scartati);
     const date = Object.keys(righe).sort();
 
     // ── 3. Cosa c'era prima (per dire cosa cambia) ────────────────
@@ -1974,23 +2025,57 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       { user_id: req.userId, source: 'garmin', updated_at: new Date().toISOString() },
       righe[d]));
 
-    const scrivi = await fetch(
+    const upsert = (corpo) => fetch(
       `${SUPABASE_URL}/rest/v1/daily_metrics?on_conflict=user_id,metric_date`,
       { method: 'POST',
         headers: Object.assign({ 'Prefer': 'resolution=merge-duplicates' }, intestazioni),
-        body: JSON.stringify(payload) });
+        body: JSON.stringify(corpo) });
+
+    // Prima tutte insieme: e' una richiesta sola e quasi sempre basta.
+    let scrivi = await upsert(payload);
+    const giorniFalliti = [];
 
     if (!scrivi.ok) {
-      const testo = await scrivi.text();
-      logErr('Garmin sync: scrittura non riuscita', scrivi.status, testo.slice(0, 300));
-      return res.status(502).json({
-        error: 'Lettura da Garmin riuscita, ma la scrittura nel database no.',
-        comeSiRisolve: scrivi.status === 400 && /source/.test(testo)
-          ? 'Sembra mancare la migrazione 009: senza, la colonna source non ' +
-            'accetta il valore "garmin". Eseguila nel SQL Editor di Supabase.'
-          : 'Il dettaglio e nei log del server.',
-        dettaglio: testo.slice(0, 200)
-      });
+      // RIPIEGO GIORNO PER GIORNO.
+      //
+      // In blocco il database e' tutto-o-niente: una riga rifiutata ne
+      // fa perdere trenta. E' il guasto del 14-20 dicembre, dove una
+      // sola notte ha bloccato l'intera settimana. Riprovando una per
+      // una si tiene quello che si puo' tenere, e soprattutto si scopre
+      // QUALE giornata e' il problema, invece di sapere solo che "la
+      // scrittura non e' riuscita".
+      //
+      // Stesso principio dei tronconi da 31 giorni piu' in alto: un
+      // fallimento isolato non deve costare il lavoro riuscito.
+      const primoErrore = (await scrivi.text()).slice(0, 300);
+      logErr('Garmin sync: scrittura in blocco non riuscita', scrivi.status, primoErrore);
+
+      let riusciti = 0;
+      for (const riga of payload) {
+        const r = await upsert([riga]);
+        if (r.ok) { riusciti++; continue; }
+        const t = await r.text();
+        giorniFalliti.push({
+          giorno: riga.metric_date,
+          // Il messaggio di PostgREST nomina il vincolo violato: e' la
+          // cosa piu' utile che ci sia, e va mostrata invece di essere
+          // sepolta in un log che l'utente non puo' aprire.
+          motivo: (() => { try { return (JSON.parse(t).message || t).slice(0, 160); }
+                           catch (e) { return t.slice(0, 160); } })()
+        });
+      }
+
+      if (!riusciti) {
+        return res.status(502).json({
+          error: 'Lettura da Garmin riuscita, ma la scrittura nel database no.',
+          comeSiRisolve: scrivi.status === 400 && /source/.test(primoErrore)
+            ? 'Sembra mancare la migrazione 009: senza, la colonna source non ' +
+              'accetta il valore "garmin". Eseguila nel SQL Editor di Supabase.'
+            : 'Nessuna delle giornate e stata accettata. Il motivo e qui sotto.',
+          giorniFalliti: giorniFalliti,
+          dettaglio: primoErrore.slice(0, 200)
+        });
+      }
     }
 
     const zone = (zoneRes.ok && Array.isArray(zoneRes._dati))
@@ -1999,7 +2084,9 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
 
     return res.json({
       periodo: { da, a },
-      giorniScritti: date.length,
+      giorniScritti: date.length - giorniFalliti.length,
+      giorniFalliti: giorniFalliti,
+      scartati: scartati,
       conSonno:  date.filter(d => righe[d].sleep_minutes !== undefined).length,
       conHrv:    date.filter(d => righe[d].hrv_rmssd     !== undefined).length,
       conFc:     date.filter(d => righe[d].resting_hr    !== undefined).length,
