@@ -98,7 +98,7 @@ global.fetch = async (url, o) => {
   if (u.includes('/rest/v1/')) {
     if (m === 'GET') return risposta(200, /garmin_activity_id=eq/.test(u) ? [] : mondo.schede || []);
     mondo.scritture.push([m, u.split('/rest/v1/')[1].split('?')[0], JSON.parse(o.body || 'null')]);
-    return risposta(m === 'POST' ? 201 : 200, [{ id: ID(1) }]);
+    return risposta(m === 'POST' ? 201 : 200, mondo.nessunaRiga ? [] : [{ id: ID(1) }]);
   }
   throw new Error('chiamata non prevista: ' + u);
 };
@@ -161,6 +161,12 @@ const DETT = { metricDescriptors: [{ metricsIndex: 0, key: 'directTimestamp' }, 
   r = await chiedi('/api/garmin/recupera', { planIds: [ID(1), ID(2)] });
   check('troppe richieste: ci si ferma alla prima', [r.dati.fermato, scaricato(), r.dati.fallite[0].motivo], [true, 1, 'dettaglio: 404; file: 429']);
   check('e non si scrive niente', mondo.scritture, []);
+  scena({ schede: [] });
+  r = await chiedi('/api/garmin/recupera', { planIds: [ID(7)] });
+  check('una scheda che non c e si dichiara', [r.dati.fatte, r.dati.fallite[0].motivo], [[], 'scheda non trovata']);
+  scena({ schede: [s(1)], nessunaRiga: true });
+  r = await chiedi('/api/garmin/recupera', { planIds: [ID(1)] });
+  check('un salvataggio a vuoto non e un successo', [r.dati.fatte, r.dati.fallite[0].motivo], [[], 'non salvata: nessuna riga modificata']);
   check('un id malformato non arriva al database', [(await chiedi('/api/garmin/recupera', { planIds: ['1);drop'] })).stato, (await chiedi('/api/garmin/recupera', {})).stato], [400, 400]);
 })().catch(e => { fail++; console.error('  FAIL la prova si e interrotta\n       ' + e.stack); })
   .then(() => {

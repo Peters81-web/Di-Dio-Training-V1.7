@@ -2841,7 +2841,13 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
       logErr('Garmin recupera: lettura schede', r.status, testo.slice(0, 300));
       return res.status(502).json({ error: 'Non riesco a leggere le schede.', dettaglio: testo.slice(0, 200) });
     }
-    const schede = (await r.json()).filter(s => s.garmin_activity_id && !(s.fc && s.gps));
+    const lette = await r.json();
+    const schede = lette.filter(s => s.garmin_activity_id && !(s.fc && s.gps));
+    const fatte = [], fallite = [], restano = [];
+    // Una scheda chiesta e non trovata si dichiara: tacerla farebbe
+    // sembrare riuscito un recupero che non ha fatto niente.
+    ids.filter(id => !lette.some(s => s.id === id))
+      .forEach(id => fallite.push({ id, nome: null, motivo: 'scheda non trovata' }));
 
     const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null, { method: 'POST', auth: 'ApiKey ' + apiKey });
     const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
@@ -2853,7 +2859,6 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
       });
     }
 
-    const fatte = [], fallite = [], restano = [];
     for (const s of schede) {
       if (Date.now() - avvio > GARMIN_BUDGET_MS / 2) { restano.push(s.id); continue; }
       const c = (Array.isArray(s.completed_workouts) ? s.completed_workouts[0] : s.completed_workouts) || {};
@@ -2875,10 +2880,17 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
         }
         continue;
       }
-      const w = await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${s.id}`,
-        { method: 'PATCH', headers: intestazioni, body: JSON.stringify(nuovo) });
-      if (w.ok) fatte.push({ id: s.id, battito: !!nuovo.hr_series, mappa: !!nuovo.gps_track, via: t.via });
-      else fallite.push({ id: s.id, nome: s.name, motivo: 'non salvata: ' + (await w.text()).slice(0, 120) });
+      // Si conta la riga che torna, non il 200: un PATCH che non tocca
+      // nessuna riga per PostgREST e' riuscito lo stesso.
+      const w = await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${s.id}&select=id`,
+        { method: 'PATCH', headers: Object.assign({ 'Prefer': 'return=representation' }, intestazioni),
+          body: JSON.stringify(nuovo) });
+      const esito = await w.text();
+      if (w.ok && /"id"/.test(esito)) {
+        fatte.push({ id: s.id, battito: !!nuovo.hr_series, mappa: !!nuovo.gps_track, via: t.via });
+      } else {
+        fallite.push({ id: s.id, nome: s.name, motivo: 'non salvata: ' + (w.ok ? 'nessuna riga modificata' : esito.slice(0, 120)) });
+      }
     }
     if (fallite.length) logErr('Garmin recupera:', JSON.stringify(fallite).slice(0, 600));
     return res.json({ fatte, fallite, restano });

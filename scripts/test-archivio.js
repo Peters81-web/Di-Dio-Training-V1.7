@@ -139,6 +139,11 @@ check('senza durata ne dati non si disegna niente', S.daCompletato({}, { activit
   await k.click('#arcRecuperaBtn');
   await k.waitForTimeout(200);
   check('se Garmin rifiuta si ferma e dice perche', [giri, /file: 429/.test(await testo(k, '.toast-message')), await k.locator('#arcRecuperaBtn').isEnabled()], [1, true, true]);
+  const z = await apri({ cambia: manca });
+  await z.route('**/api/garmin/recupera', r => r.fulfill({ json: { fatte: [], fallite: [], restano: r.request().postDataJSON().planIds } }));
+  await z.click('#arcRecuperaBtn');
+  await z.waitForTimeout(200);
+  check('zero recuperate non e un successo', [await z.locator('.toast.error').count(), await z.locator('.toast.success').count()], [1, 0]);
   check('nessun errore', [m.errori, k.errori], [[], []]);
 
   // Il "+" passa da Oggi, che ha gli script dell'import.
