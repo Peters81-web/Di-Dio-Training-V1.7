@@ -24,7 +24,11 @@
   function pulisci(t) {
     return String(t == null ? '' : t)
       .replace(/[\u2032\u2019\u2018]/g, "'").replace(/[\u2033\u201C\u201D]/g, '"')
-      .replace(/\u00D7/g, 'x');
+      .replace(/\u00D7/g, 'x')
+      // Il coach dell'app scrive "- **5 x 3 min** forti": stesso allenamento,
+      // altra grafia. Il recupero in secondi va letto come secondi.
+      .replace(/\*\*/g, '').replace(/^\s*[-*\u2022]\s+/gm, '')
+      .replace(/(\d)\s*(?:minuti|minuto|min)\b(?!\s*\/)/gi, "$1'").replace(/(\d)\s*(?:secondi|sec|s)\b/gi, '$1"');
   }
 
   /** Minuti da un risultato di DUR che comincia al gruppo k. */
@@ -78,8 +82,8 @@
     var aMetri = /(\d+)\s*x\s*(\d{3,4})\s*m\b/i.exec(testo);
     if (aTempo) { n = Number(aTempo[1]); dura = Number(aTempo[2]); }
     else if (aMetri) {
-      var passo = /(\d):(\d\d)(?:-\d:\d\d)?\s*\/\s*km/.exec(testo) ||
-                  /(\d):(\d\d)(?:-\d:\d\d)?\s*\/\s*km/.exec(contesto);
+      var passo = /(\d):(\d\d)(?:-\d:\d\d)?\s*(?:min)?\s*\/\s*km/.exec(testo) ||
+                  /(\d):(\d\d)(?:-\d:\d\d)?\s*(?:min)?\s*\/\s*km/.exec(contesto);
       var alKm = passo ? Number(passo[1]) + Number(passo[2]) / 60 : 5.5;
       n = Number(aMetri[1]); dura = Number(aMetri[2]) / 1000 * alKm;
     }

@@ -111,7 +111,7 @@
     var testo = String(p.name || '') + ' ' + centro;
 
     if (p.activity_type === 'running') {
-      m = /(\d:\d\d)(?:\s*[-–]\s*(\d:\d\d))?\s*\/\s*km/.exec(testo);
+      m = /(\d:\d\d)(?:\s*[-–]\s*(\d:\d\d))?\s*(?:min)?\s*\/\s*km/.exec(testo);
       if (m) out.push({ valore: intervallo(m), etichetta: 'passo al km' });
     }
     if (p.total_duration > 0) out.push({ valore: p.total_duration + '′', etichetta: 'in tutto' });

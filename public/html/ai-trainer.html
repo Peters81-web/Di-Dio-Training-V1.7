@@ -2,341 +2,138 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>AI Trainer - Vortex Stride</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Coach - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
     <link rel="stylesheet" href="/css/ai-trainer.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <script src="/js/app-nav.js" defer></script>
     <link rel="manifest" href="/manifest.json">
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- marked: versione PINNATA. Senza il pin si prende sempre l'ultima
-         release, esponendo l'app sia a breaking change silenziosi sia a una
-         eventuale compromissione del pacchetto. -->
-    <script src="https://cdn.jsdelivr.net/npm/marked@4.3.0/marked.min.js"></script>
-    <!-- DOMPurify: marked NON sanitizza il suo output. Il testo arriva dall'AI
-         ed è pilotabile dal prompt dell'utente, quindi va ripulito prima di
-         finire in innerHTML. -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"></script>
+    <meta name="theme-color" content="#12294A">
 </head>
-<body class="ai-page">
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
 
-<!-- NAVBAR (unificata via /css/app-nav.css + /js/app-nav.js, tema scuro) -->
-<nav class="app-nav app-nav--dark">
-    <div class="app-nav-inner">
-        <a href="/dashboard" class="app-nav-brand">
-            <i class="fas fa-robot"></i>
-            <span>AI Trainer</span>
-        </a>
-        <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-        </button>
-        <div class="app-nav-menu" id="appNavMenu">
-            <a href="/dashboard" class="app-nav-link"><i class="fas fa-arrow-left"></i><span>Dashboard</span></a>
-            <a href="/stats" class="app-nav-link"><i class="fas fa-chart-line"></i><span>Statistiche</span></a>
-            <a href="/archivio" class="app-nav-link"><i class="fas fa-calendar-days"></i><span>Archivio</span></a>
-            <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Esci</span></button>
+<main id="mainContent">
+    <section class="vs-notte" aria-label="Il tuo obiettivo">
+        <div class="vs-pagina vs-fascia vs-pila">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="co-dove">Coach</div></div>
+            </div>
+            <h1 class="vs-titolo vs-titolo--medio"><label for="aiPrompt">Cosa vuoi ottenere?</label></h1>
+            <div>
+                <textarea id="aiPrompt" class="co-campo" rows="4" maxlength="2000" aria-describedby="aiutoPrompt"
+                    placeholder="Obiettivo, giorni a disposizione, minuti per seduta, eventuali dolori"></textarea>
+                <p class="vs-nota co-conta" id="aiutoPrompt"><span>Se non scrivi una data, il piano parte da oggi.</span><span><span id="charCount">0</span>/2000</span></p>
+            </div>
+            <div id="contextSuggestions" style="display:none;">
+                <div id="quickPrompts" class="co-spunti" role="group" aria-label="Spunti dal tuo storico"></div>
+            </div>
         </div>
-    </div>
-</nav>
+    </section>
 
-<!-- HERO -->
-<div class="ai-hero">
-    <div class="ai-hero-content">
-        <div class="ai-hero-icon"><i class="fas fa-robot"></i></div>
-        <div>
-            <h1 class="ai-hero-title">Personal Trainer AI</h1>
-            <p class="ai-hero-sub">Piani su misura basati sul tuo storico reale di allenamenti</p>
-        </div>
-    </div>
-</div>
-
-<!-- MAIN -->
-<main id="mainContent" class="ai-main">
-
-    <!-- COLONNA FORM -->
-    <div class="ai-col-main">
-
-        <!-- FORM -->
-        <div id="formCard" class="ai-card">
-            <h2 class="ai-card-title"><i class="fas fa-sliders-h"></i> Configura il piano</h2>
-
-            <!-- Tipo attività -->
-            <div class="ai-field">
-                <label class="ai-label">Tipo di attività</label>
-                <div class="act-grid">
-                    <button type="button" class="act-btn active" data-value="gym">🏋️ Palestra</button>
-                    <button type="button" class="act-btn" data-value="running">🏃 Corsa</button>
-                    <button type="button" class="act-btn" data-value="cycling">🚴 Ciclismo</button>
-                    <button type="button" class="act-btn" data-value="yoga">🧘 Yoga</button>
-                    <button type="button" class="act-btn" data-value="mobility">🤸 Mobilità</button>
-                    <button type="button" class="act-btn" data-value="walking">🚶 Camminata</button>
+    <div class="vs-pagina co-corpo">
+        <section class="vs-pila" id="formCard" aria-label="Impostazioni del piano">
+            <div class="co-gruppo">
+                <h2 class="vs-sezione" id="etiAttivita">Attività</h2>
+                <div class="vs-scelta co-attivita" data-target="activityType" role="group" aria-labelledby="etiAttivita">
+                    <button type="button" data-value="running">Corsa</button>
+                    <button type="button" data-value="gym" aria-pressed="true">Palestra</button>
+                    <button type="button" data-value="cycling">Bici</button>
+                    <button type="button" data-value="mobility">Mobilità</button>
+                    <button type="button" data-value="yoga">Yoga</button>
+                    <button type="button" data-value="walking">Camminata</button>
                 </div>
                 <input type="hidden" id="activityType" value="gym">
             </div>
-
-            <!-- Piano + Livello -->
-            <div class="ai-row2">
-                <div class="ai-field">
-                    <label class="ai-label">Tipo di piano</label>
-                    <div class="pill-group">
-                        <button type="button" class="pill active" data-target="planType" data-value="weekly">Settimanale</button>
-                        <button type="button" class="pill" data-target="planType" data-value="monthly">Mensile</button>
-                        <button type="button" class="pill" data-target="planType" data-value="custom">Custom</button>
-                    </div>
-                    <input type="hidden" id="planType" value="weekly">
+            <div class="co-gruppo">
+                <h2 class="vs-sezione" id="etiDurata">Durata del piano</h2>
+                <div class="vs-scelta" data-target="planType" role="group" aria-labelledby="etiDurata">
+                    <button type="button" data-value="weekly" aria-pressed="true">Settimana</button>
+                    <button type="button" data-value="monthly">Mese</button>
+                    <button type="button" data-value="custom">Decide il coach</button>
                 </div>
-                <div class="ai-field">
-                    <label class="ai-label">Livello fitness</label>
-                    <div class="pill-group">
-                        <button type="button" class="pill" data-target="fitnessLevel" data-value="beginner">Base</button>
-                        <button type="button" class="pill active" data-target="fitnessLevel" data-value="intermediate">Medio</button>
-                        <button type="button" class="pill" data-target="fitnessLevel" data-value="advanced">Avanzato</button>
-                    </div>
-                    <input type="hidden" id="fitnessLevel" value="intermediate">
+                <input type="hidden" id="planType" value="weekly">
+            </div>
+            <div class="co-gruppo">
+                <h2 class="vs-sezione" id="etiLivello">Livello</h2>
+                <div class="vs-scelta" data-target="fitnessLevel" role="group" aria-labelledby="etiLivello">
+                    <button type="button" data-value="beginner">Base</button>
+                    <button type="button" data-value="intermediate" aria-pressed="true">Medio</button>
+                    <button type="button" data-value="advanced">Avanzato</button>
                 </div>
+                <input type="hidden" id="fitnessLevel" value="intermediate">
             </div>
 
-            <!-- Obiettivo -->
-            <div class="ai-field">
-                <label class="ai-label" for="aiPrompt">Descrivi il tuo obiettivo</label>
-                <textarea id="aiPrompt" class="ai-textarea" rows="4"
-                    placeholder="Es: Voglio perdere peso e aumentare la resistenza. Mi alleno 3 volte a settimana con 45 minuti per sessione..."></textarea>
-                <div class="char-count"><span id="charCount">0</span>/500</div>
-            </div>
-
-            <!-- Dati incollati a mano -->
-            <!-- Serve per tutto ciò che l'app non registra: VO2max, sonno,
-                 FC a riposo mattutina, carico di allenamento Garmin. Sono i
-                 dati su cui si basa il recupero di Garmin e che la nostra
-                 stima dichiara di non avere. -->
-            <details class="ai-field ai-extra">
-                <summary class="ai-extra-summary">
-                    <i class="fas fa-clipboard-list" aria-hidden="true"></i>
-                    Aggiungi dati dal tuo Garmin <span class="ai-extra-opt">(facoltativo)</span>
-                </summary>
-                <label class="ai-label" for="aiUserData">
-                    Incolla qui i numeri che vuoi far leggere all'AI
-                </label>
-                <textarea id="aiUserData" class="ai-textarea" rows="4" maxlength="600"
-                    placeholder="Es: VO2max 48 · FC riposo 51 · sonno 6h30 di media · carico settimanale 320 · Garmin dice &quot;produttivo&quot;"></textarea>
-                <p class="ai-extra-hint">
-                    L'app conosce già durata, distanza, frequenza cardiaca, ritmo e carichi
-                    delle sessioni registrate: quelli vengono inviati da soli. Qui serve
-                    solo ciò che il tuo orologio misura e l'app non vede — variabilità
-                    cardiaca, sonno, VO2max, carico di allenamento.
-                </p>
-                <div class="char-count"><span id="userDataCount">0</span>/600</div>
+            <!-- Per tutto cio' che l'app non registra: sono i dati su cui si
+                 basa il recupero di Garmin e che la nostra stima non ha. -->
+            <details class="co-extra">
+                <summary>Aggiungi dati dal tuo Garmin</summary>
+                <label class="vs-testo" for="aiUserData">Durata, distanza, battito e carichi partono da soli. Qui scrivi quello che vede solo l’orologio: VO2max, sonno, HRV, carico.</label>
+                <textarea id="aiUserData" class="co-campo" rows="3" maxlength="600"
+                    placeholder="VO2max 48, FC a riposo 51, sonno 6h30 di media"></textarea>
+                <p class="vs-nota co-conta"><span>Facoltativo</span><span><span id="userDataCount">0</span>/600</span></p>
             </details>
 
-            <button id="generatePlanBtn" class="ai-btn-generate">
-                <i class="fas fa-wand-magic-sparkles"></i>
-                Genera il mio piano
-            </button>
-        </div>
+            <button id="generatePlanBtn" type="button" class="vs-btn co-genera">Genera il piano</button>
+        </section>
 
-        <!-- RISPOSTA AI -->
-        <div id="aiResponseContainer" class="ai-card" style="display:none;">
-            <div class="response-header">
-                <div class="response-icon"><i class="fas fa-robot"></i></div>
-                <div>
-                    <h2 class="ai-card-title" style="margin:0;">Il tuo piano personalizzato</h2>
-                    <p class="response-sub">Generato in base al tuo profilo</p>
-                </div>
-            </div>
-            <div id="aiResponse" class="ai-response-body"></div>
-            <div class="response-actions">
-                <button id="saveWorkoutsBtn" class="ai-btn ai-btn-primary">
-                    <i class="fas fa-save"></i> Salva allenamenti
-                </button>
-                <button id="regenerateBtn" class="ai-btn ai-btn-secondary">
-                    <i class="fas fa-redo"></i> Rigenera
-                </button>
-                <button id="newPlanBtn" class="ai-btn ai-btn-ghost">
-                    <i class="fas fa-plus"></i> Nuovo piano
-                </button>
-            </div>
-        </div>
+        <!-- Attesa: display controllato SOLO da JavaScript -->
+        <section id="aiLoadingOverlay" class="co-attesa vs-notte" style="display:none;" role="status">
+            <div class="vs-sagoma" aria-hidden="true"><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="2"></span><span class="vs-sagoma__b" data-z="4"></span><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="4"></span><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="5"></span><span class="vs-sagoma__b" data-z="2"></span><span class="vs-sagoma__b" data-z="1"></span></div>
+            <p class="vs-sezione">Scrivo il tuo piano</p>
+            <p class="vs-testo">Può volerci fino a un minuto: lascia aperta la pagina.</p>
+        </section>
 
-        <!-- ANTEPRIMA -->
-        <div id="workoutPreviewContainer" class="ai-card" style="display:none;">
-            <h2 class="ai-card-title"><i class="fas fa-clipboard-check"></i> Anteprima allenamenti</h2>
-            <p class="response-sub">Verifica prima di salvare</p>
-            <div id="workoutPreviewList" class="preview-list"></div>
-            <div class="response-actions">
-                <button id="confirmSaveBtn" class="ai-btn ai-btn-primary">
-                    <i class="fas fa-check"></i> Conferma e salva
-                </button>
-                <button id="cancelSaveBtn" class="ai-btn ai-btn-ghost">
-                    <i class="fas fa-times"></i> Annulla
-                </button>
-            </div>
-        </div>
+        <div id="aiNotice" role="alert"></div>
 
+        <section id="aiResponseContainer" class="vs-pila" style="display:none;" aria-labelledby="titoloPiano">
+            <h2 class="vs-titolo vs-titolo--medio" id="titoloPiano" tabindex="-1">Il tuo piano</h2>
+            <p class="vs-testo" id="riassuntoPiano"></p>
+            <div id="aiResponse" class="phase-content"></div>
+            <div id="workoutPreviewList" class="co-giorni"></div>
+            <div class="vs-fila">
+                <button id="confirmSaveBtn" type="button" class="vs-btn co-genera"></button>
+                <button id="regenerateBtn" type="button" class="vs-btn vs-btn--linea">Rigenera</button>
+                <button id="newPlanBtn" type="button" class="vs-btn vs-btn--linea">Ricomincia</button>
+            </div>
+        </section>
+
+        <!-- Cosa l'AI riceve davvero. Senza questo elenco non c'e' modo di
+             sapere se un dato e' arrivato al prompt: chiederlo all'AI non
+             funziona, perche' questa pagina genera piani e non risponde a
+             domande. -->
+        <section id="contextCard" style="display:none;" aria-labelledby="titoloContesto"><div class="vs-pila">
+            <h2 class="vs-sezione" id="titoloContesto">Cosa sa di te</h2>
+            <div id="contextStats"></div>
+            <div id="contextDetail"></div>
+        </div></section>
     </div>
-
-    <!-- COLONNA LATERALE -->
-    <div class="ai-col-side">
-
-        <!-- Profilo utente (popolato da JS) -->
-        <div id="contextCard" class="ai-card ai-card-side" style="display:none;">
-            <div class="ctx-header">
-                <i class="fas fa-chart-bar"></i>
-                <h3 class="ctx-title">Il tuo profilo</h3>
-                <span class="ctx-badge" id="contextBadge"></span>
-            </div>
-            <div class="ctx-stats" id="contextStats"></div>
-
-            <!-- Cosa l'AI riceve davvero. Senza questo elenco non c'è modo di
-                 sapere se un dato è arrivato al prompt: chiederlo all'AI non
-                 funziona, perché questa pagina genera piani e non risponde a
-                 domande. -->
-            <div id="contextDetail" class="ctx-detail"></div>
-
-            <div id="contextSuggestions">
-                <p class="ctx-hint"><i class="fas fa-bolt"></i> Suggerimenti rapidi</p>
-                <div id="quickPrompts" class="quick-prompts"></div>
-            </div>
-        </div>
-
-        <!-- Tips -->
-        <div class="ai-card ai-card-side">
-            <h4 class="side-title"><i class="fas fa-lightbulb"></i> Come ottenere il miglior piano</h4>
-            <ul class="tips-list">
-                <li>Sii specifico: "perdere 5kg" meglio di "dimagrire"</li>
-                <li>Indica il tempo disponibile per sessione</li>
-                <li>Segnala eventuali infortuni o limitazioni</li>
-                <li>Usa i suggerimenti rapidi basati sul tuo storico</li>
-            </ul>
-        </div>
-
-        <!-- Cosa include -->
-        <div class="ai-card ai-card-side">
-            <h4 class="side-title"><i class="fas fa-magic"></i> Cosa include il piano</h4>
-            <div class="includes-grid">
-                <div class="inc-item"><i class="fas fa-fire-alt"></i><span>Riscaldamento</span></div>
-                <div class="inc-item"><i class="fas fa-dumbbell"></i><span>Fase principale</span></div>
-                <div class="inc-item"><i class="fas fa-snowflake"></i><span>Defaticamento</span></div>
-                <div class="inc-item"><i class="fas fa-notes-medical"></i><span>Note e consigli</span></div>
-            </div>
-        </div>
-
-    </div>
-
 </main>
 
-<!-- LOADING OVERLAY — display controllato SOLO da JavaScript -->
-<div id="aiLoadingOverlay" class="ai-loading-overlay" style="display:none;">
-    <div class="loading-box">
-        <div class="loading-robot"><i class="fas fa-robot"></i></div>
-        <div class="loading-dots">
-            <span></span><span></span><span></span>
-        </div>
-        <p class="loading-msg" id="loadingMsg">Analizzo il tuo profilo...</p>
-        <div class="loading-bar-wrap">
-            <div class="loading-bar" id="loadingBar"></div>
-        </div>
-    </div>
-</div>
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
 
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/js/supabase-config.js"></script>
 <script src="/js/utils.js"></script>
-<script src="/js/app-core.js"></script>
-
-<script>
-(function () {
-    // Activity buttons
-    document.querySelectorAll('.act-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-            document.querySelectorAll('.act-btn').forEach(function (b) { b.classList.remove('active'); });
-            btn.classList.add('active');
-            document.getElementById('activityType').value = btn.dataset.value;
-        });
-    });
-
-    // Pill buttons
-    document.querySelectorAll('.pill').forEach(function (pill) {
-        pill.addEventListener('click', function () {
-            var target = pill.dataset.target;
-            document.querySelectorAll('.pill[data-target="' + target + '"]').forEach(function (p) { p.classList.remove('active'); });
-            pill.classList.add('active');
-            document.getElementById(target).value = pill.dataset.value;
-        });
-    });
-
-    // Character counter
-    var ta = document.getElementById('aiPrompt');
-    var cc = document.getElementById('charCount');
-    if (ta && cc) {
-        ta.addEventListener('input', function () {
-            cc.textContent = ta.value.length;
-            cc.style.color = ta.value.length > 450 ? '#ef4444' : '';
-        });
-    }
-
-    // Contatore del campo dati incollati a mano (limite 600, imposto anche
-    // dal server: oltre, il testo verrebbe troncato là e l'utente non
-    // capirebbe perché una parte dei suoi numeri è stata ignorata)
-    var td = document.getElementById('aiUserData');
-    var dc = document.getElementById('userDataCount');
-    if (td && dc) {
-        td.addEventListener('input', function () {
-            dc.textContent = td.value.length;
-            dc.style.color = td.value.length > 550 ? '#ef4444' : '';
-        });
-    }
-
-    // Loading animation — gestita con funzioni globali usate da ai-trainer.js
-    var msgs = [
-        'Analizzo il tuo profilo...',
-        'Studio il tuo storico...',
-        'Calibro intensità e volume...',
-        'Struttura il piano in corso...',
-        'Aggiungo note personalizzate...',
-        'Quasi pronto...'
-    ];
-    var msgTimer = null;
-
-    window.showAiLoading = function () {
-        var overlay = document.getElementById('aiLoadingOverlay');
-        if (!overlay) return;
-        overlay.style.display = 'flex';
-        var idx = 0;
-        var pct = 5;
-        var msgEl = document.getElementById('loadingMsg');
-        var bar   = document.getElementById('loadingBar');
-        if (msgEl) msgEl.textContent = msgs[0];
-        if (bar)   bar.style.width   = '5%';
-        clearInterval(msgTimer);
-        msgTimer = setInterval(function () {
-            idx = (idx + 1) % msgs.length;
-            if (msgEl) msgEl.textContent = msgs[idx];
-            pct = Math.min(88, pct + 14);
-            if (bar) bar.style.width = pct + '%';
-        }, 1800);
-    };
-
-    window.hideAiLoading = function () {
-        clearInterval(msgTimer);
-        var overlay = document.getElementById('aiLoadingOverlay');
-        if (!overlay) return;
-        var bar = document.getElementById('loadingBar');
-        if (bar) bar.style.width = '100%';
-        setTimeout(function () { overlay.style.display = 'none'; }, 300);
-    };
-})();
-</script>
-
-<!-- hr-model.js e ai-context.js PRIMA di ai-trainer.js, che li usa per
-     costruire il contesto: HrModel per le zone (fonte unica della formula
-     di Karvonen), AiContext per le aggregazioni che finiscono nel prompt -->
+<!-- Tutti PRIMA di ai-trainer.js, che li usa: HrModel per le zone, AiContext
+     per i numeri che finiscono nel prompt, plan-days.js (che oggi.js richiede)
+     per leggere il piano, md-lite.js per mostrarlo, sagoma.js per disegnarlo -->
 <script src="/js/hr-model.js"></script>
 <script src="/js/ai-context.js"></script>
 <script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/sagoma.js"></script>
+<script src="/js/md-lite.js"></script>
 <script src="/js/ai-trainer.js"></script>
 </body>
 </html>

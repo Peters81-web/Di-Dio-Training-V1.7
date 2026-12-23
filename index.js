@@ -873,9 +873,11 @@ Tieni conto di questo storico per calibrare il piano: non essere troppo conserva
   // scritte nei titoli ora contano davvero — il parser ci programma sopra
   // gli allenamenti — quindi devono poggiare su un fatto, non su una
   // deduzione.
-  const oggiIso = new Date().toISOString().split('T')[0];
+  // Il giorno è quello italiano: il server gira a Greenwich, e fino all'una
+  // di notte (alle due d'estate) il piano cominciava da ieri.
+  const oggiIso = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Rome' });
   const oggiEsteso = new Date().toLocaleDateString('it-IT', {
-    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC'
+    weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Rome'
   });
 
   const userMessage = `Crea un piano di allenamento ${planTypeText} per un atleta di livello ${levelText}.

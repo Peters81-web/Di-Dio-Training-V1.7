@@ -284,7 +284,7 @@
     righe.forEach(function (riga) {
       if (isDayHeading(riga)) {
         corrente = { title: headingText(riga), warmup: '', mainPhase: '',
-                     cooldown: '', notes: '', _libero: [] };
+                     cooldown: '', notes: '', minuti: 0, _sezioni: false, _libero: [] };
         out.push(corrente);
         sezione = null;
         return;
@@ -292,7 +292,7 @@
       if (!corrente) return;            // introduzione prima del primo giorno
 
       var s = sectionOf(riga);
-      if (s) { sezione = s; return; }
+      if (s) { sezione = s; corrente._sezioni = true; corrente.minuti += minutiDi(riga); return; }
 
       if (sezione) corrente[sezione] += (corrente[sezione] ? '\n' : '') + riga;
       else corrente._libero.push(riga);
@@ -308,9 +308,55 @@
       Object.keys(b).forEach(function (k) {
         if (typeof b[k] === 'string') b[k] = b[k].trim();
       });
+      b.minuti = Math.round(b.minuti);
       b.isRest = /riposo/i.test(b.title);
       return b;
+    }).filter(function (b, _, tutti) {
+      // "## Introduzione" e "## Consigli finali" hanno la forma di un giorno:
+      // finivano salvate come schede, e la prima spostava avanti tutte le
+      // date. Se gli altri titoli dicono "Giorno N", chi non lo dice e non
+      // ha un riscaldamento o una fase principale non e' un giorno.
+      return GIORNO_N.test(b.title) || b._sezioni ||
+             !tutti.some(function (x) { return GIORNO_N.test(x.title); });
+    }).map(function (b) { delete b._sezioni; return b; });
+  }
+
+  var GIORNO_N = /giorno\s*\d/i;
+
+  /** L'introduzione: quello che sta prima del primo giorno. */
+  function planIntro(text) {
+    var righe = String(text == null ? '' : text).replace(/\r\n?/g, '\n').split('\n');
+    var nominati = righe.some(function (r) { return isDayHeading(r) && GIORNO_N.test(r); }), i = 0;
+    while (i < righe.length && !(isDayHeading(righe[i]) && (!nominati || GIORNO_N.test(righe[i])))) i++;
+    return righe.slice(0, i).join('\n').trim();
+  }
+
+  /**
+   * I minuti scritti accanto al nome di una sezione: "Fase Principale (30
+   * minuti)". "5-10 minuti" vale 7,5. Zero se non ci sono.
+   */
+  function minutiDi(line) {
+    var m = /(\d{1,3})(?:\s*[-–]\s*(\d{1,3}))?\s*(?:minuti|minuto|min\b|['’′])/i.exec(headingText(line));
+    return m ? (m[2] ? (Number(m[1]) + Number(m[2])) / 2 : Number(m[1])) : 0;
+  }
+
+  var TIPI = [
+    ['gym',      /palestra|forza|pesi\b|corpo libero|full[ -]?body|upper|lower|manubri|bilanciere/i],
+    ['running',  /cors[ae]\b|running|ripetute|fartlek|jogging|long run|tempo run/i],
+    ['cycling',  /cicl|bici|bike|spinning/i],
+    ['yoga',     /yoga/i],
+    ['mobility', /mobilit|stretching/i],
+    ['walking',  /cammin|passeggiata/i]
+  ];
+
+  /** Il tipo di seduta detto dal titolo: vale la parola che viene prima. null se tace. */
+  function activityOf(title) {
+    var s = String(title || ''), tipo = null, dove = Infinity;
+    TIPI.forEach(function (x) {
+      var i = s.search(x[1]);
+      if (i !== -1 && i < dove) { dove = i; tipo = x[0]; }
     });
+    return tipo;
   }
 
   /**
@@ -474,6 +520,8 @@
     planDayNumbersById: planDayNumbersById,
     cleanTitle: cleanTitle,
     parsePlanBlocks: parsePlanBlocks,
+    planIntro: planIntro,
+    activityOf: activityOf,
     parsePlanDate: parsePlanDate,
     schedulePlanDates: schedulePlanDates,
     addDays: addDays,

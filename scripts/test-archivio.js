@@ -103,6 +103,8 @@ check('senza durata ne dati non si disegna niente', S.daCompletato({}, { activit
   await p.waitForTimeout(150);
   const via = await scritto();
   check('eliminando, la scheda torna da fare per intero', [via[0].slice(0, 2), via[1][2].completed, via[1][2].status], [['completed_workouts', 'delete'], false, 'da_fare']);
+  // Finche' la conferma svanisce, Esc non e' per il giorno.
+  await p.locator('.app-confirm-overlay').waitFor({ state: 'detached' });
   await p.keyboard.press('Escape');
 
   console.log('\n— cambiare mese —');
