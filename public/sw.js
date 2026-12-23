@@ -357,7 +357,8 @@
 //         vecchi. /planner porta a Pianifica, /reports a Statistiche.
 //         Un file mancante qui sotto impedisce TUTTA l'installazione: lo
 //         controlla scripts/test-vs2-base.js.
-const CACHE_NAME  = 'didio-v92';
+//   v93 → Profilo: le sedute in CSV per Excel, e la copia completa.
+const CACHE_NAME  = 'didio-v93';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -388,6 +389,7 @@ const PRECACHE = [
   '/js/pianifica.js',
   '/js/auth.js',
   '/js/danger-zone.js',
+  '/js/esporta.js',
   '/js/garmin-sync.js',
   '/js/utils.js',
   '/js/app-core.js',

@@ -52,6 +52,7 @@
 .vs2 .error-message { margin-top: 12px; padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); font-size: 15px; color: var(--testo); }
 .vs2 .error-message:empty { margin: 0; padding: 0; border: 0; }
 
+.vs2 #esportaEsito:empty { display: none; }
 .vs2 .pr-elimina { padding-top: 24px; border-top: 1px solid var(--riga); }
 .vs2 .pr-elimina h2 { margin-bottom: 8px; }
 .vs2 .pr-elimina button { min-height: 44px; margin-top: 6px; border: 0; background: none; color: var(--rosso-testo); font-size: 15px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
