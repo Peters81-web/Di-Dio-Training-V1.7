@@ -20,12 +20,11 @@
  * dalla griglia. Serve minmax(0, 1fr).
  *
  * COSA CONTROLLA
- * Apre la pagina vera a quattro larghezze di telefono, ci disegna
- * dentro la striscia con la funzione VERA, e pretende due cose:
- *   1. la pagina non e' piu' larga del viewport;
- *   2. nessun elemento sporge dal bordo destro.
- * E prima di tutto che la striscia ci sia davvero: un controllo che
- * passa perche' non ha disegnato niente non controlla niente.
+ * Apre la pagina vera, con tutti i suoi script e un database finto, a
+ * quattro larghezze di telefono e col contenuto piu' largo che puo'
+ * capitare, e pretende che non scorra di lato e che niente sporga. Prima
+ * di tutto che si sia disegnata: un controllo che passa perche' non c'e'
+ * niente in pagina non controlla niente.
  *
  * SI SALTA DA SOLO dove Playwright non e' installato: e' un test di
  * geometria, non di logica, e non deve impedire di eseguire gli altri.
@@ -33,9 +32,6 @@
  * Uso:  node scripts/test-mobile-layout.js
  */
 'use strict';
-const fs   = require('fs');
-const path = require('path');
-const http = require('http');
 
 let chromium;
 try { ({ chromium } = require('playwright')); }
@@ -45,7 +41,7 @@ catch (e) {
   process.exit(0);
 }
 
-const RADICE = path.join(__dirname, '..', 'public');
+const Finto = require('./finto-supabase.js');
 const LARGHEZZE = [320, 360, 390, 414];
 
 let pass = 0, fail = 0;
@@ -54,119 +50,43 @@ function checkTrue(name, cond, detail) {
   else { fail++; console.error('  FAIL ' + name + (detail ? '\n       ' + detail : '')); }
 }
 
-function bodyOf(src, name) {
-  const i = src.indexOf('function ' + name + '(');
-  if (i === -1) return '';
-  let j = src.indexOf('{', i), d = 0;
-  for (; j < src.length; j++) {
-    if (src[j] === '{') d++;
-    else if (src[j] === '}' && --d === 0) return src.slice(i, j + 1);
-  }
-  return '';
-}
-
-const TIPI = { '.html': 'text/html', '.css': 'text/css', '.js': 'text/javascript',
-  '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png',
-  '.ico': 'image/x-icon', '.webmanifest': 'application/manifest+json' };
-
-function servi() {
-  return new Promise(resolve => {
-    const s = http.createServer((req, res) => {
-      const p = path.join(RADICE, decodeURIComponent(req.url.split('?')[0]));
-      if (!p.startsWith(RADICE)) { res.writeHead(403).end(); return; }
-      fs.readFile(p, (e, b) => {
-        if (e) { res.writeHead(404).end(); return; }
-        res.writeHead(200, { 'Content-Type': TIPI[path.extname(p)] || 'application/octet-stream' });
-        res.end(b);
-      });
-    });
-    s.listen(0, '127.0.0.1', () => resolve(s));
-  });
-}
-
 (async function () {
-  const sorgente = fs.readFileSync(path.join(RADICE, 'js', 'fase1-features.js'), 'utf8');
-  const disegna  = bodyOf(sorgente, 'renderWeeklyCalendar');
-  checkTrue('la funzione che disegna la striscia si trova', !!disegna,
-            'se cambia nome, questo test smette di provare quello che crede');
-  if (!disegna) process.exit(1);
-
-  const server = await servi();
+  const server = await Finto.servi();
   const porta  = server.address().port;
   const browser = await chromium.launch();
 
-  for (const w of LARGHEZZE) {
-    const page = await browser.newPage({ viewport: { width: w, height: 900 } });
-    // Niente rete esterna: i CDN non devono decidere se il test passa,
-    // e senza di loro la geometria della griglia non cambia.
-    await page.route('**/*', r => {
-      const u = r.request().url();
-      return u.indexOf('127.0.0.1') !== -1 ? r.continue() : r.abort();
+  // Il caso piu' largo che puo' capitare: titolo lungo, numeri a quattro
+  // cifre, tutto aperto.
+  const largo = d => {
+    d.workout_plans[2].name = '23 Dicembre – Potenziamento propriocettivo e pliometria';
+    d.completed_workouts[0].calories_burned = 11054;
+    d.completed_workouts[0].actual_duration = 754;
+    d.workout_plans.push(Object.assign({}, d.workout_plans[3], { id: 'm1', source: 'manual' }));
+  };
+  const misura = () => {
+    const d = document.documentElement, limite = d.clientWidth, fuori = [];
+    document.querySelectorAll('body *').forEach(el => {
+      const r = el.getBoundingClientRect();
+      if (!r.width || !r.height || getComputedStyle(el).position === 'fixed') return;
+      if (Math.round(r.right - limite) > 1) fuori.push(el.tagName.toLowerCase() + '.' +
+        String(el.className).trim().split(/\s+/)[0] + ' (+' + Math.round(r.right - limite) + 'px)');
     });
-    await page.goto('http://127.0.0.1:' + porta + '/html/dashboard.html',
-                    { waitUntil: 'domcontentloaded' }).catch(() => {});
-    await page.waitForTimeout(250);
+    return { pagina: d.scrollWidth, viewport: limite, fuori: fuori.slice(0, 4),
+             giorni: document.querySelectorAll('.og-giorno').length,
+             schede: document.querySelectorAll('.og-scheda').length };
+  };
 
-    await page.addScriptTag({ content: disegna + '\nwindow.__striscia = renderWeeklyCalendar;' });
-    // Sei giorni a quattro cifre: il caso piu' largo che puo' capitare.
-    await page.evaluate(() => {
-      const oggi = new Date(), g = [];
-      for (let i = 0; i < 6; i++) {
-        const d = new Date(oggi); d.setDate(oggi.getDate() - i);
-        g.push({ completed_at: d.toISOString(), calories_burned: 1054 });
-      }
-      window.__striscia(g);
-    });
-
-    const m = await page.evaluate(() => {
-      const d = document.documentElement, limite = d.clientWidth;
-      const fuori = [];
-      document.querySelectorAll('body *').forEach(el => {
-        const r = el.getBoundingClientRect();
-        if (!r.width || !r.height) return;
-        if (getComputedStyle(el).position === 'fixed') return;
-        if (Math.round(r.right - limite) > 1) {
-          fuori.push(el.tagName.toLowerCase() + '.' +
-                     String(el.className).trim().split(/\s+/)[0] +
-                     ' (+' + Math.round(r.right - limite) + 'px)');
-        }
-      });
-      // E il contenuto deve stare nella PROPRIA cella, non solo dentro
-      // lo schermo. Un badge in nowrap che sborda su quello accanto non
-      // allarga la pagina — la griglia tiene la sua larghezza — quindi
-      // il controllo sul bordo destro non lo vede, ma a schermo i numeri
-      // si sovrappongono. E' il difetto che si vedeva nello screenshot.
-      const sbordano = [];
-      document.querySelectorAll('.wc-day-kcal, .wc-day-num, .wc-day-name')
-        .forEach(el => {
-          const cella = el.closest('.wc-day');
-          if (!cella) return;
-          const c = cella.getBoundingClientRect(), r = el.getBoundingClientRect();
-          const oltre = Math.max(Math.round(c.left - r.left), Math.round(r.right - c.right));
-          if (oltre > 1) sbordano.push('"' + el.textContent.trim() + '" +' + oltre + 'px');
-        });
-
-      return {
-        pagina: d.scrollWidth, viewport: limite,
-        giorni: document.querySelectorAll('.wc-day').length,
-        badge:  document.querySelectorAll('.wc-day-kcal').length,
-        fuori:  fuori.slice(0, 4),
-        sbordano: sbordano.slice(0, 4)
-      };
-    });
-
-    console.log('\n— schermo da ' + w + 'px —');
-    checkTrue('la striscia e stata disegnata davvero', m.giorni === 7,
-              m.giorni + ' giorni, ' + m.badge + ' badge');
-    checkTrue('la pagina non e piu larga dello schermo',
-              m.pagina <= m.viewport,
-              'pagina ' + m.pagina + ', schermo ' + m.viewport);
-    checkTrue('e nessun elemento sporge a destra', m.fuori.length === 0,
-              m.fuori.join(', '));
-    checkTrue('ogni numero sta nella sua casella', m.sbordano.length === 0,
-              m.sbordano.join(', ') || 'nessuna sovrapposizione fra i giorni');
+  await Promise.all(LARGHEZZE.map(async w => {
+    const page = await Finto.apri(browser, porta, 'dashboard.html',
+      { cambia: largo, pagina: { viewport: { width: w, height: 900 } } });
+    await page.evaluate(() => document.querySelectorAll('main details').forEach(d => { d.open = true; }));
+    const m = await page.evaluate(misura), q = 'Oggi a ' + w + 'px: ';
+    checkTrue(q + 'la pagina si e disegnata', m.giorni === 7 && m.schede >= 4 && !page.errori.length,
+              m.giorni + ' giorni, ' + m.schede + ' schede ' + page.errori.join('; '));
+    checkTrue(q + 'non scorre di lato', m.pagina <= m.viewport, 'pagina ' + m.pagina);
+    checkTrue(q + 'niente sporge a destra', m.fuori.length === 0, m.fuori.join(', '));
     await page.close();
-  }
+  }));
 
   // ── Le altre pagine, a 360px ────────────────────────────────────
   // Qui si guarda solo l'impalcatura: senza dati veri il contenuto

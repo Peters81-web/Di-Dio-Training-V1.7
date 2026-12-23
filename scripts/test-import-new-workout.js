@@ -35,7 +35,7 @@ const WORK_HTML = fs.readFileSync(p('public', 'html', 'workout.html'), 'utf8');
 const UTILS     = fs.readFileSync(p('public', 'js', 'utils.js'), 'utf8');
 const TCX       = fs.readFileSync(p('public', 'js', 'tcx-import.js'), 'utf8');
 const CSS       = fs.readFileSync(p('public', 'css', 'styles.css'), 'utf8');
-const DASHCSS   = fs.readFileSync(p('public', 'css', 'dashboard-enhanced.css'), 'utf8');
+const VS2CSS    = fs.readFileSync(p('public', 'css', 'vs2.css'), 'utf8');
 const SW        = fs.readFileSync(p('public', 'sw.js'), 'utf8');
 
 let pass = 0, fail = 0;
@@ -196,28 +196,17 @@ checkTrue('.import-hint pure',         /\.import-hint \{/.test(CSS));
 checkTrue('la riga va a capo sul telefono',
   /\.import-hint \{[\s\S]{0,300}?flex-wrap: wrap/.test(CSS));
 
-// I DUE PULSANTI IN RIGA.
-// Alla prima stesura il contenitore non aveva nessuna regola: finche' ci
-// stava un solo pulsante andava bene, ma .btn arriva da workout.css con
-// "display: flex", che ne fa un blocco a se'. Con due, si sono impilati
-// uno sopra l'altro contro il bordo destro.
-checkTrue('.section-actions mette i pulsanti in riga',
-  /\.section-actions \{[\s\S]{0,200}?display: flex/.test(DASHCSS),
-  'senza, .btn { display: flex } di workout.css li impila in colonna');
-checkTrue('con uno spazio fra i due',
-  /\.section-actions \{[\s\S]{0,200}?gap:/.test(DASHCSS));
-checkTrue('e non si lasciano schiacciare dal titolo',
-  /\.section-actions \{[\s\S]{0,260}?flex-shrink: 0/.test(DASHCSS));
+// Sulla pagina Oggi "Da file" sta nel foglio del "+", prima del modulo a
+// mano; l'aspetto lo prova test-oggi.js nel browser.
+checkTrue('su Oggi e una voce del foglio "aggiungi"',
+  /<dialog[^>]*id="aggiungi"[\s\S]*id="importFromFileBtn"[\s\S]*<\/dialog>/.test(DASH_HTML));
+checkTrue('.vs-voce e definita', /\.vs-voce \{/.test(VS2CSS));
+checkTrue('showToast non ha copie locali che perdano il collegamento',
+  !/function showToast\(/.test(DASH_JS),
+  'ce n era una con due soli argomenti: "Vai all Archivio" non e mai comparso');
 
-// IL COLORE.
-// .btn-secondary su questo tema e' un grigio ferro PIENO: accanto al blu
-// dell'azione principale faceva una seconda macchia scura, pesante
-// uguale e per giunta spenta.
-checkTrue('"Da file" non usa piu il grigio pieno',
-  !/id="importFromFileBtn" class="btn btn-secondary"/.test(DASH_HTML));
-checkTrue('ma il pulsante di appoggio',
-  /id="importFromFileBtn" class="btn btn-ghost"/.test(DASH_HTML));
-checkTrue('e lo stesso su /workout',
+// IL COLORE, su /workout.
+checkTrue('su /workout e il pulsante di appoggio',
   /id="workoutImportBtn" class="btn btn-ghost"/.test(WORK_HTML));
 checkTrue('.btn-ghost e definito con la classe doppia',
   /\.btn\.btn-ghost \{/.test(CSS),

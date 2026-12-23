@@ -20,8 +20,6 @@ document.addEventListener('DOMContentLoaded', async function() {
     const elements = {
         workoutList: document.getElementById('workout-list'),
         weeklyStats: document.getElementById('weekly-stats'),
-        logoutBtn: document.getElementById('logoutBtn'),
-        configureDashboardBtn: document.getElementById('configureDashboardBtn'),
         completeWorkoutForm: document.getElementById('completeWorkoutForm')
     };
     
@@ -119,8 +117,12 @@ document.addEventListener('DOMContentLoaded', async function() {
                 loadWorkouts(),
                 loadCompletions(),
                 loadWeeklyStats(),
-                loadCaloricBalance()
+                loadCaloricBalance(),
+                loadGara()
             ]);
+            // Di nuovo: i numeri di una seduta già fatta arrivano da
+            // loadCompletions, che può finire dopo loadWorkouts.
+            safe(function () { renderToday(workouts); });
 
         } catch (error) {
             console.error('Errore nel caricamento dati dashboard:', error);
@@ -152,7 +154,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         section.style.display = '';
 
         try {
-            const todayIso = new Date().toISOString().slice(0, 10);
+            const todayIso = Oggi.iso(new Date());
 
             // 3 query parallele
             const [profileRes, measureRes, todayWorkoutsRes] = await Promise.all([
@@ -174,7 +176,7 @@ document.addEventListener('DOMContentLoaded', async function() {
                     .from('completed_workouts')
                     .select('calories_burned, completed_at')
                     .eq('user_id', currentUser.id)
-                    .gte('completed_at', todayIso + 'T00:00:00')
+                    .gte('completed_at', new Date(todayIso + 'T00:00:00').toISOString())
             ]);
 
             // Profilo: prendi gender + birthdate (activity_level può non esistere)
@@ -196,6 +198,8 @@ document.addEventListener('DOMContentLoaded', async function() {
                 activity:  profile.activity_level || 'sedentary' // fallback per quando aggiungeremo la colonna
             }, todayKcal);
 
+            const breve = document.getElementById('calorieInBreve');
+            if (breve) breve.textContent = result.ok ? result.totalExpenditure + ' kcal' : 'da completare';
             if (!result.ok) {
                 renderCaloricCardIncomplete(card, result.missing, todayKcal);
             } else {
@@ -449,7 +453,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         try {
             const { data, error } = await supabaseClient
                 .from('completed_workouts')
-                .select('workout_id, distance, calories_burned, heart_rate_avg')
+                .select('workout_id, distance, calories_burned, heart_rate_avg, actual_duration')
                 .eq('user_id', currentUser.id);
             if (error) throw error;
             completionsByWorkout = {};
@@ -488,7 +492,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             safe(function () { renderToday(workouts); });
             safe(function () { renderSourceFilters(pending()); });
             safe(function () { displayWorkouts(filterBySource(pending())); });
-            safe(function () { loadProgressionHints(workouts); });
+            safe(function () { renderSettimana(workouts); });
 
         } catch (error) {
             console.error('Errore caricamento allenamenti:', error);
@@ -499,6 +503,7 @@ document.addEventListener('DOMContentLoaded', async function() {
             // eterno non dice niente all'utente.
             safe(function () { renderToday([]); });
             safe(function () { displayWorkouts([]); });
+            safe(function () { renderSettimana([]); });
         }
     }
 
@@ -511,79 +516,169 @@ document.addEventListener('DOMContentLoaded', async function() {
     // ===== SEZIONE "OGGI" =====
 
     /**
-     * Risponde a "cosa devo fare oggi?" sopra la piega.
-     * Gli allenamenti sono raggruppati per mese in cartelle collassabili:
-     * senza questa sezione, per sapere cosa c'è oggi bisognava aprire la
-     * cartella del mese e cercare la data a mano.
+     * Quanto manca alla prossima gara, dagli obiettivi del profilo. Senza
+     * gare in calendario la riga non compare.
+     */
+    async function loadGara() {
+        const el = document.getElementById('garaVicina');
+        if (!el) return;
+        try {
+            const { data, error } = await supabaseClient
+                .from('specific_goals')
+                .select('description, completed, target_date')
+                .eq('user_id', currentUser.id);
+            if (error) throw error;
+            const testo = Oggi.garaAParole(Oggi.gara(data, Oggi.iso(new Date())));
+            el.textContent = testo;
+            el.hidden = !testo;
+        } catch (err) {
+            console.warn('Obiettivi non disponibili:', err);
+            el.hidden = true;
+        }
+    }
+
+    function datiHtml(voci) {
+        if (!voci.length) return '';
+        return '<dl class="vs-dati">' + voci.map(d =>
+            `<div class="vs-dato"><dt>${escapeHtml(d.etichetta)}</dt><dd>${escapeHtml(d.valore)}</dd></div>`
+        ).join('') + '</dl>';
+    }
+
+    /**
+     * La sagoma grande. Di una seduta fatta si disegna il battito vero; di
+     * una da fare la struttura scritta nella scheda, e SOLO se si è
+     * riusciti a leggerla: quattro blocchi uguali per una seduta di forza
+     * sembrerebbero un programma che nessuno ha scritto.
+     */
+    function sagomaGrande(w, fatta) {
+        if (fatta) {
+            const blocchi = Sagoma.daTracciato(w.hr_series, zonaDelBattito, 56);
+            return blocchi.length
+                ? `<div class="og-sagoma">${Sagoma.html(blocchi, { battiti: true })}</div>` : '';
+        }
+        const s = Sagoma.daScheda(w);
+        if (!s.certa || !s.blocchi.length) return '';
+        const sotto = Sagoma.didascalia(s.blocchi);
+        return `<div class="og-sagoma">
+                ${Sagoma.html(s.blocchi, { etichetta: Sagoma.descrivi(s.blocchi, w.total_duration) })}
+                ${sotto ? `<div class="og-didascalia"><span>${sotto.prima}</span><strong>${sotto.centro}</strong><span>${sotto.dopo}</span></div>` : ''}
+            </div>`;
+    }
+
+    function zonaDelBattito(bpm) {
+        return (window.HrModel && hrProfile &&
+                window.HrModel.zoneOf(bpm, hrProfile.maxHr, hrProfile.restHr, hrProfile.zoneLowers)) || 1;
+    }
+
+    function titoloGrande(nome) {
+        return `<h1 class="vs-titolo${nome.length > 16 ? ' vs-titolo--medio' : ''}">${escapeHtml(nome)}</h1>`;
+    }
+
+    /**
+     * Risponde a "cosa devo fare oggi?" sopra la piega: UNA seduta in
+     * grande, le altre della giornata in una riga ciascuna.
      */
     function renderToday(list) {
-        const greetEl = document.getElementById('todayGreeting');
         const dateEl  = document.getElementById('todayDate');
         const bodyEl  = document.getElementById('todayBody');
         if (!bodyEl) return;
 
-        if (dateEl) {
-            const d = new Date();
-            const s = d.toLocaleDateString('it-IT', {
-                weekday: 'long', day: 'numeric', month: 'long'
-            });
-            dateEl.textContent = s.charAt(0).toUpperCase() + s.slice(1);
-        }
-        if (greetEl) greetEl.textContent = greeting();
+        const oggi = Oggi.iso(new Date());
+        if (dateEl) dateEl.textContent = Oggi.dataLunga(oggi);
 
-        const todayKey = new Date().toISOString().slice(0, 10);
-        const todays = (list || []).filter(w =>
-            (w.scheduled_date || '').slice(0, 10) === todayKey
-        );
+        const diOggi = Oggi.diOggi(list, oggi);
+        const w = diOggi[0];
+        const altre = diOggi.slice(1).map(x => `
+            <button type="button" class="og-anche" onclick="viewWorkout('${escapeHtml(x.id)}')">
+                <span>${escapeHtml(Oggi.titolo(x).titolo)}</span>
+                <span>${{ fatto: 'Fatto', da_fare: 'Da fare', riposo: 'Riposo', saltato: 'Saltato' }[Oggi.stato(x)]}</span>
+            </button>`).join('');
 
-        if (todays.length === 0) {
-            bodyEl.innerHTML = `
-                <div class="today-empty">
-                    <p class="today-empty-msg">Nessun allenamento in programma per oggi.</p>
-                    <div class="today-empty-actions">
-                        <a href="/workout" class="btn btn-primary">
-                            <i class="fas fa-plus" aria-hidden="true"></i> Crea allenamento
-                        </a>
-                        <a href="/ai-trainer" class="btn btn-outline">
-                            <i class="fas fa-robot" aria-hidden="true"></i> Chiedi all'AI
-                        </a>
-                    </div>
-                </div>
-            `;
+        if (!w) {
+            const poi = Oggi.daFare(pending(), oggi).prossime[0];
+            bodyEl.innerHTML = titoloGrande('Giornata libera') +
+                `<p class="vs-testo">${poi
+                    ? `Il prossimo allenamento è ${escapeHtml(Oggi.aParole(Oggi.giornoDi(poi), oggi).toLowerCase())}: ${escapeHtml(Oggi.titolo(poi).titolo)}.`
+                    : 'Non c’è niente in programma.'}</p>
+                <div class="vs-fila">
+                    ${poi ? `<button type="button" class="vs-btn" onclick="viewWorkout('${escapeHtml(poi.id)}')">Guarda la prossima</button>`
+                          : '<a class="vs-btn" href="/ai-trainer">Chiedi al coach</a>'}
+                    <a class="vs-btn vs-btn--linea" href="/workout">Crea allenamento</a>
+                </div>`;
             return;
         }
 
-        bodyEl.innerHTML = todays.map(w => {
-            const icon = window.AppCore
-                ? window.AppCore.getActivityIcon(w.activity_id, w.activity_type)
-                : 'fa-dumbbell';
-            const done = !!w.completed;
-            return `
-                <div class="today-item${done ? ' is-done' : ''}">
-                    <div class="today-item-icon"><i class="fas ${icon}" aria-hidden="true"></i></div>
-                    <div class="today-item-info">
-                        <div class="today-item-name">${escapeHtml(w.name || 'Allenamento')}</div>
-                        <div class="today-item-meta">
-                            ${w.total_duration ? escapeHtml(String(w.total_duration)) + ' min' : ''}
-                            ${w.objective ? ' · ' + escapeHtml(w.objective) : ''}
-                        </div>
-                    </div>
-                    ${done
-                        ? '<span class="today-item-done"><i class="fas fa-check" aria-hidden="true"></i> Fatto</span>'
-                        : `<button class="btn btn-success btn-sm" onclick="completeWorkout('${escapeHtml(w.id)}')">
-                             <i class="fas fa-check" aria-hidden="true"></i> Completa
-                           </button>`}
-                </div>
-            `;
+        const stato = Oggi.stato(w), t = Oggi.titolo(w);
+        const apri = (testo, classe) =>
+            `<button type="button" class="vs-btn ${classe || ''}" onclick="viewWorkout('${escapeHtml(w.id)}')">${testo}</button>`;
+        let corpo;
+        if (stato === 'riposo') {
+            corpo = titoloGrande('Riposo') +
+                `<p class="vs-testo">${escapeHtml(indicazioni(w))}</p>` +
+                `<div class="vs-fila">${apri('Apri la scheda', 'vs-btn--linea')}</div>`;
+        } else if (stato === 'saltato') {
+            corpo = titoloGrande(t.titolo) +
+                `<p class="vs-testo">Saltato${w.skip_reason ? ': ' + escapeHtml(w.skip_reason) : ''}.</p>` +
+                `<div class="vs-fila">${apri('Apri la scheda', 'vs-btn--linea')}</div>`;
+        } else if (stato === 'fatto') {
+            corpo = `<div class="og-fatto">${SPUNTA} Fatto</div>` + titoloGrande(t.titolo) +
+                sagomaGrande(w, true) + datiHtml(Oggi.datiFatti(w, completionsByWorkout[w.id])) +
+                `<div class="vs-fila">${apri('Guarda com’è andata')}</div>`;
+        } else {
+            corpo = titoloGrande(t.titolo) +
+                (t.sotto ? `<p class="vs-testo">${escapeHtml(t.sotto)}</p>` : '') +
+                sagomaGrande(w, false) + datiHtml(Oggi.dati(w)) +
+                `<div class="vs-fila">${apri('Apri la scheda')}
+                    <button type="button" class="vs-btn vs-btn--linea" onclick="completeFromGarmin('${escapeHtml(w.id)}')">Prendi da Garmin</button>
+                </div>`;
+        }
+        bodyEl.innerHTML = corpo +
+            (altre ? `<div class="og-altre"><p class="vs-nota">Anche oggi</p>${altre}</div>` : '');
+    }
+
+    /** Il testo del giorno di riposo, senza il "Riposo." che il titolo dice già. */
+    function indicazioni(w) {
+        const testo = String(w.main_phase || '').replace(/<[^>]*>/g, ' ').replace(/[*_#]+/g, '')
+            .replace(/\s+/g, ' ').trim().replace(/^riposo(?: completo)?[.:]?\s*/i, '');
+        if (!testo) return 'Oggi si recupera.';
+        return testo.length > 180 ? testo.slice(0, 180).replace(/\s+\S*$/, '') + '…' : testo;
+    }
+
+    const SPUNTA = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" ' +
+        'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12.500l4.500 4.500L19 7"/></svg>';
+
+    // ===== SETTIMANA =====
+
+    const STATO_GIORNO = { fatto: 'fatto', da_fare: 'da fare', indietro: 'non svolto',
+                           riposo: 'riposo', saltato: 'saltato', vuoto: 'niente in programma' };
+
+    function renderSettimana(list) {
+        const box = document.getElementById('settimana');
+        if (!box) return;
+        box.innerHTML = Oggi.settimana(list, Oggi.iso(new Date())).map(g => {
+            const w = g.piano;
+            const blocchi = w && g.stato !== 'riposo' && g.stato !== 'saltato' ? blocchiPiccoli(w) : [];
+            const nome = w ? Oggi.titolo(w).titolo : '';
+            const voce = `${Oggi.dataLunga(g.iso)}: ${nome ? nome + ', ' : ''}${STATO_GIORNO[g.stato]}` +
+                (g.altre ? `, e altre ${g.altre}` : '');
+            const dentro = Sagoma.html(blocchi, { mini: 6 }) +
+                `<span class="og-giorno__nome">${g.nome}</span>` +
+                `<span class="og-giorno__segno">${g.stato === 'fatto' ? SPUNTA : ''}</span>`;
+            const classe = `og-giorno og-giorno--${g.stato}${g.oggi ? ' og-giorno--oggi' : ''}`;
+            return w
+                ? `<button type="button" class="${classe}" aria-label="${escapeHtml(voce)}" onclick="viewWorkout('${escapeHtml(w.id)}')">${dentro}</button>`
+                : `<div class="${classe}" title="${escapeHtml(voce)}">${dentro}</div>`;
         }).join('');
     }
 
-    function greeting() {
-        const h = new Date().getHours();
-        if (h < 6)  return 'Buonanotte!';
-        if (h < 12) return 'Buongiorno!';
-        if (h < 18) return 'Buon pomeriggio!';
-        return 'Buonasera!';
+    // Per un'attività importata il testo non descrive la seduta, ma il
+    // battito sì.
+    function blocchiPiccoli(w) {
+        const s = Sagoma.daScheda(w);
+        if (s.certa || !Array.isArray(w.hr_series)) return s.blocchi;
+        const v = Sagoma.daTracciato(w.hr_series, zonaDelBattito, 24)
+            .filter(x => x.zona).map(x => ({ min: 1, zona: x.zona }));
+        return v.length ? v : s.blocchi;
     }
 
     /**
@@ -636,39 +731,17 @@ document.addEventListener('DOMContentLoaded', async function() {
     function displayWorkouts(workoutsData) {
         if (!elements.workoutList) return;
 
-        elements.workoutList.innerHTML = '';
-        elements.workoutList.classList.toggle('has-groups', workoutsData.length > 0);
-
         if (workoutsData.length === 0) {
             // Distinguere i due casi: un filtro senza risultati non è la
             // stessa cosa di un utente che non ha ancora nulla. Proporre
             // "crea il tuo primo allenamento" a chi ne ha venti, solo perché
             // ha filtrato per Garmin, sarebbe assurdo.
             const filtering = activeSource !== 'all' && workouts.length > 0;
-            elements.workoutList.innerHTML = filtering ? `
-                <div class="empty-state">
-                    <div class="empty-state-icon">
-                        <i class="fas fa-filter"></i>
-                    </div>
-                    <h3>Nessun allenamento in questa categoria</h3>
-                    <p>Non hai allenamenti con provenienza "${escapeHtml(SOURCE[activeSource].short)}".</p>
-                    <button type="button" class="btn btn-primary" id="clearSourceFilter">
-                        <i class="fas fa-list"></i> Mostra tutti
-                    </button>
-                </div>
-            ` : `
-                <div class="empty-state">
-                    <div class="empty-state-icon">
-                        <i class="fas fa-dumbbell"></i>
-                    </div>
-                    <h3>Niente da fare, per ora</h3>
-                    <p>Qui restano solo gli allenamenti ancora da svolgere.
-                       Quelli completati sono nell'<a href="/archivio">Archivio</a>.</p>
-                    <a href="/workout" class="btn btn-primary">
-                        <i class="fas fa-plus"></i> Crea un allenamento
-                    </a>
-                </div>
-            `;
+            elements.workoutList.innerHTML = filtering
+                ? `<p class="vs-testo">Nessuna scheda con provenienza "${escapeHtml(SOURCE[activeSource].short)}".</p>
+                   <button type="button" class="vs-link og-testuale" id="clearSourceFilter">Mostra tutte</button>`
+                : `<p class="vs-testo">Niente da fare, per ora. Qui restano solo gli allenamenti ancora da svolgere.
+                   Quelli completati sono nell'<a href="/archivio">Archivio</a>.</p>`;
             const clear = document.getElementById('clearSourceFilter');
             if (clear) clear.addEventListener('click', () => {
                 activeSource = 'all';
@@ -678,147 +751,60 @@ document.addEventListener('DOMContentLoaded', async function() {
             return;
         }
 
-        // Raggruppa per mese-anno di creazione (created_at). I dati arrivano
-        // già ordinati per created_at desc da loadWorkouts → i gruppi e le
-        // card mantengono l'ordine dal più recente.
-        const groups = groupWorkoutsByMonth(workoutsData);
-        const currentKey = monthKeyOf(new Date());
+        const oggi = Oggi.iso(new Date());
+        const gruppi = Oggi.daFare(workoutsData, oggi);
+        // Quelle di oggi no: sono già in cima alla pagina.
+        const prossime = gruppi.prossime.concat(gruppi.senzaData);
 
-        groups.forEach(group => {
-            const isCurrent = group.key === currentKey;
+        // Un piano di quattro settimane sono 28 righe: le prime bastano a
+        // organizzarsi, le altre si aprono.
+        elements.workoutList.innerHTML =
+            (prossime.length
+                ? `<div class="og-schede">${prossime.slice(0, PRIME).map(w => buildWorkoutCard(w, oggi)).join('')}</div>`
+                : '<p class="vs-testo">Nessuna scheda nei prossimi giorni.</p>') +
+            gruppoChiuso('Più avanti', prossime.slice(PRIME), oggi) +
+            gruppoChiuso('Rimaste indietro', gruppi.indietro, oggi);
+    }
 
-            const section = document.createElement('section');
-            section.className = 'month-group' + (isCurrent ? ' is-open' : '');
-            section.dataset.month = group.key;
+    const PRIME = 7;
 
-            const header = document.createElement('button');
-            header.type = 'button';
-            header.className = 'month-header';
-            header.setAttribute('aria-expanded', isCurrent ? 'true' : 'false');
-            header.innerHTML = `
-                <span class="month-header-left">
-                    <i class="fas fa-chevron-right month-chevron"></i>
-                    <span class="month-title">${escapeHtml(group.label)}</span>
+    function gruppoChiuso(nome, schede, oggi) {
+        if (!schede.length) return '';
+        return `<details class="og-piega og-piega--elenco">
+                <summary><span>${nome}</span><span class="og-piega__breve">${schede.length}</span></summary>
+                <div class="og-schede">${schede.map(w => buildWorkoutCard(w, oggi)).join('')}</div>
+            </details>`;
+    }
+
+    /**
+     * Una riga per scheda: forma, giorno, titolo. I comandi stanno nel
+     * dettaglio, che si apre toccandola: prima ogni scheda ne portava
+     * otto, cinquantasei pulsanti per una settimana.
+     */
+    function buildWorkoutCard(workout, oggi) {
+        const t = Oggi.titolo(workout), g = Oggi.giornoDi(workout);
+        const quando = g ? Oggi.aParole(g, oggi) : 'Senza data';
+        const sotto = [dayBadge(workout),
+                       workout.total_duration ? workout.total_duration + ' min' : '',
+                       escapeHtml(workout.difficulty || ''),
+                       sourceBadge(workout)].filter(Boolean).join(' · ');
+        return `
+            <button type="button" class="og-scheda" data-id="${escapeHtml(workout.id)}" onclick="viewWorkout('${escapeHtml(workout.id)}')">
+                <span class="og-scheda__forma" aria-hidden="true">${Sagoma.html(blocchiPiccoli(workout), { mini: 6 })}</span>
+                <span class="og-scheda__testo">
+                    <span class="og-scheda__quando">${escapeHtml(quando)}${overdueBadge(workout)}</span>
+                    <span class="workout-title">${escapeHtml(t.titolo)}</span>
+                    <span class="og-scheda__sotto">${sotto}</span>
                 </span>
-                <span class="month-count">${group.items.length}</span>
-            `;
-            header.addEventListener('click', () => {
-                const open = section.classList.toggle('is-open');
-                header.setAttribute('aria-expanded', open ? 'true' : 'false');
-            });
-
-            const body = document.createElement('div');
-            body.className = 'month-body';
-            const grid = document.createElement('div');
-            grid.className = 'card-grid';
-            group.items.forEach((workout, index) => grid.appendChild(buildWorkoutCard(workout, index)));
-            body.appendChild(grid);
-
-            section.appendChild(header);
-            section.appendChild(body);
-            elements.workoutList.appendChild(section);
-        });
-    }
-
-    // Costruisce la card di un singolo allenamento (estratta per riuso nei gruppi)
-    function buildWorkoutCard(workout, index) {
-        const iconClass = window.AppCore.getActivityIcon(workout.activity_id, workout.activity_type);
-        const card = document.createElement('div');
-        card.className = 'card workout-card';
-        card.dataset.id = workout.id;
-        card.style.animationDelay = `${index * 0.08}s`;
-        card.innerHTML = `
-            <div class="workout-header">
-                <div class="workout-header-text">
-                    ${overdueBadge(workout)}
-                    ${dayBadge(workout)}
-                    <h3 class="workout-title">${escapeHtml(workout.name || 'Allenamento')}</h3>
-                    ${sourceBadge(workout)}
-                </div>
-                <div class="workout-icon">
-                    <i class="fas ${iconClass}"></i>
-                </div>
-            </div>
-
-            <div class="workout-details">
-                <div class="detail-row">
-                    <span class="detail-label">Durata:</span>
-                    <span class="detail-value">${formatDuration(workout.total_duration)}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Difficoltà:</span>
-                    <span class="detail-value">${escapeHtml(workout.difficulty || 'Non specificata')}</span>
-                </div>
-                <div class="detail-row">
-                    <span class="detail-label">Obiettivo:</span>
-                    <span class="detail-value">${escapeHtml(workout.objective || 'Non specificato')}</span>
-                </div>
-            </div>
-
-            <div class="workout-actions">
-                <button class="btn btn-primary view-btn" onclick="viewWorkout('${workout.id}')">
-                    <i class="fas fa-eye"></i>
-                    <span>Visualizza</span>
-                </button>
-                ${isImported(workout) ? '' : `
-                <button class="btn btn-secondary edit-btn" onclick="editWorkout('${workout.id}')">
-                    <i class="fas fa-edit"></i>
-                    <span>Modifica</span>
-                </button>`}
-                <button class="btn btn-danger delete-btn" onclick="confirmDeleteWorkout('${workout.id}')">
-                    <i class="fas fa-trash"></i>
-                    <span>Elimina</span>
-                </button>
-                ${isImported(workout) ? '' : `
-                <button class="btn btn-garmin import-btn" onclick="completeFromFile('${workout.id}')"
-                        title="Completa caricando il file dell'attività registrata col Garmin">
-                    <i class="fas fa-file-import"></i>
-                    <span>Da file</span>
-                </button>
-                <button class="btn btn-garmin-api import-btn" onclick="completeFromGarmin('${workout.id}')"
-                        title="Prende l'attività direttamente da Garmin: niente file da esportare">
-                    <i class="fas fa-rotate"></i>
-                    <span>Da Garmin</span>
-                </button>
-                <button class="btn btn-success complete-btn" onclick="completeWorkout('${workout.id}')">
-                    <i class="fas fa-check"></i>
-                    <span>Completa</span>
-                </button>`}
-            </div>
-            ${isImported(workout) ? '' : `
-            <div class="status-quick">
-                <button class="sq-btn sq-rest" onclick="markWorkoutRest('${workout.id}')" title="Segna come giorno di riposo (senza dati)">
-                    <i class="fas fa-bed"></i> Riposo
-                </button>
-                <button class="sq-btn sq-skip" onclick="markWorkoutSkipped('${workout.id}')" title="Segna come non svolto">
-                    <i class="fas fa-forward"></i> Salta
-                </button>
-            </div>`}
-        `;
-        ensureStatusStyles();
-        return card;
-    }
-
-    // CSS pulsanti rapidi riposo/salta (iniettato una volta sola)
-    function ensureStatusStyles() {
-        if (document.getElementById('workout-status-styles')) return;
-        const s = document.createElement('style');
-        s.id = 'workout-status-styles';
-        s.textContent = `
-.status-quick{display:flex;gap:8px;margin-top:8px}
-.sq-btn{flex:1;display:inline-flex;align-items:center;justify-content:center;gap:6px;padding:8px 10px;border-radius:9px;font-size:.82rem;font-weight:600;cursor:pointer;border:1.5px solid #e5e7eb;background:#fff;color:#475569;font-family:inherit;transition:background .15s,border-color .15s}
-.sq-btn:active{transform:scale(.97)}
-.sq-rest:hover{background:#eff6ff;border-color:#3b82f6;color:#1d4ed8}
-.sq-skip:hover{background:#fef2f2;border-color:#ef4444;color:#b91c1c}`;
-        document.head.appendChild(s);
+            </button>`;
     }
 
     // ===== PROVENIENZA =====
 
     const SOURCE = {
-        garmin: { label: 'Da Garmin',  icon: 'fa-file-import', short: 'Garmin'  },
-        ai:     { label: "Dall'AI",    icon: 'fa-robot',         short: 'AI'      },
-        manual: { label: 'Create da te', icon: 'fa-pen',         short: 'Manuali' }
+        garmin: { label: 'Da Garmin',    short: 'Garmin'  },
+        ai:     { label: "Dall'AI",      short: 'AI'      },
+        manual: { label: 'Scritta da te', short: 'Manuali' }
     };
 
     /**
@@ -856,28 +842,19 @@ document.addEventListener('DOMContentLoaded', async function() {
         // Il confronto è fra stringhe 'YYYY-MM-DD', che si ordinano
         // correttamente da sole: costruire due Date per confrontarle
         // rischia lo scivolone di fuso che abbiamo già visto altrove.
-        const oggi = new Date();
-        const oggiIso = oggi.getFullYear() + '-' +
-            String(oggi.getMonth() + 1).padStart(2, '0') + '-' +
-            String(oggi.getDate()).padStart(2, '0');
-        if (d >= oggiIso) return '';
+        if (d >= Oggi.iso(new Date())) return '';
 
-        return '<span class="overdue-badge"><i class="fas fa-clock-rotate-left" ' +
-               'aria-hidden="true"></i> Non svolta</span>';
+        return '<span class="overdue-badge">Non svolta</span>';
     }
 
     /**
-     * "Giorno 3" sopra il titolo, per le sole schede di un piano dell'AI.
-     *
-     * Sta PRIMA del titolo perché la domanda a cui risponde ("a che punto
-     * del piano sono?") viene prima di quella a cui risponde il titolo
-     * ("cosa devo fare?"), e perché così le schede di uno stesso piano si
-     * leggono in colonna come un elenco numerato.
+     * "Giorno 3", per le sole schede di un piano dell'AI. Sta nella riga
+     * dei dettagli: a dire quando tocca, sopra il titolo, c'è la data.
      */
     function dayBadge(workout) {
         const n = dayNumberById[workout.id];
         if (!n) return '';
-        return `<span class="day-badge">Giorno ${n}</span>`;
+        return `Giorno ${n}`;
     }
 
     // Etichetta di provenienza sulla card: rende evidente perché
@@ -886,9 +863,9 @@ document.addEventListener('DOMContentLoaded', async function() {
         const key = sourceOf(workout);
         const s = SOURCE[key];
         if (!s) return '';
-        return `<span class="source-badge source-badge--${key}">
-                    <i class="fas ${s.icon}" aria-hidden="true"></i> ${s.label}
-                </span>`;
+        // "Dall'AI" su ogni riga non distingue niente: si nomina solo
+        // ciò che non viene dal coach.
+        return key === 'ai' ? '' : s.label;
     }
 
     function sourceOf(workout) {
@@ -923,17 +900,16 @@ document.addEventListener('DOMContentLoaded', async function() {
         // torniamo a "Tutte", altrimenti la lista resterebbe vuota senza motivo
         if (activeSource !== 'all' && !counts[activeSource]) activeSource = 'all';
 
-        const chip = (key, label, icon, count) => `
+        const chip = (key, label, count) => `
             <button type="button" class="source-chip${activeSource === key ? ' is-active' : ''}"
                     data-source="${key}" aria-pressed="${activeSource === key}">
-                ${icon ? `<i class="fas ${icon}" aria-hidden="true"></i>` : ''}
                 <span>${label}</span>
                 <span class="source-chip-count">${count}</span>
             </button>`;
 
         box.innerHTML =
-            chip('all', 'Tutte', '', total) +
-            present.map(k => chip(k, SOURCE[k].short, SOURCE[k].icon, counts[k])).join('');
+            chip('all', 'Tutte', total) +
+            present.map(k => chip(k, SOURCE[k].short, counts[k])).join('');
 
         box.querySelectorAll('.source-chip').forEach(btn => {
             btn.addEventListener('click', () => {
@@ -965,146 +941,6 @@ document.addEventListener('DOMContentLoaded', async function() {
         return (list || []).filter(w => sourceOf(w) === activeSource);
     }
 
-    // Raggruppa gli allenamenti per mese-anno di created_at.
-    // Ritorna un array di { key:'YYYY-MM', label:'Giugno 2026', items:[...] }
-    // ordinato dal mese più recente. Allenamenti senza created_at finiscono
-    // in un gruppo "Senza data" in fondo.
-    /**
-     * Data a cui l'allenamento SI RIFERISCE, non quella in cui la riga è
-     * stata scritta nel database.
-     *
-     * Per un'attività importata da Garmin le due cose divergono: created_at
-     * è il momento dell'import, completed_at è quando hai davvero corso.
-     * Usare created_at faceva finire una corsa del 30 luglio, importata in
-     * agosto, nella cartella di agosto.
-     */
-    function activityDateOf(w) {
-        // Priorità: quando è stata svolta → quando è in programma → creazione
-        const raw = w.completed_at || w.scheduled_date || w.created_at;
-        if (!raw) return null;
-
-        // scheduled_date è una data senza orario ('2026-07-30'): interpretarla
-        // così com'è la colloca a mezzanotte UTC e in alcuni fusi slitta al
-        // giorno prima. Mezzogiorno la mette al sicuro.
-        const str = String(raw);
-        const d = /^\d{4}-\d{2}-\d{2}$/.test(str) ? new Date(str + 'T12:00:00') : new Date(str);
-        return isNaN(d.getTime()) ? null : d;
-    }
-
-    function groupWorkoutsByMonth(workouts) {
-        const MONTHS = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno',
-                        'Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
-        const map = new Map();
-        workouts.forEach(w => {
-            let key, label;
-            const d = activityDateOf(w);
-            if (d) {
-                key = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
-                label = MONTHS[d.getMonth()] + ' ' + d.getFullYear();
-            } else {
-                key = '0000-00';
-                label = 'Senza data';
-            }
-            if (!map.has(key)) map.set(key, { key, label, items: [] });
-            map.get(key).items.push(w);
-        });
-
-        // Dentro ogni mese le card vanno dalla più recente alla più vecchia
-        // per DATA DELL'ATTIVITÀ: la query le ordina per created_at, che per
-        // gli import è l'ordine in cui li hai caricati, non quello in cui li
-        // hai svolti.
-        // ORDINE CRESCENTE: la più imminente in cima.
-        //
-        // Prima era decrescente, ed è il motivo per cui un piano si
-        // leggeva al contrario: Giorno 7, 6, 5, 3, 2, 1. Aveva senso
-        // quando qui dentro c'erano anche le attività già fatte, dove la
-        // domanda è "cosa ho fatto per ultimo". Ora l'elenco contiene solo
-        // ciò che c'è da fare, e la domanda è "cosa mi tocca adesso":
-        // la risposta va in cima, non in fondo.
-        map.forEach(group => {
-            group.items.sort((a, b) => {
-                const da = activityDateOf(a), db = activityDateOf(b);
-                if (!da && !db) return 0;
-                if (!da) return 1;   // senza data in fondo, in entrambi i versi
-                if (!db) return -1;
-                return da - db;
-            });
-        });
-
-        // Ordina i gruppi per chiave desc (più recente in alto)
-        return Array.from(map.values()).sort((a, b) => b.key.localeCompare(a.key));
-    }
-
-    function monthKeyOf(date) {
-        return date.getFullYear() + '-' + String(date.getMonth() + 1).padStart(2, '0');
-    }
-    
-    /**
-     * Carica e mostra suggerimenti di progressione per ogni workout card
-     */
-    async function loadProgressionHints(workoutsData) {
-        if (!workoutsData.length) return;
-        try {
-            const thirtyDaysAgo = new Date();
-            thirtyDaysAgo.setDate(thirtyDaysAgo.getDate() - 30);
-
-            const { data: completed } = await supabaseClient
-                .from('completed_workouts')
-                .select('workout_id, actual_duration, completed_at')
-                .eq('user_id', currentUser.id)
-                .gte('completed_at', thirtyDaysAgo.toISOString())
-                .order('completed_at', { ascending: false });
-
-            if (!completed?.length) return;
-
-            // Raggruppa per workout_id (FK verso workout_plans.id)
-            const byPlan = {};
-            completed.forEach(c => {
-                if (!byPlan[c.workout_id]) byPlan[c.workout_id] = [];
-                byPlan[c.workout_id].push(c.actual_duration || 0);
-            });
-
-            workoutsData.forEach(workout => {
-                const sessions = byPlan[workout.id];
-                if (!sessions || sessions.length < 2) return;
-
-                const card = elements.workoutList.querySelector(`[data-id="${workout.id}"]`);
-                if (!card) return;
-
-                const hint = buildProgressionHint(sessions, workout.total_duration);
-                if (!hint) return;
-
-                const badge = document.createElement('div');
-                badge.className = 'progression-hint';
-                badge.innerHTML = `<i class="fas fa-arrow-trend-up"></i> ${hint}`;
-                card.querySelector('.workout-details').appendChild(badge);
-            });
-        } catch (err) {
-            console.warn('Progression hints error:', err);
-        }
-    }
-
-    function buildProgressionHint(durations, plannedDuration) {
-        const count = durations.length;
-        const avgRecent = durations.slice(0, 3).reduce((s, d) => s + d, 0) / Math.min(3, count);
-        const planned = plannedDuration || 45;
-
-        if (count >= 3) {
-            // Trend crescente nelle ultime 3 sessioni
-            const last3 = durations.slice(0, 3);
-            const improving = last3[2] < last3[1] && last3[1] < last3[0]; // desc order
-            if (improving) return `Ottima progressione! Pronto per +5 minuti`;
-        }
-
-        if (count >= 2 && avgRecent >= planned * 1.1) {
-            return `Superi il target ogni volta — alza la durata!`;
-        }
-        if (count >= 3) {
-            return `Completato ${count}x — considera di aumentare l'intensità`;
-        }
-        return null;
-    }
-
     /**
      * Visualizza le statistiche settimanali
      */
@@ -1116,83 +952,15 @@ document.addEventListener('DOMContentLoaded', async function() {
         const weekCalories  = completedWorkouts.reduce((sum, w) => sum + (w.calories_burned || 0), 0);
         const totalDistance = completedWorkouts.reduce((sum, w) => sum + (w.distance || 0), 0);
 
-        // Calorie bruciate OGGI (slice della settimana per data corrente, ora locale)
-        const todayKey = new Date().toISOString().slice(0, 10);
-        const todayCalories = completedWorkouts
-            .filter(w => w.completed_at && w.completed_at.slice(0, 10) === todayKey)
-            .reduce((sum, w) => sum + (w.calories_burned || 0), 0);
-
-        elements.weeklyStats.innerHTML = `
-            <div class="weekly-stats-grid">
-                <div class="stat-card">
-                    <div class="stat-icon workout-icon">
-                        <i class="fas fa-dumbbell"></i>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-value">${totalWorkouts}</div>
-                        <div class="stat-label">Allenamenti (settimana)</div>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon time-icon">
-                        <i class="fas fa-clock"></i>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-value">${formatDuration(totalTime)}</div>
-                        <div class="stat-label">Tempo totale (settimana)</div>
-                    </div>
-                </div>
-
-                <div class="stat-card stat-card--highlight" title="Calorie bruciate negli allenamenti completati oggi">
-                    <div class="stat-icon calories-icon">
-                        <i class="fas fa-bolt"></i>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-value">${todayCalories} <span class="stat-unit">kcal</span></div>
-                        <div class="stat-label">Calorie bruciate OGGI</div>
-                    </div>
-                </div>
-
-                <div class="stat-card" title="Somma calorie bruciate negli allenamenti completati in questa settimana">
-                    <div class="stat-icon calories-icon">
-                        <i class="fas fa-fire"></i>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-value">${weekCalories} <span class="stat-unit">kcal</span></div>
-                        <div class="stat-label">Calorie settimana</div>
-                    </div>
-                </div>
-
-                <div class="stat-card">
-                    <div class="stat-icon distance-icon">
-                        <i class="fas fa-route"></i>
-                    </div>
-                    <div class="stat-content">
-                        <div class="stat-value">${totalDistance.toFixed(1)} <span class="stat-unit">km</span></div>
-                        <div class="stat-label">Distanza (settimana)</div>
-                    </div>
-                </div>
-            </div>
-
-            ${totalWorkouts === 0 ? `
-                <div class="weekly-info">
-                    <i class="fas fa-info-circle"></i>
-                    <span>Non hai ancora completato allenamenti questa settimana</span>
-                </div>
-            ` : ''}
-            
-            <div class="weekly-actions">
-                <a href="/weekly_summary" class="btn btn-primary">
-                    <i class="fas fa-calendar-alt"></i>
-                    <span>Pianifica Settimana</span>
-                </a>
-                <a href="/stats" class="btn btn-outline">
-                    <i class="fas fa-chart-line"></i>
-                    <span>Vedi Statistiche</span>
-                </a>
-            </div>
-        `;
+        // Le calorie di oggi stanno nel bilancio calorico, più sotto.
+        elements.weeklyStats.innerHTML = totalWorkouts === 0
+            ? '<p class="vs-nota">Nessun allenamento registrato, per ora.</p>'
+            : datiHtml([
+                { valore: String(totalWorkouts), etichetta: totalWorkouts === 1 ? 'allenamento' : 'allenamenti' },
+                { valore: formatDuration(totalTime), etichetta: 'di lavoro' },
+                { valore: totalDistance.toFixed(1).replace('.', ','), etichetta: 'chilometri' },
+                { valore: String(weekCalories), etichetta: 'kcal' }
+            ].filter(d => d.valore !== '0' && d.valore !== '0,0'));
     }
     
     // ===== GESTIONE ALLENAMENTI =====
@@ -1211,11 +979,8 @@ document.addEventListener('DOMContentLoaded', async function() {
         // Rimuovi modal esistenti per evitare conflitti
         removeExistingModal('workoutDetailsModal');
         
-        // Determina l'icona dell'attività
-        const iconClass = window.AppCore.getActivityIcon(workout.activity_id, workout.activity_type);
-
         // Crea il modal
-        const modal = createWorkoutDetailsModal(workout, iconClass);
+        const modal = createWorkoutDetailsModal(workout);
         
         // Aggiungi al DOM
         document.body.appendChild(modal);
@@ -1243,21 +1008,18 @@ document.addEventListener('DOMContentLoaded', async function() {
     /**
      * Crea il modal per i dettagli dell'allenamento
      */
-    function createWorkoutDetailsModal(workout, iconClass) {
+    function createWorkoutDetailsModal(workout) {
         const modal = document.createElement('div');
         modal.id = 'workoutDetailsModal';
         modal.className = 'modal';
         modal.style.display = 'flex';
         
         modal.innerHTML = `
-            <div class="modal-content" style="max-width: 700px;">
+            <div class="modal-content" role="dialog" aria-modal="true" aria-label="Dettaglio allenamento">
                 <div class="modal-header">
-                    <h2 style="display: flex; align-items: center; gap: 0.75rem;">
-                        <i class="fas ${iconClass}" style="color: var(--primary-color);"></i>
-                        ${escapeHtml(workout.name)}
-                    </h2>
-                    <button class="modal-close" id="closeDetailsModalBtn">
-                        <i class="fas fa-times"></i>
+                    <h2>${escapeHtml(workout.name)}</h2>
+                    <button class="modal-close" id="closeDetailsModalBtn" aria-label="Chiudi">
+                        <i class="fas fa-times" aria-hidden="true"></i>
                     </button>
                 </div>
                 
@@ -1268,22 +1030,18 @@ document.addEventListener('DOMContentLoaded', async function() {
                 </div>
                 
                 <div class="modal-actions">
-                    <button class="btn btn-secondary" id="closeDetailsModalBtnFooter">
-                        <i class="fas fa-times"></i> Chiudi
-                    </button>
-                    ${isImported(workout) ? '' : `
-                    <button class="btn btn-primary" onclick="editWorkout('${workout.id}')">
-                        <i class="fas fa-edit"></i> Modifica
-                    </button>
-                    <button class="btn btn-garmin" onclick="completeFromFile('${workout.id}')">
-                        <i class="fas fa-file-import"></i> Completa da file
-                    </button>
-                    <button class="btn btn-garmin-api" onclick="completeFromGarmin('${workout.id}')">
-                        <i class="fas fa-rotate"></i> Da Garmin
-                    </button>
-                    <button class="btn btn-success" onclick="completeWorkout('${workout.id}')">
-                        <i class="fas fa-check"></i> A mano
-                    </button>`}
+                    ${isImported(workout) || workout.completed ? '' : `
+                    <button class="btn btn-primary" onclick="closeModal('workoutDetailsModal');completeFromGarmin('${workout.id}')">Prendi da Garmin</button>
+                    <button class="btn btn-secondary" onclick="completeFromFile('${workout.id}')">Completa da file</button>
+                    <button class="btn btn-secondary" onclick="completeWorkout('${workout.id}')">Completa a mano</button>`}
+                    <div class="og-comandi">
+                        ${isImported(workout) ? '' : `<button onclick="editWorkout('${workout.id}')">Modifica</button>`}
+                        ${isImported(workout) || workout.completed ? '' : `
+                        <button onclick="markWorkoutRest('${workout.id}')">Riposo</button>
+                        <button onclick="markWorkoutSkipped('${workout.id}')">Salta</button>`}
+                        <button class="og-comandi__via" onclick="confirmDeleteWorkout('${workout.id}')">Elimina</button>
+                        <button id="closeDetailsModalBtnFooter">Chiudi</button>
+                    </div>
                 </div>
             </div>
         `;
@@ -1294,9 +1052,9 @@ document.addEventListener('DOMContentLoaded', async function() {
     /**
      * Crea il contenuto dei dettagli dell'allenamento
      */
-    function detailItem(icon, label, value) {
+    function detailItem(icon, label, value, classe) {
         return `
-            <div class="detail-item">
+            <div class="detail-item${classe ? ' ' + classe : ''}">
                 <div class="detail-header">
                     <i class="fas ${icon}"></i>
                     <span>${label}</span>
@@ -1311,9 +1069,13 @@ document.addEventListener('DOMContentLoaded', async function() {
         const c = completionsByWorkout[workout.id] || {};
         const items = [];
 
-        items.push(detailItem('fa-clock', 'Durata', formatDuration(workout.total_duration)));
+        // Di una seduta fatta contano i numeri veri, anche se è nata come
+        // scheda: la durata prevista e la difficoltà prevista no.
+        const fatta = imported || workout.completed;
+        items.push(detailItem('fa-clock', 'Durata',
+            formatDuration((fatta && c.actual_duration) || workout.total_duration)));
 
-        if (imported) {
+        if (fatta) {
             // Per un'attività importata i numeri veri (distanza, calorie, FC)
             // finivano dentro una stringa in main_phase:
             //   "Importato da Garmin: 5.3 km · 74 min · 392 kcal · FC 87 bpm"
@@ -1329,12 +1091,13 @@ document.addEventListener('DOMContentLoaded', async function() {
                 const cadUnit = workout.activity_type === 'cycling' ? 'rpm' : 'spm';
                 items.push(detailItem('fa-shoe-prints', 'Cadenza', escapeHtml(String(workout.cadence_avg)) + ' ' + cadUnit));
             }
-        } else {
+        }
+        if (!imported) {
             // Per le schede da svolgere contano difficoltà e obiettivo.
             // Su un'attività importata l'obiettivo è sempre "Attività
             // importata da Garmin", che ripete l'etichetta di provenienza.
-            items.push(detailItem('fa-signal', 'Difficoltà', escapeHtml(workout.difficulty || 'Non specificata')));
-            items.push(detailItem('fa-bullseye', 'Obiettivo', escapeHtml(workout.objective || 'Non specificato')));
+            if (!fatta) items.push(detailItem('fa-signal', 'Difficoltà', escapeHtml(workout.difficulty || 'Non specificata')));
+            if (workout.objective) items.push(detailItem('fa-bullseye', 'Obiettivo', escapeHtml(workout.objective), 'detail-item--testo'));
         }
 
         const detailsGrid = `<div class="detail-grid">${items.join('')}${weatherDetailItems(workout)}</div>`;
@@ -1688,7 +1451,11 @@ document.addEventListener('DOMContentLoaded', async function() {
             
             // Rimuovi dall'array locale e aggiorna UI
             workouts = workouts.filter(w => w.id !== workoutId);
-            displayWorkouts(filterBySource(pending()));
+            closeModal('workoutDetailsModal');
+            safe(function () { renderSourceFilters(pending()); });
+            safe(function () { displayWorkouts(filterBySource(pending())); });
+            safe(function () { renderToday(workouts); });
+            safe(function () { renderSettimana(workouts); });
             
             showToast('Allenamento eliminato con successo', 'success');
             
@@ -1715,9 +1482,11 @@ document.addEventListener('DOMContentLoaded', async function() {
             if (error) throw error;
             const w = (workouts || []).find(x => x.id === workoutId);
             if (w) Object.assign(w, patch);
+            closeModal('workoutDetailsModal');
             safe(function () { displayWorkouts(filterBySource(pending())); });
             safe(function () { renderSourceFilters(pending()); });
             safe(function () { renderToday(workouts); });
+            safe(function () { renderSettimana(workouts); });
             if (successMsg) showToast(successMsg, 'success');
         } catch (err) {
             console.error('Errore cambio stato scheda:', err);
@@ -1803,7 +1572,9 @@ document.addEventListener('DOMContentLoaded', async function() {
         document.getElementById('completedDate').value = localDatetime;
         document.getElementById('actualDuration').value = workout.total_duration || '';
         
-        // Apri modal
+        // Il dettaglio, se aperto, coprirebbe la finestra: è aggiunto alla
+        // pagina dopo, quindi a parità di livello sta sopra.
+        closeModal('workoutDetailsModal');
         openModal('completeWorkoutModal');
     };
     
@@ -1961,8 +1732,12 @@ document.addEventListener('DOMContentLoaded', async function() {
                 fatta.status = 'completato';
                 fatta.completed_at = completedWorkoutData.completed_at;
             }
+            // La pagina mostra i numeri della seduta fatta: senza questa riga
+            // comparirebbero solo al prossimo caricamento.
+            completionsByWorkout[formData.workoutId] = completedWorkoutData;
             displayWorkouts(filterBySource(pending()));
             renderToday(workouts);
+            safe(function () { renderSettimana(workouts); });
             await loadWeeklyStats();
 
             // LO SPINNER VA TOLTO PRIMA DELLA DOMANDA, non nel finally.
@@ -2052,9 +1827,6 @@ document.addEventListener('DOMContentLoaded', async function() {
      * Setup di tutti gli event listeners
      */
     function setupEventListeners() {
-        // Menu mobile
-        setupMobileMenu();
-
         // I listener dell'eliminazione totale (apertura modal, conferma,
         // annulla) vivono ora in /js/danger-zone.js, sulla pagina Profilo.
 
@@ -2063,17 +1835,11 @@ document.addEventListener('DOMContentLoaded', async function() {
             elements.completeWorkoutForm.addEventListener('submit', handleCompleteWorkoutSubmit);
         }
         
-        // Configurazione dashboard
-        if (elements.configureDashboardBtn) {
-            elements.configureDashboardBtn.addEventListener('click', () => {
-                openModal('dashboardConfigModal');
-            });
-        }
-        
-        // Logout
-        if (elements.logoutBtn) {
-            elements.logoutBtn.addEventListener('click', logout);
-        }
+        // L'uscita la collega app-core.js, che cerca #logoutBtn: farlo anche
+        // qui la eseguiva due volte.
+
+        setupAggiungi();
+        setupMenuUtente();
 
         // "Da file": importa un'attività già svolta come scheda nuova.
         const importBtn = document.getElementById('importFromFileBtn');
@@ -2082,54 +1848,32 @@ document.addEventListener('DOMContentLoaded', async function() {
         }
     }
     
-    /**
-     * Setup menu mobile
-     */
-    function setupMobileMenu() {
-        const mobileMenuToggle = document.getElementById('mobileMenuToggle');
-        const navLinks = document.getElementById('navLinks');
-        
-        if (mobileMenuToggle && navLinks) {
-            mobileMenuToggle.addEventListener('click', function() {
-                navLinks.classList.toggle('active');
-                
-                const icon = this.querySelector('i');
-                if (icon) {
-                    icon.classList.toggle('fa-bars');
-                    icon.classList.toggle('fa-times');
-                }
-            });
-            
-            // Chiudi menu quando si clicca su un link
-            navLinks.querySelectorAll('a, button').forEach(item => {
-                item.addEventListener('click', () => {
-                    navLinks.classList.remove('active');
-                    const icon = mobileMenuToggle.querySelector('i');
-                    if (icon) {
-                        icon.classList.add('fa-bars');
-                        icon.classList.remove('fa-times');
-                    }
-                });
-            });
-        }
+    /** Il "+" apre il foglio con le tre strade; senza <dialog> resta un link. */
+    function setupAggiungi() {
+        const btn = document.getElementById('aggiungiBtn');
+        const foglio = document.getElementById('aggiungi');
+        if (!btn || !foglio || typeof foglio.showModal !== 'function') return;
+        btn.addEventListener('click', e => { e.preventDefault(); foglio.showModal(); });
+        foglio.addEventListener('click', e => {
+            // Fuori dal foglio, "Chiudi" o una voce scelta: si chiude comunque.
+            if (e.target === foglio || e.target.closest('button')) foglio.close();
+        });
     }
-    
+
+    function setupMenuUtente() {
+        const menu = document.getElementById('menuUtente');
+        if (!menu) return;
+        document.addEventListener('click', e => {
+            if (!menu.contains(e.target) || e.target.closest('.og-menu__voci')) menu.open = false;
+        });
+        document.addEventListener('keydown', e => { if (e.key === 'Escape') menu.open = false; });
+    }
+
     // ===== FUNZIONI UTILITY =====
     
-    /**
-     * Logout utente
-     */
-    async function logout() {
-        try {
-            const { error } = await supabaseClient.auth.signOut();
-            if (error) throw error;
-            window.location.href = '/';
-        } catch (error) {
-            console.error('Errore logout:', error);
-            showToast('Errore durante il logout', 'error');
-        }
-    }
-    
+    // showToast viene da utils.js. Qui ce n'era una copia che ignorava il
+    // quarto argomento: il collegamento "Vai all'Archivio" dopo un import
+    // non è mai comparso.
     // escapeHtml è definita globalmente in utils.js (window.escapeHtml)
 
     /**
@@ -2168,37 +1912,6 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (loading) {
             loading.remove();
         }
-    }
-    
-    /**
-     * Mostra toast notification
-     */
-    function showToast(message, type = 'info') {
-        const toast = document.createElement('div');
-        toast.className = `toast toast-${type}`;
-        
-        const iconMap = {
-            success: 'fa-check-circle',
-            error: 'fa-exclamation-circle',
-            warning: 'fa-exclamation-triangle',
-            info: 'fa-info-circle'
-        };
-        
-        toast.innerHTML = `
-            <i class="fas ${iconMap[type] || iconMap.info}"></i>
-            <span>${escapeHtml(message)}</span>
-        `;
-        
-        document.body.appendChild(toast);
-        
-        // Auto-remove dopo 5 secondi
-        setTimeout(() => {
-            if (toast.parentNode) {
-                toast.remove();
-            }
-        }, 5000);
-        
-        return toast;
     }
     
     /**
@@ -2244,37 +1957,6 @@ document.addEventListener('DOMContentLoaded', async function() {
      * Crea il client Supabase (fallback)
      */
 
-    
-    // ===== GESTIONE PREFERENZE DASHBOARD =====
-    
-    /**
-     * Salva le preferenze della dashboard
-     */
-    window.saveDashboardPreferences = async function() {
-        try {
-            const widgets = ['weeklyStats', 'caloriesChart', 'durationChart', 'goalProgress', 'recentWorkouts'];
-            const preferences = {
-                visible_widgets: {}
-            };
-            
-            widgets.forEach(widget => {
-                const checkbox = document.getElementById(`show${widget.charAt(0).toUpperCase() + widget.slice(1)}`);
-                if (checkbox) {
-                    preferences.visible_widgets[widget] = checkbox.checked;
-                }
-            });
-            
-            // Salva le preferenze (opzionale: salvare in Supabase)
-            localStorage.setItem('dashboardPreferences', JSON.stringify(preferences));
-            
-            closeModal('dashboardConfigModal');
-            showToast('Preferenze salvate con successo', 'success');
-            
-        } catch (error) {
-            console.error('Errore nel salvataggio delle preferenze:', error);
-            showToast('Errore nel salvataggio delle preferenze', 'error');
-        }
-    };
     
     // ===== GESTIONE GLOBALE EVENTI =====
     

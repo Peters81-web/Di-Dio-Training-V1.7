@@ -31,6 +31,8 @@
   --fondo:       #F3F6FA;
   --piano:       #FFFFFF;
   --riga:        #D8E1EC;
+  --riga-chiara: #D8E1EC;  /* come --riga, ma non cambia nelle fasce scure */
+  --velo:        rgba(18, 41, 74, .55);
   /* Testo */
   --testo:       #12294A;
   --testo-2:     #41556E;
@@ -90,7 +92,7 @@
   font-weight: 850; font-style: italic; font-stretch: 116%; letter-spacing: -.03em;
   overflow-wrap: break-word;
 }
-.vs2 .vs-titolo--medio { font-size: clamp(32px, 11vw, 46px); line-height: .96; }
+.vs2 .vs-titolo--medio { font-size: clamp(30px, 10.5vw, 46px); line-height: .96; hyphens: auto; }
 .vs2 .vs-sezione { margin: 0; font-size: 17px; font-weight: 750; color: var(--testo); }
 .vs2 .vs-testo   { margin: 0; font-size: 15px; color: var(--testo-2); }
 .vs2 .vs-nota    { margin: 0; font-size: 13px; color: var(--testo-3); }
@@ -164,6 +166,24 @@
   border-radius: 10px; background: var(--navy); color: var(--su-colore);
 }
 .vs2 .vs-barra svg { width: 24px; height: 24px; }
+
+/* ── Foglio che sale dal basso, e le sue voci ──────────────────── */
+.vs2 .vs-foglio {
+  position: fixed; inset: auto 0 0; width: 100%; max-width: 560px; margin: 0 auto;
+  padding: 24px var(--bordo) calc(24px + env(safe-area-inset-bottom));
+  border: 0; border-radius: 14px 14px 0 0; background: var(--piano); color: var(--testo);
+}
+.vs2 .vs-foglio::backdrop { background: var(--velo); }
+.vs2 .vs-foglio > .vs-btn { width: 100%; margin-top: 16px; }
+.vs2 .vs-voce {
+  display: flex; flex-direction: column; gap: 2px; width: 100%; padding: 14px 0;
+  border: 0; border-bottom: 1px solid var(--riga); background: none; color: var(--testo);
+  font: inherit; font-size: 17px; font-weight: 650; text-align: left; text-decoration: none; cursor: pointer;
+}
+.vs2 .vs-voce small { font-size: 13px; font-weight: 400; color: var(--testo-3); }
+
+.vs2 .vs-salta { position: absolute; left: -999px; }
+.vs2 .vs-salta:focus { left: 12px; top: 12px; z-index: 60; padding: 10px 14px; background: var(--piano); color: var(--testo); }
 
 /* ── La firma: su ogni pagina, senza eccezioni ─────────────────── */
 .vs2 .vs-firma { padding: 28px var(--bordo); text-align: center; font-size: 13px; color: var(--testo-3); }

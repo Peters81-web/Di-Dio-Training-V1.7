@@ -1,0 +1,180 @@
+/* ==================================================================
+   oggi.css — la pagina Oggi. I pezzi comuni stanno in vs2.css.
+   ================================================================== */
+
+/* ── Testata scura ─────────────────────────────────────────────── */
+.vs2 .og-eroe, .vs2 .og-oggi { display: flex; flex-direction: column; gap: 20px; }
+.vs2 .og-eroe { padding-top: calc(18px + env(safe-area-inset-top)); }
+.vs2 .og-testata, .vs2 .og-capo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.vs2 .og-testata__dove { display: flex; align-items: center; gap: 12px; }
+.vs2 .og-segno { flex: none; width: 34px; height: 18px; fill: var(--rosso-testo); }
+.vs2 .og-data { font-size: 15px; font-weight: 650; }
+.vs2 .og-gara { font-size: 13px; color: var(--testo-2); }
+
+.vs2 .og-menu { position: relative; flex: none; }
+.vs2 .og-menu > summary {
+  display: grid; place-items: center; width: 44px; height: 44px; margin-right: -10px;
+  border-radius: 50%; cursor: pointer; list-style: none;
+}
+.vs2 .og-menu > summary::-webkit-details-marker { display: none; }
+.vs2 .og-menu svg { width: 24px; height: 24px; }
+.vs2 .og-menu__voci {
+  position: absolute; right: -10px; top: 48px; z-index: 40; min-width: 160px;
+  border-radius: 10px; background: var(--su-colore); box-shadow: 0 10px 30px var(--velo); overflow: hidden;
+}
+.vs2 .og-menu__voci > * {
+  display: block; width: 100%; padding: 13px 18px; border: 0; background: none;
+  color: var(--navy); font: inherit; font-size: 16px; text-align: left; text-decoration: none; cursor: pointer;
+}
+.vs2 .og-menu__voci > * + * { border-top: 1px solid var(--riga-chiara); }
+
+.vs2 .og-sagoma { display: flex; flex-direction: column; gap: 10px; }
+.vs2 .og-didascalia { display: flex; justify-content: space-between; gap: 10px; font-size: 13px; color: var(--testo-2); }
+.vs2 .og-didascalia strong { color: var(--testo); font-weight: 650; }
+.vs2 .og-oggi .vs-dati { gap: 14px 24px; }
+
+.vs2 .og-fatto {
+  display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+  padding: 4px 12px 4px 8px; border-radius: 99px; background: var(--su-colore); color: var(--navy);
+  font-size: 14px; font-weight: 700;
+}
+.vs2 .og-fatto svg { width: 16px; height: 16px; }
+.vs2 .og-altre { display: flex; flex-direction: column; }
+.vs2 .og-anche {
+  display: flex; justify-content: space-between; gap: 12px; padding: 12px 0;
+  border: 0; border-bottom: 1px solid var(--riga); background: none; color: var(--testo);
+  font: inherit; font-weight: 600; text-align: left; cursor: pointer;
+}
+.vs2 .og-anche span + span { color: var(--testo-2); font-weight: 400; }
+
+/* ── Corpo ─────────────────────────────────────────────────────── */
+.vs2 .og-corpo { display: flex; flex-direction: column; gap: 36px; padding: 24px var(--bordo) 0; }
+
+/* Il risveglio. Il markup e' di daily-metrics.js: etichetta, valore,
+   scarto. Qui il valore va sopra, come tutti i dati della 2.0. */
+.vs2 #metricheOggi:empty { display: none; }
+.vs2 #metricheOggi .dm-strip { display: grid; grid-template-columns: repeat(3, auto); justify-content: space-between; gap: 14px; margin: 0 0 6px; }
+.vs2 #metricheOggi .dm-chip { display: grid; grid-template-columns: auto auto; justify-content: start; align-items: baseline; gap: 0 6px; padding: 0; border: 0; background: none; }
+.vs2 #metricheOggi .dm-chip-v { order: -2; font-size: clamp(17px, 5.4vw, 21px); font-weight: 750; color: var(--testo); white-space: nowrap; }
+.vs2 #metricheOggi .dm-chip-d { order: -1; font-size: 13px; font-weight: 600; color: var(--testo-3); }
+.vs2 #metricheOggi .dm-chip-l { grid-column: 1 / -1; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--testo-3); }
+.vs2 #metricheOggi .dm-quando { font-size: 13px; color: var(--testo-3); }
+.vs2 #metricheOggi .dm-empty { margin: 0 0 8px; font-size: 15px; color: var(--testo-2); }
+.vs2 #metricheOggi .dm-btn { min-height: 44px; padding: 0; border: 0; background: none; color: var(--testo); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+.vs2 #metricheOggi .dm-btn i { display: none; }
+
+/* ── Settimana ─────────────────────────────────────────────────── */
+.vs2 .og-settimana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.vs2 .og-giorno {
+  display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 0;
+  border: 0; background: none; color: var(--testo-2); font: inherit; font-size: 13px; text-align: center;
+}
+.vs2 button.og-giorno { cursor: pointer; }
+.vs2 .og-giorno .vs-sagoma { --alta: 64px; }
+/* Da fare: pieno. Non svolto: sbiadito, cosi' la settimana dice da sola
+   dove e' rimasto un buco. */
+.vs2 .og-giorno--indietro .vs-sagoma { opacity: .35; }
+.vs2 .og-giorno__nome { padding: 3px 0; border-radius: 5px; }
+.vs2 .og-giorno--oggi .og-giorno__nome { background: var(--navy); color: var(--su-colore); font-weight: 700; }
+.vs2 .og-giorno__segno { height: 16px; color: var(--z2); }
+.vs2 .og-giorno__segno svg { width: 16px; height: 16px; }
+
+/* Quattro numeri, una riga: "1h 20m" e "1664" insieme non stavano coi
+   corpi della testata. */
+.vs2 #weekly-stats .vs-dati { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; }
+.vs2 #weekly-stats dd { font-size: 21px; }
+
+/* ── Schede da fare ────────────────────────────────────────────── */
+.vs2 .og-schede { display: flex; flex-direction: column; }
+.vs2 .og-scheda {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 16px; align-items: center;
+  width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--riga);
+  background: none; color: var(--testo); font: inherit; text-align: left; cursor: pointer;
+}
+.vs2 .og-scheda__testo { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vs2 .og-scheda__quando { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-2); }
+.vs2 .og-scheda .workout-title { font-size: 17px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.vs2 .og-scheda__sotto { font-size: 13px; color: var(--testo-3); }
+.vs2 .overdue-badge { color: var(--rosso-testo); font-weight: 650; }
+
+.vs2 .og-filtri { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs2 .og-filtri:empty { display: none; }
+.vs2 .source-chip {
+  display: inline-flex; gap: 6px; min-height: 40px; align-items: center; padding: 0 14px;
+  border: 1.5px solid var(--riga); border-radius: 99px; background: none;
+  color: var(--testo-2); font: inherit; font-size: 14px; cursor: pointer;
+}
+.vs2 .source-chip.is-active { background: var(--navy); border-color: var(--navy); color: var(--su-colore); }
+.vs2 .og-testuale { align-self: flex-start; min-height: 44px; border: 0; background: none; font: inherit; text-decoration: underline; cursor: pointer; }
+
+/* ── Pieghe ────────────────────────────────────────────────────── */
+.vs2 .og-pieghe { border-top: 1px solid var(--riga); }
+.vs2 .og-piega { border-bottom: 1px solid var(--riga); }
+.vs2 .og-piega > summary {
+  display: flex; align-items: center; gap: 10px; min-height: 56px; cursor: pointer; list-style: none;
+}
+.vs2 .og-piega > summary::-webkit-details-marker { display: none; }
+.vs2 .og-piega > summary::after {
+  content: ''; flex: none; width: 8px; height: 8px; margin: -4px 4px 0 2px;
+  border-right: 2px solid var(--testo-3); border-bottom: 2px solid var(--testo-3); transform: rotate(45deg);
+}
+.vs2 .og-piega[open] > summary::after { transform: rotate(225deg); margin-top: 4px; }
+.vs2 .og-piega__breve { margin-left: auto; font-size: 14px; color: var(--testo-2); text-align: right; }
+.vs2 .og-piega__dentro { padding: 4px 0 24px; font-size: 14px; color: var(--testo-2); }
+.vs2 .og-piega--elenco > summary { font-weight: 650; }
+.vs2 .og-piega--elenco .og-scheda:last-child { border-bottom: 0; }
+
+/* ── Recupero muscolare (markup di fase3-features.js) ──────────── */
+.vs2 .recovery-estimate-banner { margin-bottom: 14px; }
+.vs2 .recovery-estimate-banner > i { display: none; }
+.vs2 .recovery-estimate-banner strong { color: var(--testo); }
+.vs2 .muscle-row { display: grid; grid-template-columns: 96px minmax(0, 1fr) 44px 96px; align-items: center; gap: 10px; padding: 8px 0; --tinta: var(--z2); }
+.vs2 .muscle-row.partial  { --tinta: var(--z3); }
+.vs2 .muscle-row.fatigued { --tinta: var(--z4); }
+.vs2 .muscle-row.rested   { --tinta: var(--riga); }
+.vs2 .muscle-row-dot { display: none; }
+.vs2 .muscle-row-name { color: var(--testo); font-weight: 600; }
+.vs2 .muscle-row-bar-wrap { height: 10px; background: var(--riga); transform: skewX(var(--scia)); overflow: hidden; }
+.vs2 .muscle-row-bar { height: 100%; background: var(--tinta); }
+.vs2 .muscle-row-pct { text-align: right; color: var(--testo); font-weight: 700; font-variant-numeric: tabular-nums; }
+.vs2 .recovery-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 12px 0; font-size: 13px; }
+.vs2 .recovery-legend-item { display: flex; align-items: center; gap: 6px; }
+.vs2 .recovery-dot { width: 10px; height: 10px; border-radius: 2px; background: var(--z2); }
+.vs2 .recovery-dot.partial { background: var(--z3); }
+.vs2 .recovery-dot.fatigued { background: var(--z4); }
+.vs2 .recovery-dot.rested { background: var(--riga); }
+.vs2 .recovery-details summary, .vs2 .cb-details summary { min-height: 44px; display: flex; align-items: center; color: var(--testo); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; }
+.vs2 .recovery-details summary::-webkit-details-marker, .vs2 .cb-details summary::-webkit-details-marker { display: none; }
+.vs2 .recovery-details summary i, .vs2 .cb-details summary i { display: none; }
+.vs2 .recovery-details p { margin: 0 0 10px; }
+.vs2 .recovery-details a { color: var(--testo); }
+.vs2 .recovery-table { width: 100%; margin-bottom: 12px; border-collapse: collapse; }
+.vs2 .recovery-table :is(th, td) { padding: 7px 0; border-bottom: 1px solid var(--riga); text-align: left; }
+.vs2 .recovery-table :is(th, td):last-child { text-align: right; }
+@media (max-width: 480px) {
+  .vs2 .muscle-row { grid-template-columns: 92px minmax(0, 1fr) 44px; }
+  .vs2 .muscle-row-state { display: none; }
+}
+
+/* ── Bilancio calorico (markup di dashboard.js) ────────────────── */
+.vs2 .cb-compact { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.vs2 .cb-compact-value { font-size: 25px; font-weight: 750; font-stretch: 108%; color: var(--testo); }
+.vs2 .cb-compact-value span { font-size: 15px; font-weight: 600; }
+.vs2 .cb-compact-chip { color: var(--testo); font-weight: 650; }
+.vs2 .cb-compact-chip i, .vs2 .cb-row-label i, .vs2 .cb-disclaimer i, .vs2 .cb-warn i, .vs2 .cb-incomplete-icon { display: none; }
+.vs2 .cb-bar { display: flex; gap: 3px; height: 26px; margin: 14px 4px 10px 0; transform: skewX(var(--scia)); }
+.vs2 .cb-bar-seg { border-radius: 2px; }
+.vs2 .cb-bar-seg--bmr, .vs2 .cb-dot--bmr { background: var(--z1); }
+.vs2 .cb-bar-seg--daily, .vs2 .cb-dot--daily { background: var(--z2); }
+.vs2 .cb-bar-seg--workout, .vs2 .cb-dot--workout { background: var(--z4); }
+.vs2 .cb-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 13px; }
+.vs2 .cb-legend-item { display: flex; align-items: center; gap: 6px; }
+.vs2 .cb-legend strong { color: var(--testo); }
+.vs2 .cb-dot { width: 10px; height: 10px; border-radius: 2px; }
+.vs2 .cb-details { margin-top: 6px; }
+.vs2 .cb-row { display: flex; justify-content: space-between; gap: 12px; padding: 8px 0; border-bottom: 1px solid var(--riga); }
+.vs2 .cb-row-value { color: var(--testo); font-weight: 650; white-space: nowrap; }
+.vs2 .cb-balance-note, .vs2 .cb-warn, .vs2 .cb-disclaimer { margin: 10px 0 0; font-size: 13px; }
+.vs2 .cb-incomplete h3 { margin: 0 0 6px; font-size: 17px; color: var(--testo); }
+.vs2 .cb-incomplete ul { margin: 8px 0 14px 20px; }
+.vs2 .cb-incomplete-aside { margin-top: 12px; }

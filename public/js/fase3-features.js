@@ -241,6 +241,7 @@ async function initRecovery() {
 
     const status = calcRecoveryStatus(completed || [], hr);
     renderRecovery(container, status, hr);
+    recuperoInBreve(status);
 
     // Striscia dei dati di recupero (variabilità cardiaca, sonno, FC a
     // riposo): si aggiunge DOPO renderRecovery, che riscrive tutto
@@ -248,11 +249,14 @@ async function initRecovery() {
     // inserita prima. Se migrations/007 non è stata eseguita si toglie
     // da sola e la sezione resta esattamente com'era.
     if (window.DailyMetrics) {
-      window.DailyMetrics.render(container, session.user.id);
+      // Nella pagina Oggi il risveglio ha un posto suo, in cima: il
+      // recupero muscolare è richiuso e lo nasconderebbe.
+      window.DailyMetrics.render(
+        document.getElementById('metricheOggi') || container, session.user.id);
     }
   } catch (err) {
     console.warn('Recovery init error:', err);
-    container.style.display = 'none';
+    (container.closest('details') || container).style.display = 'none';
   }
 }
 
@@ -491,6 +495,15 @@ function calcRecoveryStatus(completedWorkouts, hr) {
 }
 
 
+// Il riquadro è richiuso: la riga del titolo dice già chi è più indietro.
+function recuperoInBreve(status) {
+  const el = document.getElementById('recuperoInBreve');
+  if (!el) return;
+  const indietro = status.filter(m => m.state === 'fatigued' || m.state === 'partial')
+    .sort((a, b) => a.pct - b.pct);
+  el.textContent = indietro.length ? indietro[0].label + ' ' + indietro[0].pct + '%' : 'Tutto pronto';
+}
+
 function renderRecovery(container, status, hr) {
   const stateText = { recovered: 'Pronto', partial: 'In recupero', fatigued: 'Stanco', rested: 'Riposato' };
 
@@ -550,7 +563,7 @@ function renderRecovery(container, status, hr) {
         porta con sé il tracciato cardiaco (da file o da Garmin), l'intensità
         è pesata sul tempo davvero passato in ogni zona; altrimenti sulla FC
         media della sessione. Restano fuori la variabilità cardiaca e il
-        sonno, che puoi aggiungere qui sotto. Usala come indicazione di
+        sonno, che trovi in cima alla pagina. Usala come indicazione di
         massima, non al posto di come ti senti.
       </div>
     </div>

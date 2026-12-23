@@ -166,8 +166,7 @@ console.log('\n— l etichetta è solo per i piani dell AI —');
 checkTrue('si numerano solo le schede con provenienza ai',
   /sourceOf\(w\)\s*===\s*'ai'/.test(DASH),
   '"Giorno 1" su una corsa importata da Garmin non vuol dire niente');
-checkTrue('l etichetta sta PRIMA del titolo',
-  DASH.indexOf('dayBadge(workout)') < DASH.indexOf('class="workout-title"'));
+checkTrue('e il numero compare nella riga della scheda', /\[dayBadge\(workout\),/.test(DASH));
 
 console.log('\n— il grassetto markdown non finisce nel nome —');
 // Nel database ci sono schede chiamate "**Camminata post-lavoro**".

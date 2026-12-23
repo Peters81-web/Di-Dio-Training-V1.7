@@ -216,7 +216,7 @@ console.log('\n— il messaggio invisibile —');
 const UTILS = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'js', 'utils.js'), 'utf8');
 const CSS_DASH = fs.readFileSync(
-  path.join(__dirname, '..', 'public', 'css', 'dashboard-enhanced.css'), 'utf8');
+  path.join(__dirname, '..', 'public', 'css', 'vs2-finestre.css'), 'utf8');
 const CSS_BASE = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'css', 'styles.css'), 'utf8');
 
@@ -227,24 +227,19 @@ checkTrue('il toast porta entrambe le convenzioni',
 // esistere in almeno un foglio di stile INSIEME a uno sfondo. Senza
 // sfondo, il "color: white" di dashboard-enhanced lascia il testo
 // invisibile.
-['success', 'error', 'warning', 'info'].forEach(function (t) {
-  const conTrattino = new RegExp('\\.toast-' + t + '\\s*\\{[^}]*background');
-  const conPunto    = new RegExp('\\.toast\\.' + t + '\\s*\\{[^}]*background');
-  checkTrue('lo sfondo di "' + t + '" viene applicato',
-    conTrattino.test(CSS_DASH) || conPunto.test(CSS_BASE) || conPunto.test(CSS_DASH),
-    'la classe scritta dal JS deve combaciare con quella stilata');
-});
-
-// E la prova diretta del bianco su bianco: se un foglio dichiara
-// color:white su .toast, allora la classe di tipo DEVE portare uno
-// sfondo, altrimenti il testo sparisce.
-if (/\.toast\s*\{[^}]*color:\s*white/.test(CSS_DASH)) {
-  checkTrue('con .toast{color:white} ogni tipo ha il suo sfondo',
-    ['success', 'error', 'warning', 'info'].every(function (t) {
-      return new RegExp('\\.toast-' + t + '\\s*\\{[^}]*background').test(CSS_DASH);
-    }),
-    'era esattamente il caso: testo bianco su sfondo chiaro');
-}
+//
+// Dalla 2.0 la pagina ha un avviso solo, uguale per ogni tipo: testo e
+// fondo stanno nella STESSA regola, quindi non possono separarsi.
+const regolaToast = (CSS_DASH.match(/\.vs2 \.toast \{([^}]*)\}/) || [])[1] || '';
+checkTrue('l avviso ha fondo e testo nella stessa regola',
+  /background: var\(--navy\)/.test(regolaToast) && /color: var\(--su-colore\)/.test(regolaToast),
+  regolaToast);
+checkTrue('e nessun tipo cambia solo uno dei due',
+  !/\.toast[-.:][^{]*(success|error|warning|info)[^{]*\{[^}]*(background|[^-]color:)/.test(CSS_DASH));
+// Le pagine non ancora rifatte usano styles.css, dove il testo e' scuro
+// su fondo chiaro: guai se diventasse bianco senza un fondo suo.
+checkTrue('nelle altre pagine il testo non e bianco',
+  !/\.toast\s*\{[^}]*(?<!-)color:\s*(white|#fff)/i.test(CSS_BASE));
 
 console.log('\n' + (fail === 0
   ? `  Tutti i ${pass} controlli delle metriche di recupero superati.`

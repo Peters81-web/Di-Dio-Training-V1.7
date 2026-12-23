@@ -32,7 +32,7 @@ const HTML = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'html', 'dashboard.html'), 'utf8');
 const SW = fs.readFileSync(path.join(__dirname, '..', 'public', 'sw.js'), 'utf8');
 const CSS = fs.readFileSync(
-  path.join(__dirname, '..', 'public', 'css', 'dashboard-enhanced.css'), 'utf8');
+  path.join(__dirname, '..', 'public', 'css', 'vs2-finestre.css'), 'utf8');
 
 let pass = 0, fail = 0;
 function check(name, actual, expected) {
@@ -185,9 +185,9 @@ checkTrue('se la traccia si perde, l utente lo sa',
   /la traccia GPS non è stata/.test(TCX),
   'altrimenti cerca la mappa, non la trova e non capisce perché');
 
-console.log('\n— i pulsanti, in entrambi i posti —');
-checkTrue('sulla card', /completeFromFile\('\$\{workout\.id\}'\)[\s\S]{0,200}Da file/.test(DASH));
-checkTrue('e nel dettaglio', /Completa da file/.test(DASH));
+console.log('\n— i pulsanti —');
+checkTrue('nel dettaglio della scheda',
+  /completeFromFile\('\$\{workout\.id\}'\)">Completa da file/.test(DASH));
 checkTrue('la funzione esiste', /window\.completeFromFile = function/.test(DASH));
 checkTrue('passa la scheda come destinazione',
   /planId: workout\.id[\s\S]{0,120}scheduledDate: workout\.scheduled_date/.test(DASH));
@@ -196,7 +196,10 @@ checkTrue('e ricarica la dashboard dopo',
 checkTrue('il dettaglio si chiude prima di aprire l import',
   /closeModal\('workoutDetailsModal'\);[\s\S]{0,300}openTcxImport/.test(DASH),
   'altrimenti il modale coprirebbe la finestra del file');
-checkTrue('lo stile del pulsante è definito', /\.btn-garmin\s*\{/.test(CSS));
+checkTrue('anche a mano, e prima si chiude il dettaglio',
+  /closeModal\('workoutDetailsModal'\);\s*openModal\('completeWorkoutModal'\)/.test(DASH),
+  'il dettaglio viene aggiunto dopo: a parita di livello resterebbe sopra');
+checkTrue('lo stile della finestra è definito', /\.tcx-dlg/.test(CSS));
 
 console.log('\n— senza destinazione, il comportamento di prima —');
 checkTrue('openTcxImport accetta un target facoltativo',

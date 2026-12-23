@@ -2,185 +2,119 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Dashboard - Vortex Stride</title>
-    <!-- Pre-warm connessioni TLS verso CDN esterne (riduce RTT iniziale) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Oggi - Vortex Stride</title>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- Le icone e la mappa servono solo dentro le finestre. -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/enhanced-design.css">
-    <link rel="stylesheet" href="/css/dashboard-enhanced.css">
-    <link rel="stylesheet" href="/css/hr-zones.css">
-    <link rel="stylesheet" href="/css/workout.css">
-    <link rel="stylesheet" href="/css/notifications.css">
-    <link rel="stylesheet" href="/css/mobile-workout-fix.css">
-    <link rel="stylesheet" href="/css/mobile-responsive-fix.css">
-    <link rel="stylesheet" href="/css/menu-mobile-fix.css">
-    <link rel="stylesheet" href="/css/fase1-features.css">
-    <link rel="stylesheet" href="/css/fase3-features.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <!-- Leaflet per la mappa del percorso nel dettaglio allenamento -->
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-    <script src="/js/app-nav.js" defer></script>
+    <link rel="stylesheet" href="/css/hr-zones.css">
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/oggi.css">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#4361ee">
-
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
-<nav class="app-nav">
-    <div class="app-nav-inner">
-        <a href="/dashboard" class="app-nav-brand">
-            <i class="fas fa-dumbbell"></i>
-            <span>Dashboard</span>
-        </a>
-        <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-        </button>
-        <div class="app-nav-menu" id="appNavMenu">
-            <a href="/profile" class="app-nav-link"><i class="fas fa-user"></i><span>Profilo</span></a>
-            <a href="/stats" class="app-nav-link"><i class="fas fa-chart-line"></i><span>Statistiche</span></a>
-            <a href="/archivio" class="app-nav-link"><i class="fas fa-calendar-days"></i><span>Archivio</span></a>
-            <a href="/ai-trainer" class="app-nav-link"><i class="fas fa-robot"></i><span>AI Trainer</span></a>
-            <a href="/workout" class="app-nav-link app-nav-link--primary"><i class="fas fa-plus"></i><span>Nuovo Allenamento</span></a>
-            <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></button>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
+
+<main id="mainContent">
+
+    <!-- ── 1. OGGI ──────────────────────────────────────────────
+         Risponde alla domanda che si ha aprendo l'app: "cosa devo fare
+         oggi?". Il contenuto lo disegna renderToday in dashboard.js. -->
+    <section class="vs-notte" id="todayHero" aria-label="Oggi">
+        <div class="vs-pagina vs-fascia og-eroe">
+            <div class="og-testata">
+                <div class="og-testata__dove">
+                    <svg class="og-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg>
+                    <div>
+                        <div class="og-data" id="todayDate"></div>
+                        <div class="og-gara" id="garaVicina" hidden></div>
+                    </div>
+                </div>
+                <!-- La barra in basso ha cinque posti: profilo, timer e
+                     uscita stanno qui. -->
+                <details class="og-menu" id="menuUtente">
+                    <summary aria-label="Profilo e altro"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c.8-4 3.800-6 7.500-6s6.700 2 7.500 6"/></svg></summary>
+                    <div class="og-menu__voci">
+                        <a href="/profile">Profilo</a>
+                        <button type="button" id="timerFab">Timer</button>
+                        <button type="button" id="logoutBtn">Esci</button>
+                    </div>
+                </details>
+            </div>
+            <div class="og-oggi" id="todayBody" aria-live="polite">
+                <p class="vs-testo">Leggo la giornata…</p>
+            </div>
+        </div>
+    </section>
+
+    <div class="vs-pagina og-corpo">
+
+        <!-- ── 2. RISVEGLIO ─────────────────────────────────────
+             Variabilità, FC a riposo e sonno. Li scrive daily-metrics.js. -->
+        <section id="metricheOggi" aria-label="Dati del risveglio"></section>
+
+        <!-- ── 3. SETTIMANA ──────────────────────────────────── -->
+        <section class="vs-pila">
+            <div class="og-capo">
+                <h2 class="vs-sezione">Questa settimana</h2>
+                <a class="vs-link" href="/weekly_summary">Pianifica</a>
+            </div>
+            <div class="og-settimana" id="settimana"></div>
+            <div id="weekly-stats"></div>
+            <p class="vs-nota" id="todayStreak" hidden><span id="streakCount">0</span> giorni di fila</p>
+        </section>
+
+        <!-- ── 4. DA FARE ────────────────────────────────────── -->
+        <section class="vs-pila">
+            <div class="og-capo">
+                <h2 class="vs-sezione">Da fare</h2>
+                <a class="vs-link" href="/archivio">Archivio</a>
+            </div>
+            <div class="og-filtri" id="sourceFilters" role="group" aria-label="Filtra per provenienza"></div>
+            <div id="workout-list"></div>
+        </section>
+
+        <!-- ── 5. DA CONSULTARE ─────────────────────────────────
+             Non guidano la giornata: chiusi, con il numero che conta
+             già in vista. -->
+        <div class="og-pieghe">
+            <details class="og-piega" id="recuperoPiega">
+                <summary><span class="vs-sezione">Recupero muscolare</span><span class="og-piega__breve" id="recuperoInBreve"></span></summary>
+                <div class="og-piega__dentro" id="recoverySection"><p class="vs-nota">Leggo gli ultimi allenamenti…</p></div>
+            </details>
+            <details class="og-piega" id="caloricBalanceSection" style="display:none">
+                <summary><span class="vs-sezione">Bilancio calorico</span><span class="og-piega__breve" id="calorieInBreve"></span></summary>
+                <div class="og-piega__dentro" id="caloricBalanceCard"></div>
+            </details>
         </div>
     </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard" aria-current="page"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" id="aggiungiBtn" href="/workout" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
 </nav>
 
-    <main id="mainContent" class="container">
-
-        <!-- ── 1. OGGI ──────────────────────────────────────
-             Risponde alla domanda che si ha aprendo l'app: "cosa devo fare
-             oggi?". Prima stava sotto banner motivazionale e bilancio
-             calorico, cioè sotto la piega. -->
-        <section class="today-hero" id="todayHero">
-            <div class="today-top">
-                <div class="today-greet">
-                    <h1 class="today-title" id="todayGreeting">Ciao!</h1>
-                    <p class="today-date" id="todayDate"></p>
-                </div>
-                <!-- Striscia in linea, non più a banner su tutta la larghezza -->
-                <div class="today-streak" id="todayStreak" title="Giorni consecutivi di allenamento">
-                    <i class="fas fa-fire" aria-hidden="true"></i>
-                    <span id="streakCount">0</span>
-                </div>
-            </div>
-            <div class="today-body" id="todayBody">
-                <div class="loading-indicator">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <span>Controllo la giornata...</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ── 2. ALLENAMENTI ────────────────────────────── -->
-        <section class="dashboard-section">
-            <div class="section-header">
-                <h2>I Tuoi Allenamenti</h2>
-                <div class="section-actions">
-                    <!-- Qui c'era "Cancella Dati": l'azione più distruttiva
-                         dell'app occupava il posto di quella principale.
-                         Spostata nel Profilo, sezione Zona Pericolosa. -->
-
-                    <!-- "Da file" PRIMA del modulo a mano, non dentro.
-                         Se hai il file dell'attività, il modulo di /workout
-                         — nome, tipo, durata, distanza, calorie, note — non
-                         lo vuoi nemmeno vedere: caricarlo per poi uscirne
-                         subito è lavoro sprecato.
-                         Serve soprattutto per la SECONDA attività dello
-                         stesso giorno: la prima si carica completando una
-                         scheda in programma, ma per quella dopo non c'è
-                         nessuna scheda da completare, e l'unica porta
-                         d'ingresso stava sulla pagina Statistiche — dove
-                         non sei quando hai appena finito di correre. -->
-                    <button type="button" id="importFromFileBtn" class="btn btn-ghost">
-                        <i class="fas fa-file-import"></i>
-                        <span>Da file</span>
-                    </button>
-                    <a href="/workout" class="btn btn-primary">
-                        <i class="fas fa-plus"></i>
-                        <span>Nuovo Allenamento</span>
-                    </a>
-                </div>
-            </div>
-            <!-- Filtri per provenienza: le attività importate da Garmin sono
-                 già svolte, quelle create o generate sono da fare. Poterle
-                 separare evita di mescolare due cose diverse. -->
-            <div class="source-filters" id="sourceFilters" role="group" aria-label="Filtra per provenienza"></div>
-
-            <div class="card-grid" id="workout-list">
-                <div class="loading-indicator">
-                    <i class="fas fa-spinner fa-spin"></i>
-                    <span>Caricamento allenamenti...</span>
-                </div>
-            </div>
-        </section>
-
-        <!-- ── 3. QUESTA SETTIMANA ───────────────────────── -->
-        <section class="dashboard-section">
-            <div class="section-header">
-                <h2>Questa Settimana</h2>
-                <a href="/archivio" class="btn btn-outline">
-                    <i class="fas fa-calendar-days"></i>
-                    <span>Archivio</span>
-                </a>
-            </div>
-            <div class="card">
-                <div id="weekly-stats">
-                    <div class="loading-indicator">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <span>Caricamento statistiche...</span>
-                    </div>
-                </div>
-                <div id="weekly-calendar" class="weekly-calendar" style="margin-top:1.25rem;"></div>
-            </div>
-        </section>
-
-        <!-- ── 4. BILANCIO CALORICO + RECUPERO (2 colonne) ──
-             Informazione di contorno: si consulta, non guida la giornata.
-             Il bilancio è compatto, il dettaglio BMR/TDEE si apre al tocco. -->
-        <div class="dashboard-2col">
-
-            <section class="dashboard-section" id="caloricBalanceSection" style="display:none;margin-bottom:0;">
-                <div class="section-header">
-                    <h2><i class="fas fa-balance-scale" style="color:#f59e0b;margin-right:.4rem;"></i>Bilancio Calorico</h2>
-                </div>
-                <div class="card caloric-balance-card" id="caloricBalanceCard">
-                    <div class="loading-indicator">
-                        <i class="fas fa-spinner fa-spin"></i>
-                        <span>Calcolo stima...</span>
-                    </div>
-                </div>
-            </section>
-
-            <section class="dashboard-section recovery-section" style="margin-bottom:0;">
-                <div class="section-header">
-                    <h2><i class="fas fa-heartbeat" style="color:#dc2626;margin-right:.4rem;"></i>Recupero Muscolare</h2>
-                </div>
-                <div class="card">
-                    <div id="recoverySection">
-                        <div class="loading-indicator">
-                            <i class="fas fa-spinner fa-spin"></i>
-                            <span>Analisi recupero...</span>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-        </div><!-- /dashboard-2col -->
-
-    </main>
-
-    <!-- Timer FAB -->
-    <button id="timerFab" class="timer-fab" title="Timer Allenamento" aria-label="Timer Allenamento">
-        <i class="fas fa-stopwatch" aria-hidden="true"></i>
-    </button>
+<!-- Le tre strade per aggiungere un allenamento. Senza JavaScript il "+"
+     resta un collegamento a /workout. "Da file" viene PRIMA del modulo a
+     mano: se hai il file dell'attività, il modulo non lo vuoi vedere. -->
+<dialog class="vs-foglio" id="aggiungi" aria-labelledby="aggiungiTitolo">
+    <h2 class="vs-sezione" id="aggiungiTitolo">Aggiungi un allenamento</h2>
+    <button type="button" class="vs-voce" id="importFromFileBtn"><span>Da file</span><small>Un’attività già fatta, dal file del Garmin</small></button>
+    <a class="vs-voce" href="/workout"><span>Scrivilo tu</span><small>Una scheda nuova, da compilare</small></a>
+    <a class="vs-voce" href="/ai-trainer"><span>Chiedi al coach</span><small>Un piano costruito sui tuoi dati</small></a>
+    <button type="button" class="vs-btn vs-btn--linea" id="aggiungiChiudi">Chiudi</button>
+</dialog>
 
     <!-- Timer Panel -->
     <div id="timerPanel" class="timer-panel" style="display:none;">
@@ -219,189 +153,11 @@
         </div>
     </div>
 
-    <!-- Pulsante Configurazione Dashboard -->
-<div class="dashboard-settings-bar">
-  <button id="configureDashboardBtn" class="btn btn-outline" onclick="openModal('dashboardConfigModal')">
-  <i class="fas fa-cog"></i> Personalizza Dashboard
-</button>
-</div>
-
-<!-- Modal Configurazione Dashboard -->
-<div id="dashboardConfigModal" class="modal">
-  <div class="modal-content">
-    <div class="modal-header">
-      <h2>Personalizza Dashboard</h2>
-      <button class="modal-close" onclick="closeModal('dashboardConfigModal')" aria-label="Chiudi">
-        <i class="fas fa-times" aria-hidden="true"></i>
-      </button>
-    </div>
-    
-    <div class="modal-body">
-      <h3>Seleziona i widget da mostrare</h3>
-      <div class="widget-toggles">
-        <div class="widget-toggle-item">
-          <label class="custom-checkbox">
-            <input type="checkbox" id="showWeeklyStats" checked>
-            <span class="checkmark"></span>
-            Riepilogo settimanale
-          </label>
-        </div>
-        <div class="widget-toggle-item">
-          <label class="custom-checkbox">
-            <input type="checkbox" id="showCaloriesChart" checked>
-            <span class="checkmark"></span>
-            Grafico calorie
-          </label>
-        </div>
-        <div class="widget-toggle-item">
-          <label class="custom-checkbox">
-            <input type="checkbox" id="showDurationChart" checked>
-            <span class="checkmark"></span>
-            Grafico durata
-          </label>
-        </div>
-        <div class="widget-toggle-item">
-          <label class="custom-checkbox">
-            <input type="checkbox" id="showGoalProgress" checked>
-            <span class="checkmark"></span>
-            Progressi obiettivi
-          </label>
-        </div>
-        <div class="widget-toggle-item">
-          <label class="custom-checkbox">
-            <input type="checkbox" id="showRecentWorkouts" checked>
-            <span class="checkmark"></span>
-            Allenamenti recenti
-          </label>
-        </div>
-      </div>
-      
-      <h3>Ordina widget</h3>
-      <p>Trascina i widget per riordinarli</p>
-      <div class="widget-order-list" id="widgetOrderList">
-        <div class="widget-order-item" data-widget-id="weeklyStats">
-          <i class="fas fa-grip-lines"></i>
-          <span>Riepilogo settimanale</span>
-        </div>
-        <div class="widget-order-item" data-widget-id="caloriesChart">
-          <i class="fas fa-grip-lines"></i>
-          <span>Grafico calorie</span>
-        </div>
-        <div class="widget-order-item" data-widget-id="durationChart">
-          <i class="fas fa-grip-lines"></i>
-          <span>Grafico durata</span>
-        </div>
-        <div class="widget-order-item" data-widget-id="goalProgress">
-          <i class="fas fa-grip-lines"></i>
-          <span>Progressi obiettivi</span>
-        </div>
-        <div class="widget-order-item" data-widget-id="recentWorkouts">
-          <i class="fas fa-grip-lines"></i>
-          <span>Allenamenti recenti</span>
-        </div>
-      </div>
-    </div>
-    
-    <div class="modal-actions">
-      <button type="button" class="btn btn-secondary" onclick="closeModal('dashboardConfigModal')">
-        Annulla
-      </button>
-      <button type="button" class="btn btn-primary" onclick="saveDashboardPreferences()">
-        <i class="fas fa-save"></i> Salva Configurazione
-      </button>
-    </div>
-  </div>
-</div>
-
-    <!-- Il modal di conferma eliminazione è stato spostato in
-         /js/danger-zone.js, usato dalla pagina Profilo. -->
-
-    <!-- Template per le card degli allenamenti -->
-    <template id="workout-card-template">
-        <div class="card workout-card" data-id="">
-            <div class="workout-header">
-                <h3 class="workout-title"></h3>
-                <div class="workout-icon">
-                    <i class="fas"></i>
-                </div>
-            </div>
-            <div class="workout-details">
-                <p><strong>Durata:</strong> <span class="workout-duration"></span> minuti</p>
-                <p><strong>Difficoltà:</strong> <span class="workout-difficulty"></span></p>
-                <p><strong>Obiettivo:</strong> <span class="workout-objective"></span></p>
-            </div>
-            <div class="workout-content"></div>
-            <div class="workout-actions">
-                <button class="btn btn-primary view-btn">
-                    <i class="fas fa-eye"></i> Visualizza
-                </button>
-                <button class="btn btn-edit edit-btn">
-                    <i class="fas fa-edit"></i> Modifica
-                </button>
-                <button class="btn btn-danger delete-btn">
-                    <i class="fas fa-trash"></i> Elimina
-                </button>
-            </div>
-            <div class="edit-container" style="display:none;">
-                <div class="rich-text-toolbar">
-                    <button type="button" onclick="formatText('bold')" aria-label="Grassetto"><i class="fas fa-bold" aria-hidden="true"></i></button>
-                    <button type="button" onclick="formatText('italic')" aria-label="Corsivo"><i class="fas fa-italic" aria-hidden="true"></i></button>
-                    <button type="button" onclick="formatText('underline')" aria-label="Sottolineato"><i class="fas fa-underline" aria-hidden="true"></i></button>
-                    <button type="button" onclick="formatText('insertUnorderedList')" aria-label="Elenco puntato"><i class="fas fa-list-ul" aria-hidden="true"></i></button>
-                    <button type="button" onclick="formatText('insertOrderedList')" aria-label="Elenco numerato"><i class="fas fa-list-ol" aria-hidden="true"></i></button>
-                </div>
-                <div class="rich-text-editor" contenteditable="true"></div>
-                <div class="edit-actions">
-                    <button class="btn btn-save save-btn">Salva</button>
-                    <button class="btn btn-cancel cancel-btn">Annulla</button>
-                </div>
-            </div>
-        </div>
-    </template>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <!-- Calcoli BMR/TDEE/deficit per il Bilancio Calorico -->
-    <script src="/js/caloric-math.js" defer></script>
-    <!-- DOMPurify: sanitizza l'HTML rich-text salvato nelle note dei workout
-         (rich-text-editor + contenuti incollati da editor esterni come
-         Perplexity, Word, Notion). Senza questa lib dashboard.js:555 fa
-         fallback su escapeHtml mostrando i tag come testo. -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
-            integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
-            crossorigin="anonymous"></script>
-    <script src="/js/utils.js"></script>
-    <script src="/js/supabase-config.js"></script>
-    <!-- Leaflet e route-map.js PRIMA di dashboard.js, che chiama
-         window.routeMapRenderAll all'apertura del dettaglio -->
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-    <script src="/js/route-map.js"></script>
-    <!-- exercise-log.js PRIMA di dashboard.js, che legge window.ExerciseLog
-         mentre costruisce il modal del dettaglio -->
-    <script src="/js/exercise-log.js"></script>
-    <!-- weather.js PRIMA di tcx-import.js: l'import lo usa per il meteo
-         storico dell'attività. tcx-import serve alla dashboard da quando
-         una scheda si può completare caricando il file del Garmin. -->
-    <script src="/js/weather.js"></script>
-    <script src="/js/tcx-import.js"></script>
-    <script src="/js/md-lite.js"></script>
-    <script src="/js/plan-days.js"></script>
-    <script src="/js/dashboard.js"></script>
-    <!-- garmin-complete.js DOPO dashboard.js: usa window.findWorkout e
-         window.dashboardRefresh, esposti da li. -->
-    <script src="/js/garmin-complete.js"></script>
-   
-   <script>
-        // Funzione per formattare il testo
-        function formatText(command) {
-            document.execCommand(command, false, null);
-        }
-    </script>
-
-    <!-- Modal per Completare Allenamento -->
+<!-- Modal per completare un allenamento a mano -->
 <div id="completeWorkoutModal" class="modal">
     <div class="modal-content">
         <div class="modal-header">
-            <h2>Registra Allenamento Completato</h2>
+            <h2>Com’è andata?</h2>
             <button class="modal-close" onclick="closeModal('completeWorkoutModal')" aria-label="Chiudi">
                 <i class="fas fa-times" aria-hidden="true"></i>
             </button>
@@ -507,47 +263,49 @@
     </div>
 </div>
 
-<script src="https://cdn.jsdelivr.net/npm/sortablejs@1.15.0/Sortable.min.js"></script>
-<script src="/js/notifications.js"></script>
-
-<script>
-  // Rendi globale la funzione openModal
-  function openModal(modalId) {
-    console.log("Apertura modal:", modalId);
-    const modal = document.getElementById(modalId);
-    if (modal) {
-      modal.style.display = 'flex';
-      document.body.style.overflow = 'hidden';
-    } else {
-      console.error("Modal non trovata:", modalId);
-      alert("Errore: Modal non trovata. ID: " + modalId);
-    }
-  }
-  
-  // Configura il pulsante
-  document.addEventListener('DOMContentLoaded', function() {
-    console.log("Inizializzazione pulsante dashboard");
-    const configBtn = document.getElementById('configureDashboardBtn');
-    if (configBtn) {
-      configBtn.addEventListener('click', function() {
-        console.log("Pulsante cliccato");
-        openModal('dashboardConfigModal');
-      });
-    } else {
-      console.error("Pulsante configureDashboardBtn non trovato");
-    }
-  });
-</script>
-
-<script src="/js/app-core.js"></script>
-<script src="/js/fase1-features.js"></script>
-<!-- hr-model.js PRIMA: fase3-features lo usa per pesare il
-     recupero sull'intensità della sessione -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <!-- Calcoli BMR/TDEE/deficit per il Bilancio Calorico -->
+    <script src="/js/caloric-math.js" defer></script>
+    <!-- DOMPurify: sanitizza l'HTML rich-text salvato nelle note dei workout
+         (rich-text-editor + contenuti incollati da editor esterni come
+         Perplexity, Word, Notion). Senza questa lib dashboard.js:555 fa
+         fallback su escapeHtml mostrando i tag come testo. -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.1.6/purify.min.js"
+            integrity="sha512-jB0TkTBeQC9ZSkBqDhdmfTv1qdfbWpGE72yJ/01Srq6hEzZIz2xkz1e57p9ai7IeHMwEG7HpzG6NdptChif5Pg=="
+            crossorigin="anonymous"></script>
+    <script src="/js/utils.js"></script>
+    <script src="/js/supabase-config.js"></script>
+    <!-- Leaflet e route-map.js PRIMA di dashboard.js, che chiama
+         window.routeMapRenderAll all'apertura del dettaglio -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+    <script src="/js/route-map.js"></script>
+    <!-- exercise-log.js PRIMA di dashboard.js, che legge window.ExerciseLog
+         mentre costruisce il modal del dettaglio -->
+    <script src="/js/exercise-log.js"></script>
+    <!-- weather.js PRIMA di tcx-import.js: l'import lo usa per il meteo
+         storico dell'attività. tcx-import serve alla dashboard da quando
+         una scheda si può completare caricando il file del Garmin. -->
+    <script src="/js/weather.js"></script>
+    <script src="/js/tcx-import.js"></script>
+    <script src="/js/md-lite.js"></script>
+    <script src="/js/plan-days.js"></script>
+    <!-- sagoma.js e oggi.js PRIMA di dashboard.js, che li usa per disegnare;
+         oggi.js DOPO plan-days.js, da cui prende la pulizia dei titoli. -->
+    <script src="/js/sagoma.js"></script>
+    <script src="/js/oggi.js"></script>
+    <script src="/js/dashboard.js"></script>
+    <!-- garmin-complete.js DOPO dashboard.js: usa window.findWorkout e
+         window.dashboardRefresh, esposti da li. -->
+    <script src="/js/garmin-complete.js"></script>
+    <script src="/js/notifications.js"></script>
+    <script src="/js/app-core.js"></script>
+    <script src="/js/fase1-features.js"></script>
+    <!-- hr-model.js PRIMA: fase3-features lo usa per pesare il recupero
+         sull'intensità della sessione -->
     <script src="/js/hr-model.js"></script>
     <!-- daily-metrics.js PRIMA di fase3-features.js, che legge
          window.DailyMetrics subito dopo aver disegnato il recupero -->
     <script src="/js/daily-metrics.js"></script>
     <script src="/js/fase3-features.js"></script>
-
 </body>
 </html>
