@@ -1,0 +1,33 @@
+/* ==================================================================
+   accesso.css — entrare, registrarsi, password nuova, e la pagina
+   offline. Sono le pagine senza barra in basso.
+   ================================================================== */
+.vs2.ac { display: flex; flex-direction: column; min-height: 100dvh; }
+.vs2 .ac-testa { padding-top: calc(38px + env(safe-area-inset-top)); }
+.vs2 .ac-colonna { width: 100%; max-width: 460px; margin: 0 auto; }
+.vs2 .ac-testa .vs-segno { display: block; width: 62px; height: 33px; margin-bottom: 20px; }
+.vs2 .ac-testa h1 { min-height: 1.84em; }
+.vs2 .ac-testa .vs-sagoma { --alta: 92px; margin-top: 26px; }
+.vs2 .ac-testa .vs-sagoma__b { transform-origin: bottom; animation: ac-sale .7s cubic-bezier(.2, .8, .2, 1) backwards; }
+.vs2 .ac-testa .vs-sagoma__b:nth-child(n+3) { animation-delay: .08s; }
+.vs2 .ac-testa .vs-sagoma__b:nth-child(n+5) { animation-delay: .16s; }
+.vs2 .ac-testa .vs-sagoma__b:nth-child(n+7) { animation-delay: .24s; }
+@keyframes ac-sale { from { transform: scaleY(0); } }
+
+.vs2 .ac-corpo { flex: 1; padding: 28px var(--bordo) 0; }
+.vs2 .ac-corpo > div > .ac-invia { margin-top: 22px; }
+.vs2 .ac-corpo [hidden] { display: none; }
+.vs2 .ac-modulo { display: flex; flex-direction: column; gap: 18px; }
+.vs2 .ac-campo > label { display: block; margin-bottom: 6px; font-size: 15px; font-weight: 650; }
+.vs2 .ac-password { position: relative; }
+.vs2 .ac-password input { padding-right: 92px; }
+.vs2 .ac-password button { position: absolute; right: 2px; top: 2px; bottom: 2px; min-width: 84px; border: 0; background: none; color: var(--testo-2); font-size: 14px; font-weight: 600; cursor: pointer; }
+.vs2 .ac-campo .vs-nota { margin-top: 6px; }
+.vs2 .ac-invia { width: 100%; min-height: 56px; font-size: 17px; }
+.vs2 .ac-link { align-self: flex-start; display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; color: var(--testo); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .ac-altro { margin-top: 14px; font-size: 15px; color: var(--testo-2); }
+.vs2 [role="alert"].ac-errore { padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); font-size: 15px; }
+.vs2 [role="alert"].ac-errore:empty { margin-top: -18px; padding: 0; border: 0; }
+.vs2 #messaggio { font-size: 17px; }
+.vs2 #recupero form { display: flex; flex-direction: column; gap: 16px; margin-top: 10px; }
+.vs2 #recuperoEsito:empty { display: none; }

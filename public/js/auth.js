@@ -1,259 +1,154 @@
-// public/js/auth.js
-document.addEventListener('DOMContentLoaded', function() {
-    // Inizializzazione Supabase
-    const supabaseClient = window.supabaseClient || createSupabaseClient();
-        
-    // Set up event listeners based on current page
-    setupAuthListeners(supabaseClient);
-    
-    // Check for registration email in localStorage
-    const registrationEmail = localStorage.getItem('registrationEmail');
-    if (registrationEmail && document.getElementById('loginForm')) {
-        showToast(`Ti abbiamo inviato un'email di conferma a ${registrationEmail}. Per favore verifica la tua email per completare la registrazione.`, 'info');
-        localStorage.removeItem('registrationEmail');
-        
-        // Pre-compila l'email se c'è il campo
-        const emailInput = document.getElementById('email');
-        if (emailInput) emailInput.value = registrationEmail;
-    }
-    
-    // Set up password strength indicators
-    setupPasswordValidation();
-});
+/**
+ * auth.js — entrare, registrarsi, cambiare la password dimenticata
+ *
+ * Una pagina per volta, riconosciuta dal suo modulo: #loginForm (/),
+ * #registerForm (/register), #nuovaForm (/reset-password).
+ *
+ * DUE GUASTI DI PRIMA:
+ *  - l'app si apre su "/", che non guardava se eri gia' entrato: il modulo
+ *    compariva anche con la sessione ancora buona;
+ *  - il link di "Password dimenticata" porta a /reset-password, che non
+ *    esisteva: si finiva qui, senza un posto dove scrivere quella nuova.
+ */
+(function () {
+  'use strict';
+  var sc = window.supabaseClient;
+  var $ = function (id) { return document.getElementById(id); };
+  var entra = $('loginForm'), registra = $('registerForm'), nuova = $('nuovaForm');
 
-function setupAuthListeners(supabaseClient) {
-    // Login form
-    const loginForm = document.getElementById('loginForm');
-    if (loginForm) {
-        loginForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const loading = showLoading();
-            
-            try {
-                const email = document.getElementById('email').value;
-                const password = document.getElementById('password').value;
-                
-                const { data, error } = await supabaseClient.auth.signInWithPassword({
-                    email,
-                    password
-                });
-                
-                if (error) {
-                    // Gestione specifica per l'errore di email non confermata
-                    if (error.message.includes('Email not confirmed')) {
-                        showToast(`Per accedere devi prima confermare la tua email. Controlla la tua casella postale ${email} e clicca sul link di conferma.`, 'warning');
-                        return;
-                    }
-                    throw error;
-                }
-                
-                showToast('Accesso effettuato con successo!', 'success');
-                
-                // Usa un reindirizzamento completo per navigare alla dashboard
-                window.location.href = '/dashboard';
-            } catch (error) {
-                console.error('Errore di login:', error);
-                
-                // Messaggi di errore personalizzati per casi specifici
-                if (error.message.includes('Invalid login credentials')) {
-                    showToast('Email o password non validi. Riprova.', 'error');
-                } else if (error.message.includes('rate limit')) {
-                    showToast('Hai effettuato troppi tentativi. Attendi qualche minuto prima di riprovare.', 'error');
-                } else {
-                    showToast(error.message, 'error');
-                }
-            } finally {
-                hideLoading(loading);
-            }
-        });
-    }
-    
-    // Register form
-    const registerForm = document.getElementById('registerForm');
-    if (registerForm) {
-        registerForm.addEventListener('submit', async function(e) {
-            e.preventDefault();
-            
-            // Verifica che le password corrispondano prima di procedere
-            const password = document.getElementById('password').value;
-            const confirmPassword = document.getElementById('confirmPassword').value;
-            
-            if (password !== confirmPassword) {
-                showToast('Le password non corrispondono', 'error');
-                return;
-            }
-            
-            const loading = showLoading();
-            
-            try {
-                const username = document.getElementById('username').value;
-                const email = document.getElementById('email').value;
-                
-                // Crea l'utente in auth
-                const { data: authData, error: authError } = await supabaseClient.auth.signUp({
-                    email,
-                    password,
-                    options: {
-                        data: {
-                            username: username // Salva lo username nei metadati
-                        }
-                    }
-                });
-                
-                if (authError) throw authError;
-                
-                // Verifica se abbiamo ricevuto un oggetto utente e procedi di conseguenza
-                if (authData && authData.user) {
-                    showToast(`Registrazione completata! Per favore controlla la tua casella email ${email} e clicca sul link di conferma per attivare il tuo account.`, 'success');
-                    
-                    // Memorizza l'email di registrazione
-                    localStorage.setItem('registrationEmail', email);
-                    
-                    // Reindirizza alla pagina di login dopo un breve ritardo
-                    setTimeout(() => {
-                        window.location.href = '/';
-                    }, 5000);
-                } else {
-                    showToast('Si è verificato un problema durante la registrazione. Riprova più tardi.', 'error');
-                }
-            } catch (error) {
-                console.error('Errore durante la registrazione:', error);
-                
-                // Messaggi di errore personalizzati per casi specifici
-                if (error.message.includes('User already registered')) {
-                    showToast('Questa email è già registrata. Utilizza la funzione di recupero password se hai dimenticato la password.', 'error');
-                } else if (error.message.includes('rate limit')) {
-                    showToast('Hai effettuato troppe richieste. Attendi qualche minuto prima di riprovare.', 'error');
-                } else {
-                    showToast(error.message, 'error');
-                }
-            } finally {
-                hideLoading(loading);
-            }
-        });
-    }
-    
-    // Password reset
-    const forgotPasswordLink = document.getElementById('forgotPasswordLink');
-    if (forgotPasswordLink) {
-        forgotPasswordLink.addEventListener('click', (e) => {
-            e.preventDefault();
-            document.getElementById('passwordResetModal').style.display = 'block';
-        });
-    }
-    
-    const passwordResetForm = document.getElementById('passwordResetForm');
-    if (passwordResetForm) {
-        passwordResetForm.addEventListener('submit', async (e) => {
-            e.preventDefault();
-            const loading = showLoading();
-            
-            try {
-                const email = document.getElementById('resetEmail').value;
-                const { error } = await supabaseClient.auth.resetPasswordForEmail(email, {
-                    redirectTo: `${window.location.origin}/reset-password`,
-                });
-                
-                if (error) throw error;
-                
-                showToast('Email di recupero password inviata con successo!', 'success');
-                closeModal('passwordResetModal');
-            } catch (error) {
-                showToast(error.message, 'error');
-            } finally {
-                hideLoading(loading);
-            }
-        });
-    }
-    
-    // Logout buttons
-    const logoutBtns = document.querySelectorAll('#logoutBtn');
-    logoutBtns.forEach(btn => {
-        if (btn) {
-            btn.addEventListener('click', async () => {
-                try {
-                    const { error } = await supabaseClient.auth.signOut();
-                    if (error) throw error;
-                    window.location.href = '/';
-                } catch (error) {
-                    console.error('Logout error:', error);
-                    showToast('Errore durante il logout', 'error');
-                }
-            });
-        }
-    });
-}
+  /** I messaggi di Supabase sono in inglese. Quelli sconosciuti si mostrano come sono. */
+  function inItaliano(e) {
+    var m = String((e && e.message) || e || ''), voci = [
+      [/invalid login credentials/i, 'Email o password sbagliata.'],
+      [/email not confirmed/i, 'Prima conferma la tua email: apri il link che ti abbiamo mandato.'],
+      [/already registered/i, 'Questa email ha già un account. Accedi, o recupera la password.'],
+      [/rate limit|too many|security purposes/i, 'Troppi tentativi ravvicinati. Aspetta qualche minuto e riprova.'],
+      [/should be different/i, 'È la password che hai già. Scegline un’altra.'],
+      [/password should|weak/i, 'Password troppo debole: usa almeno 8 caratteri, con lettere e numeri.'],
+      [/invalid.*email|validate email/i, 'Controlla l’indirizzo email.'],
+      [/session.*missing|expired|invalid.*token/i, 'Il link è scaduto. Chiedine un altro da "Password dimenticata".'],
+      [/fetch|network|load failed/i, 'Non riesco a collegarmi. Controlla la connessione e riprova.']];
+    var v = voci.filter(function (x) { return x[0].test(m); })[0];
+    return v ? v[1] : 'Non riuscito: ' + (m || 'riprova.');
+  }
 
-function setupPasswordValidation() {
-    const passwordInput = document.getElementById('password');
-    const confirmPasswordInput = document.getElementById('confirmPassword');
-    
-    if (!passwordInput) return;
-    
-    // Password strength indicators
-    const lengthCheck = document.getElementById('lengthCheck');
-    const upperCheck = document.getElementById('upperCheck');
-    const lowerCheck = document.getElementById('lowerCheck');
-    const numberCheck = document.getElementById('numberCheck');
-    const passwordMatchError = document.getElementById('passwordMatchError');
-    
-    // Check password strength as user types
-    passwordInput.addEventListener('input', function() {
-        const value = passwordInput.value;
-        
-        // Check password criteria
-        if (lengthCheck) {
-            if (value.length >= 8) {
-                lengthCheck.classList.add('valid');
-            } else {
-                lengthCheck.classList.remove('valid');
-            }
-        }
-        
-        if (upperCheck) {
-            if (/[A-Z]/.test(value)) {
-                upperCheck.classList.add('valid');
-            } else {
-                upperCheck.classList.remove('valid');
-            }
-        }
-        
-        if (lowerCheck) {
-            if (/[a-z]/.test(value)) {
-                lowerCheck.classList.add('valid');
-            } else {
-                lowerCheck.classList.remove('valid');
-            }
-        }
-        
-        if (numberCheck) {
-            if (/[0-9]/.test(value)) {
-                numberCheck.classList.add('valid');
-            } else {
-                numberCheck.classList.remove('valid');
-            }
-        }
-        
-        // Check password match
-        if (confirmPasswordInput && confirmPasswordInput.value !== '') {
-            if (confirmPasswordInput.value === value) {
-                if (passwordMatchError) passwordMatchError.style.display = 'none';
-            } else {
-                if (passwordMatchError) passwordMatchError.style.display = 'block';
-            }
-        }
+  function errore(testo) { $('errore').textContent = testo || ''; }
+
+  /** Un invio alla volta; l'errore resta sotto il modulo, non in un avviso che sparisce. */
+  function modulo(form, invia) {
+    form.addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var b = form.querySelector('[type="submit"]'), dove = form.querySelector('[role="alert"]');
+      dove.textContent = '';
+      b.disabled = true;
+      try { await invia(); }
+      catch (err) { console.warn('Accesso:', err); dove.textContent = inItaliano(err); }
+      finally { b.disabled = false; }
     });
-    
-    // Check passwords match
-    if (confirmPasswordInput) {
-        confirmPasswordInput.addEventListener('input', function() {
-            if (!passwordMatchError) return;
-            
-            if (confirmPasswordInput.value === passwordInput.value) {
-                passwordMatchError.style.display = 'none';
-            } else {
-                passwordMatchError.style.display = 'block';
-            }
-        });
+  }
+  function o(r) { if (r.error) throw r.error; return r.data || {}; }
+
+  /** Al posto del modulo, un messaggio che resta. */
+  function fatto(titolo, testo) {
+    $('titolo').textContent = titolo;
+    $('messaggio').textContent = testo;
+    $('modulo').hidden = true;
+    $('messaggio').hidden = false;
+  }
+
+  function password() {
+    var p = $('password').value;
+    if (p.length < 8) throw new Error('password should be at least 8');
+    return p;
+  }
+
+  document.querySelectorAll('[data-mostra]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var c = $(b.dataset.mostra), si = c.type === 'password';
+      c.type = si ? 'text' : 'password';
+      b.textContent = si ? 'Nascondi' : 'Mostra';
+      b.setAttribute('aria-pressed', String(si));
+      c.focus();
+    });
+  });
+
+  // ── Entrare ───────────────────────────────────────────────────
+
+  function accedi() {
+    modulo(entra, async function () {
+      errore(); $('rimanda').hidden = true;
+      var r = await sc.auth.signInWithPassword({ email: $('email').value.trim(), password: $('password').value });
+      // Senza conferma non si entra: si puo' farsi rimandare l'email.
+      if (r.error && /not confirmed/i.test(r.error.message)) $('rimanda').hidden = false;
+      o(r);
+      window.location.replace('/dashboard');
+    });
+    $('rimanda').addEventListener('click', async function () {
+      var r = await sc.auth.resend({ type: 'signup', email: $('email').value.trim() });
+      this.hidden = true;
+      errore(r.error ? inItaliano(r.error) : 'Email rimandata: aprila e poi torna qui.');
+    });
+
+    var foglio = $('recupero');
+    $('forgotPasswordLink').addEventListener('click', function () {
+      $('resetEmail').value = $('email').value;
+      $('recuperoEsito').textContent = '';
+      foglio.showModal();
+    });
+    foglio.addEventListener('click', function (e) { if (e.target === foglio || e.target.closest('[data-chiudi]')) foglio.close(); });
+    modulo($('passwordResetForm'), async function () {
+      o(await sc.auth.resetPasswordForEmail($('resetEmail').value.trim(), { redirectTo: window.location.origin + '/reset-password' }));
+      // Non si dice se l'account esiste: lo saprebbe chiunque provi un indirizzo.
+      $('recuperoEsito').textContent = 'Se l’indirizzo ha un account, il link sta arrivando. Guarda anche nello spam.';
+    });
+  }
+
+  // ── Registrarsi ───────────────────────────────────────────────
+
+  function iscrivi() {
+    modulo(registra, async function () {
+      var email = $('email').value.trim();
+      var d = o(await sc.auth.signUp({ email: email, password: password(), options: { data: { username: $('username').value.trim() } } }));
+      if (d.session) { window.location.replace('/dashboard'); return; }
+      // Se l'email c'e' gia', Supabase risponde come se fosse andata bene,
+      // ma senza identita'. Prima si leggeva "Registrazione completata!".
+      if (d.user && Array.isArray(d.user.identities) && !d.user.identities.length) throw new Error('already registered');
+      fatto('Controlla la posta', 'Ti abbiamo scritto a ' + email + '. Apri il link nell’email per attivare l’account, poi accedi.');
+    });
+  }
+
+  // ── Una password nuova, dal link ricevuto ─────────────────────
+
+  function ricomincia() {
+    modulo(nuova, async function () {
+      o(await sc.auth.updateUser({ password: password() }));
+      fatto('Fatto', 'La password è cambiata. Ti porto su Oggi…');
+      setTimeout(function () { window.location.replace('/dashboard'); }, 1200);
+    });
+  }
+
+  // ── Avvio ─────────────────────────────────────────────────────
+
+  var daIndirizzo = window.erroreDelLink;      // lo legge la pagina, in testa
+
+  async function avvia() {
+    if (!sc) { $('modulo').hidden = false; errore('Non riesco a collegarmi. Controlla la connessione e ricarica la pagina.'); return; }
+    if (entra) accedi();
+    if (registra) iscrivi();
+    if (nuova) ricomincia();
+
+    var s = null;
+    try { s = (await sc.auth.getSession()).data.session; } catch (e) { console.warn('Accesso:', e); }
+    if (nuova) {
+      // La sessione la porta il link: se non c'e', il link non vale piu'.
+      if (s && !daIndirizzo) $('modulo').hidden = false;
+      else fatto('Link scaduto', 'Il link per cambiare la password vale poco tempo e una volta sola. Torna ad accedere e chiedine un altro.');
+      return;
     }
-}
+    if (s) { window.location.replace('/dashboard'); return; }
+    $('modulo').hidden = false;
+    if (daIndirizzo) errore('Il link è scaduto o è già stato usato. Prova ad accedere, o chiedine un altro.');
+  }
+
+  avvia();
+})();

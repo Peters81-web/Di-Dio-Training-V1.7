@@ -350,7 +350,10 @@
 //   v90 → Versione 2.0: Pianifica. Lavora sulle schede vere: la pagina di
 //         prima scriveva in una tabella che nessun'altra leggeva. Si
 //         sposta una scheda, o se ne scambiano due.
-const CACHE_NAME  = 'didio-v90';
+//   v91 → Versione 2.0: accesso, registrazione e pagina offline. Chi e'
+//         gia' entrato va dritto a Oggi; il link di recupero ha finalmente
+//         una pagina dove scegliere la password nuova.
+const CACHE_NAME  = 'didio-v91';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -370,6 +373,7 @@ const PRECACHE = [
   '/css/profile.css',
   '/css/scheda.css',
   '/css/pianifica.css',
+  '/css/accesso.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
@@ -382,6 +386,7 @@ const PRECACHE = [
   '/js/scheda.js',
   '/js/settimana.js',
   '/js/pianifica.js',
+  '/js/auth.js',
   '/js/danger-zone.js',
   '/js/garmin-sync.js',
   '/js/utils.js',

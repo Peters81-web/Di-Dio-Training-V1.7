@@ -161,6 +161,12 @@ function libreria(d) {
   return `window.supabase = { createClient: function () {
     var D = ${JSON.stringify(d)};
     window.__scritture = [];
+    // __auth: { fuori: nessuna sessione, signUp: { data, error }, ... } le risposte dell'accesso.
+    var A = D.__auth || {};
+    function chiama(nome, v) {
+      window.__scritture.push(['auth', nome, v]);
+      return Promise.resolve(Object.assign({ data: {}, error: null }, A[nome]));
+    }
     function q(tab) {
       var f = [], uno = false, scrive = null, campi = '', o = {};
       ['limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
@@ -192,8 +198,10 @@ function libreria(d) {
     }
     var canale = { on: function () { return canale; }, subscribe: function () { return canale; }, unsubscribe: function () {} };
     return { from: q, channel: function () { return canale; }, removeChannel: function () {},
-      auth: { getSession: function () { return Promise.resolve({ data: { session: { access_token: 't', user: { id: 'u1', email: 'prova@example.com', created_at: '2026-05-10T08:00:00Z' } } }, error: null }); },
-              updateUser: function (v) { window.__scritture.push(['auth', 'updateUser', v]); return Promise.resolve({ data: {}, error: null }); },
+      auth: { getSession: function () { return A.fuori ? Promise.resolve({ data: { session: null }, error: null }) : Promise.resolve({ data: { session: { access_token: 't', user: { id: 'u1', email: 'prova@example.com', created_at: '2026-05-10T08:00:00Z' } } }, error: null }); },
+              updateUser: function (v) { return chiama('updateUser', v); },
+              signInWithPassword: function (v) { return chiama('signInWithPassword', v); }, signUp: function (v) { return chiama('signUp', v); },
+              resend: function (v) { return chiama('resend', v); }, resetPasswordForEmail: function (v, x) { return chiama('resetPasswordForEmail', [v, x]); },
               signOut: function () { window.__uscite = (window.__uscite || 0) + 1; return new Promise(function () {}); },
               onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; } } };
   } };`;
