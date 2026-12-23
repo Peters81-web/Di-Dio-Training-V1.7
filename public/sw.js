@@ -353,16 +353,16 @@
 //   v91 → Versione 2.0: accesso, registrazione e pagina offline. Chi e'
 //         gia' entrato va dritto a Oggi; il link di recupero ha finalmente
 //         una pagina dove scegliere la password nuova.
-const CACHE_NAME  = 'didio-v91';
+//   v92 → Tolte Planner e Report, e con loro gli ultimi fogli di stile
+//         vecchi. /planner porta a Pianifica, /reports a Statistiche.
+//         Un file mancante qui sotto impedisce TUTTA l'installazione: lo
+//         controlla scripts/test-vs2-base.js.
+const CACHE_NAME  = 'didio-v92';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
   '/',
   '/offline.html',
-  '/css/styles.css',
-  '/css/enhanced-design.css',
-  '/css/notifications.css',
-  '/css/app-nav.css',
   '/css/archivio.css',
   '/css/hr-zones.css',
   '/css/vs2.css',
@@ -391,7 +391,6 @@ const PRECACHE = [
   '/js/garmin-sync.js',
   '/js/utils.js',
   '/js/app-core.js',
-  '/js/app-nav.js',
   '/js/archivio.js',
   '/js/tcx-import.js',
   '/js/weather.js',

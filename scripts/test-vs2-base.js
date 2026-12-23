@@ -2,9 +2,9 @@
 /**
  * test-vs2-base.js — la base grafica della 2.0
  *
- * 1. LA FIRMA. Ogni pagina deve portare nome e cognome dell'autore. Le
- *    pagine attuali la ricevono da app-nav.js, che quelle 2.0 non
- *    caricano: senza questo controllo si perderebbe una pagina per volta.
+ * 1. LA FIRMA. Ogni pagina deve portare nome e cognome dell'autore,
+ *    scritti nella pagina: senza questo controllo si perderebbero una
+ *    pagina per volta. E nessuna pagina deve chiamare file cancellati.
  * 2. LA SAGOMA, sui testi veri delle schede di novembre e dicembre 2026.
  * 3. I COLORI: contrasto ricalcolato, nessun esadecimale fuori dalle
  *    variabili, nessuna regola che esca da .vs2.
@@ -25,14 +25,27 @@ function check(nome, avuto, atteso) {
 }
 
 console.log('\n— nome e cognome su ogni pagina —');
-const NAV = fs.readFileSync(p('js', 'app-nav.js'), 'utf8').replace(/\/\/.*$/gm, '');
-check('app-nav.js scrive la firma', /<strong>Di Dio Pietro<\/strong>/.test(NAV) && /appendChild\(footer\)/.test(NAV), true);
 const pagine = ['index.html', 'offline.html']
   .concat(fs.readdirSync(p('html')).filter(f => f.endsWith('.html')).map(f => 'html/' + f));
 pagine.forEach(f => {
   const h = fs.readFileSync(p(f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
-  check(f, /Realizzato da <strong>Di Dio Pietro<\/strong>/.test(h) || /<script[^>]+src="\/js\/app-nav\.js"/.test(h), true);
+  check(f, /Realizzato da <strong>Di Dio Pietro<\/strong>/.test(h), true);
 });
+
+console.log('\n— nessun file che non c e —');
+// cache.addAll e' tutto o niente: un solo nome sbagliato e il service
+// worker non si installa piu', per nessuno e senza un errore a schermo.
+const SW = fs.readFileSync(p('sw.js'), 'utf8'), lista = SW.slice(SW.indexOf('const PRECACHE = ['), SW.indexOf('];', SW.indexOf('const PRECACHE = [')));
+const tenuti = [...lista.matchAll(/^\s*'([^']+)'/gm)].map(x => x[1]).filter(f => f !== '/');
+check('tutto quello che il service worker tiene da parte esiste', [tenuti.length > 30, tenuti.filter(f => !fs.existsSync(p(f)))], [true, []]);
+pagine.concat('manifest.json').forEach(f => {
+  const h = fs.readFileSync(p(f), 'utf8').replace(/<!--[\s\S]*?-->/g, '');
+  const usati = [...h.matchAll(/"(\/(?:css|js|fonts|images)\/[^"?]+)"/g)].map(x => x[1]);
+  const mancano = usati.filter(u => !fs.existsSync(p(u)));
+  if (mancano.length) check(f + ' chiama file che esistono', mancano, []);
+});
+const serviti = pagine.concat('manifest.json', 'sw.js').map(f => fs.readFileSync(p(f), 'utf8')).join('\n');
+check('e nessun foglio o script e rimasto orfano', ['css', 'js'].flatMap(d => fs.readdirSync(p(d)).map(f => '/' + d + '/' + f)).filter(f => !serviti.includes(f)), []);
 
 console.log('\n— la sagoma dai testi veri —');
 const corsa = (d, name, warmup, main_phase, cooldown) =>
