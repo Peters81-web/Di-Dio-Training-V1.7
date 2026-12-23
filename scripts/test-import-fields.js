@@ -42,7 +42,6 @@ const p = (...a) => path.join(__dirname, '..', ...a);
 const TCX  = fs.readFileSync(p('public', 'js', 'tcx-import.js'), 'utf8');
 const DM   = fs.readFileSync(p('public', 'js', 'daily-metrics.js'), 'utf8');
 const DASH = fs.readFileSync(p('public', 'html', 'dashboard.html'), 'utf8');
-const STAT = fs.readFileSync(p('public', 'html', 'stats.html'), 'utf8');
 const WORK = fs.readFileSync(p('public', 'html', 'workout.html'), 'utf8');
 
 let pass = 0, fail = 0;
@@ -250,8 +249,8 @@ function return_test() {}
   //
   // Cio' che conta davvero e' che il file ci sia, e che tcx-import
   // continui a leggerlo pigramente.
-  ['dashboard', 'stats', 'workout'].forEach(function (nome, i) {
-    const html = [DASH, STAT, WORK][i];
+  ['dashboard', 'workout'].forEach(function (nome, i) {
+    const html = [DASH, WORK][i];
     checkTrue(nome + '.html carica daily-metrics.js',
       /src="\/js\/daily-metrics\.js"/.test(html));
     checkTrue(nome + '.html carica anche tcx-import.js',

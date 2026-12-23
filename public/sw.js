@@ -329,7 +329,12 @@
 //         senza, dal file originale invece che dal dettaglio.
 //   v84 → Il recupero da Garmin conta le righe davvero scritte: se non
 //         ne scrive nessuna lo dice, invece di "Recuperate 0 sedute".
-const CACHE_NAME  = 'didio-v84';
+//   v85 → Versione 2.0: le Statistiche, senza piu' Chart.js. Tre conti
+//         sbagliati corretti: l'aderenza ignorava le sedute fatte ma con
+//         status 'da_fare' e le schede passate mai svolte; le zone mettevano
+//         tutta la seduta in quella della media; i km di bici finivano in
+//         quelli di corsa. I file condivisi da Android arrivano su Oggi.
+const CACHE_NAME  = 'didio-v85';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -344,10 +349,13 @@ const PRECACHE = [
   '/css/vs2.css',
   '/css/vs2-finestre.css',
   '/css/oggi.css',
+  '/css/statistiche.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
   '/js/oggi.js',
+  '/js/conti.js',
+  '/js/statistiche.js',
   '/js/utils.js',
   '/js/app-core.js',
   '/js/app-nav.js',
@@ -393,7 +401,7 @@ self.addEventListener('fetch', event => {
 
   // ── Share Target (Android): ricezione file condiviso da Garmin ──
   // Android invia un POST multipart a /share-target. Salviamo il file
-  // in cache 'shared-file' e reindirizziamo a /stats?shared=1, dove la
+  // in cache 'shared-file' e reindirizziamo a /dashboard?shared=1, dove la
   // pagina lo legge e apre l'anteprima di import (tcx-import.js).
   if (request.method === 'POST' && url.pathname === '/share-target') {
     event.respondWith((async () => {
@@ -405,7 +413,7 @@ self.addEventListener('fetch', event => {
           await cache.put('/__shared_activity', new Response(file));
         }
       } catch (e) { /* ignora: reindirizza comunque */ }
-      return Response.redirect('/stats?shared=1', 303);
+      return Response.redirect('/dashboard?shared=1', 303);
     })());
     return;
   }

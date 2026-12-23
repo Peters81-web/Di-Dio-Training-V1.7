@@ -1,858 +1,113 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Statistiche - Vortex Stride</title>
-
-  <link rel="manifest" href="/manifest.json">
-  <meta name="theme-color" content="#4361ee">
-
-  <!-- Font Awesome -->
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
-
-  <!-- Navbar unificata -->
-  <link rel="stylesheet" href="/css/app-nav.css">
-  <script src="/js/app-nav.js" defer></script>
-
-  <!-- ① Supabase CDN — DEVE venire PRIMA di supabase-config.js -->
-  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
-  <!-- ② Config Supabase — inclusa UNA SOLA VOLTA -->
-  <script src="/js/supabase-config.js"></script>
-  <!-- ③ Chart.js -->
-  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-
-  <style>
-    /* ── Reset / base ─────────────────────────────────────── */
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
-      background: #f4f6fb;
-      color: #333;
-      min-height: 100vh;
-    }
-
-    /* ── Navbar — identica alle altre pagine ─────────────── */
-    .navbar {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 0 24px;
-      height: 60px;
-      background: #fff;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.08);
-      position: sticky;
-      top: 0;
-      z-index: 100;
-    }
-    .navbar-brand {
-      font-size: 1.2rem;
-      font-weight: 700;
-      color: #4e54c8;
-      text-decoration: none;
-      display: flex;
-      align-items: center;
-      gap: 8px;
-    }
-    .navbar-links {
-      display: flex;
-      align-items: center;
-      gap: 6px;
-    }
-    .navbar-links a {
-      padding: 6px 14px;
-      border-radius: 8px;
-      color: #555;
-      text-decoration: none;
-      font-size: 0.9rem;
-      font-weight: 500;
-      transition: background 0.15s, color 0.15s;
-    }
-    .navbar-links a:hover  { background: #f0f1ff; color: #4e54c8; }
-    .navbar-links a.active { background: #4e54c8; color: #fff; }
-    .btn-logout {
-      padding: 7px 16px;
-      background: #4e54c8;
-      color: #fff;
-      border: none;
-      border-radius: 8px;
-      font-size: 0.875rem;
-      font-weight: 600;
-      cursor: pointer;
-      transition: background 0.15s;
-    }
-    .btn-logout:hover { background: #3a40b0; }
-
-    /* ── Hamburger (visibile solo su mobile) ──────────────── */
-    .mobile-menu-toggle {
-      display: none;
-      align-items: center;
-      justify-content: center;
-      width: 40px;
-      height: 40px;
-      background: #f0f1ff;
-      border: 1px solid #d6d8ff;
-      color: #4e54c8;
-      border-radius: 8px;
-      font-size: 1.1rem;
-      cursor: pointer;
-      transition: background 0.15s, transform 0.15s;
-    }
-    .mobile-menu-toggle:hover { background: #e2e4ff; }
-    .mobile-menu-toggle:active { transform: scale(0.95); }
-
-    /* ── Responsive navbar (≤ 768px) ──────────────────────── */
-    @media (max-width: 768px) {
-      .navbar {
-        flex-wrap: wrap;
-        padding: 10px 16px;
-        position: relative;
-      }
-      .mobile-menu-toggle { display: flex; }
-
-      /* Menu chiuso di default: drop-down sotto la navbar */
-      .navbar-links {
-        display: none;
-        position: absolute;
-        top: 100%;
-        left: 8px;
-        right: 8px;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 4px;
-        padding: 10px;
-        background: #fff;
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.12);
-        border: 1px solid #e9ebf5;
-        z-index: 200;
-        animation: navDrop 0.18s ease-out;
-      }
-      .navbar-links.open { display: flex; }
-      .navbar-links a,
-      .navbar-links .btn-logout {
-        padding: 10px 14px;
-        font-size: 0.95rem;
-        text-align: left;
-        border-radius: 8px;
-        width: 100%;
-      }
-      .navbar-links .btn-logout {
-        margin-top: 6px;
-        text-align: center;
-      }
-      @keyframes navDrop {
-        from { opacity: 0; transform: translateY(-6px); }
-        to   { opacity: 1; transform: translateY(0);    }
-      }
-    }
-
-    /* ── Layout pagina ────────────────────────────────────── */
-    .stats-page {
-      max-width: 1100px;
-      margin: 0 auto;
-      padding: 28px 16px 56px;
-    }
-
-    /* ── Header ──────────────────────────────────────────── */
-    .stats-header { margin-bottom: 24px; }
-    .stats-header h1 {
-      font-size: 1.75rem;
-      font-weight: 700;
-      color: #1a1a2e;
-      margin-bottom: 4px;
-    }
-    .stats-header p { color: #6c757d; font-size: 0.95rem; }
-
-    /* ── Filtro periodo ───────────────────────────────────── */
-    .period-filter {
-      display: flex;
-      gap: 8px;
-      margin-bottom: 28px;
-      flex-wrap: wrap;
-    }
-    .period-btn {
-      padding: 8px 18px;
-      border-radius: 20px;
-      border: 2px solid #e0e0e0;
-      background: #fff;
-      color: #555;
-      font-size: 0.875rem;
-      font-weight: 500;
-      cursor: pointer;
-      transition: all 0.2s;
-    }
-    .period-btn:hover       { border-color: #4e54c8; color: #4e54c8; }
-    .period-btn.active      { background: #4e54c8; border-color: #4e54c8; color: #fff; }
-
-    /* ── KPI cards ────────────────────────────────────────── */
-    .kpi-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-      gap: 16px;
-      margin-bottom: 28px;
-    }
-    .kpi-card {
-      background: #fff;
-      border-radius: 14px;
-      padding: 20px 22px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-      display: flex;
-      align-items: center;
-      gap: 16px;
-    }
-    .kpi-icon {
-      width: 48px; height: 48px;
-      border-radius: 12px;
-      display: flex; align-items: center; justify-content: center;
-      font-size: 1.3rem;
-      flex-shrink: 0;
-    }
-    .kpi-icon.blue   { background: #e8eaff; color: #4e54c8; }
-    .kpi-icon.green  { background: #e6f9f0; color: #28a745; }
-    .kpi-icon.red    { background: #ffe8e8; color: #e53935; }
-    .kpi-icon.orange { background: #fff3e0; color: #f57c00; }
-    .kpi-value {
-      font-size: 1.6rem; font-weight: 700;
-      color: #1a1a2e; line-height: 1;
-    }
-    .kpi-label { font-size: 0.8rem; color: #6c757d; margin-top: 4px; }
-
-    /* ── Grafici ──────────────────────────────────────────── */
-    .charts-grid {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 20px;
-      margin-bottom: 28px;
-    }
-    @media (max-width: 700px) { .charts-grid { grid-template-columns: 1fr; } }
-
-    .chart-card {
-      background: #fff;
-      border-radius: 14px;
-      padding: 22px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-    }
-    .chart-card.full-width { grid-column: 1 / -1; }
-    .chart-title {
-      font-size: 1rem; font-weight: 600;
-      color: #1a1a2e; margin-bottom: 16px;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .chart-title i { color: #4e54c8; }
-    .chart-container          { position: relative; height: 240px; }
-    .chart-container.tall     { height: 280px; }
-
-    /* ── Tabella recenti ──────────────────────────────────── */
-    .recent-table-card {
-      background: #fff;
-      border-radius: 14px;
-      padding: 22px;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-      margin-bottom: 28px;
-      overflow-x: auto;
-    }
-    .section-title {
-      font-size: 1rem; font-weight: 600;
-      color: #1a1a2e; margin-bottom: 16px;
-      display: flex; align-items: center; gap: 8px;
-    }
-    .section-title i { color: #4e54c8; }
-    .recent-table { width: 100%; border-collapse: collapse; font-size: 0.875rem; }
-    .recent-table th {
-      text-align: left; padding: 10px 14px;
-      border-bottom: 2px solid #f0f0f0;
-      color: #6c757d; font-weight: 600;
-      font-size: 0.78rem; text-transform: uppercase;
-    }
-    .recent-table td {
-      padding: 12px 14px;
-      border-bottom: 1px solid #f8f8f8;
-      color: #333;
-    }
-    .recent-table tr:last-child td { border-bottom: none; }
-
-    /* ── Badge ────────────────────────────────────────────── */
-    .badge {
-      padding: 3px 10px; border-radius: 20px;
-      font-size: 0.75rem; font-weight: 600;
-    }
-    .badge-done            { background: #e6f9f0; color: #28a745; }
-    .badge-todo            { background: #f0f0f0; color: #888; }
-    .badge-diff-facile     { background: #e6f9f0; color: #28a745; }
-    .badge-diff-intermedio { background: #fff3e0; color: #f57c00; }
-    .badge-diff-avanzato   { background: #ffe8e8; color: #e53935; }
-
-    /* ── Empty / loading ──────────────────────────────────── */
-    .state-box {
-      text-align: center; padding: 48px 24px; color: #aaa;
-    }
-    .state-box i { font-size: 2.5rem; margin-bottom: 12px; display: block; }
-    .state-box p { font-size: 0.95rem; }
-
-    /* ── Recent Table — colonna Azioni ─────────────────────── */
-    .rt-actions-cell {
-      white-space: nowrap;
-      text-align: center;
-    }
-    .rt-actions-empty {
-      color: #d1d5db;
-      font-size: 1.1rem;
-    }
-    .rt-action {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      width: 32px; height: 32px;
-      border: none;
-      border-radius: 8px;
-      background: transparent;
-      color: #6b7280;
-      cursor: pointer;
-      font-size: .85rem;
-      margin: 0 2px;
-      transition: background .15s, color .15s, transform .15s;
-    }
-    .rt-action:hover {
-      transform: translateY(-1px);
-    }
-    .rt-action--edit:hover {
-      background: #eaefff;
-      color: #4361ee;
-    }
-    .rt-action--cancel:hover {
-      background: #fee2e2;
-      color: #dc2626;
-    }
-
-    /* ── Modal "Modifica completamento" ────────────────────── */
-    .ecm-modal {
-      position: fixed;
-      inset: 0;
-      z-index: 1000;
-      display: none;
-      align-items: flex-start;
-      justify-content: center;
-      padding: 20px;
-      overflow-y: auto;
-    }
-    .ecm-modal.is-open {
-      display: flex;
-      animation: ecmFadeIn .18s ease-out;
-    }
-    .ecm-backdrop {
-      position: absolute;
-      inset: 0;
-      background: rgba(15, 23, 42, 0.55);
-      backdrop-filter: blur(3px);
-      -webkit-backdrop-filter: blur(3px);
-    }
-    .ecm-dialog {
-      position: relative;
-      width: 100%;
-      max-width: 560px;
-      background: #fff;
-      border-radius: 16px;
-      box-shadow: 0 24px 60px rgba(15, 23, 42, 0.35);
-      margin: auto;
-      overflow: hidden;
-      animation: ecmSlideIn .25s cubic-bezier(0.16, 1, 0.3, 1);
-    }
-    @keyframes ecmFadeIn  { from { opacity: 0; } to { opacity: 1; } }
-    @keyframes ecmSlideIn { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-
-    .ecm-header {
-      display: flex;
-      align-items: flex-start;
-      justify-content: space-between;
-      padding: 18px 22px;
-      background: linear-gradient(135deg, #4361ee 0%, #7c3aed 100%);
-      color: #fff;
-    }
-    .ecm-header-title {
-      display: flex;
-      align-items: center;
-      gap: 12px;
-    }
-    .ecm-header-title > i {
-      width: 38px; height: 38px;
-      border-radius: 10px;
-      background: rgba(255, 255, 255, 0.15);
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1rem;
-    }
-    .ecm-header-sub {
-      font-size: .72rem;
-      text-transform: uppercase;
-      letter-spacing: .08em;
-      opacity: .85;
-      font-weight: 600;
-    }
-    .ecm-header h3 {
-      margin: 2px 0 0 0;
-      font-size: 1.05rem;
-      font-weight: 700;
-      line-height: 1.2;
-    }
-    .ecm-close {
-      background: rgba(255, 255, 255, 0.15);
-      border: none;
-      color: #fff;
-      width: 32px; height: 32px;
-      border-radius: 8px;
-      cursor: pointer;
-      transition: background .15s;
-    }
-    .ecm-close:hover { background: rgba(255, 255, 255, 0.28); }
-
-    .ecm-body {
-      padding: 22px;
-      display: flex;
-      flex-direction: column;
-      gap: 14px;
-    }
-    .ecm-form-row {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 12px;
-    }
-    @media (max-width: 540px) {
-      .ecm-form-row { grid-template-columns: 1fr; }
-    }
-    .ecm-field {
-      display: flex;
-      flex-direction: column;
-      gap: 6px;
-    }
-    .ecm-field label {
-      font-size: .72rem;
-      font-weight: 700;
-      color: #6b7280;
-      text-transform: uppercase;
-      letter-spacing: .05em;
-    }
-    .ecm-field input {
-      padding: 10px 12px;
-      border: 1.5px solid #e5e7eb;
-      border-radius: 8px;
-      font-size: .92rem;
-      color: #1a1a2e;
-      background: #f9fafb;
-      transition: border-color .15s, background .15s;
-      width: 100%;
-      font-family: inherit;
-    }
-    .ecm-field input:focus {
-      outline: none;
-      border-color: #4361ee;
-      background: #fff;
-      box-shadow: 0 0 0 3px rgba(67, 97, 238, 0.12);
-    }
-
-    .ecm-info {
-      display: flex;
-      gap: 10px;
-      padding: 10px 14px;
-      background: #f0f4ff;
-      border-radius: 8px;
-      color: #4b5563;
-      font-size: .78rem;
-      line-height: 1.5;
-    }
-    .ecm-info i { color: #4361ee; margin-top: 2px; flex-shrink: 0; }
-    .ecm-info strong { color: #1a1a2e; }
-
-    .ecm-footer {
-      display: flex;
-      justify-content: flex-end;
-      gap: 10px;
-      padding: 16px 22px;
-      background: #f9fafb;
-      border-top: 1px solid #e5e7eb;
-    }
-    .ecm-btn {
-      display: inline-flex;
-      align-items: center;
-      gap: 6px;
-      padding: 10px 18px;
-      border-radius: 8px;
-      font-size: .9rem;
-      font-weight: 600;
-      cursor: pointer;
-      border: 1.5px solid transparent;
-      transition: background .15s, border-color .15s, transform .12s;
-      font-family: inherit;
-    }
-    .ecm-btn:active { transform: scale(0.98); }
-    .ecm-btn--secondary {
-      background: #fff;
-      border-color: #e5e7eb;
-      color: #4b5563;
-    }
-    .ecm-btn--secondary:hover { background: #f3f4f6; }
-    .ecm-btn--primary {
-      background: linear-gradient(135deg, #4361ee, #7c3aed);
-      color: #fff;
-    }
-    .ecm-btn--primary:hover { opacity: .92; }
-    .ecm-btn--primary:disabled { opacity: .6; cursor: not-allowed; }
-
-    /* ── Personal Records ─────────────────────────────────── */
-    .pr-grid {
-      display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
-      gap: 1rem;
-      padding-top: .5rem;
-    }
-    .pr-card {
-      background: linear-gradient(135deg, #f8f9ff, #eef0ff);
-      border-radius: 12px;
-      padding: 1rem;
-      text-align: center;
-      border: 1.5px solid #d8dcff;
-    }
-    .pr-card .pr-icon { font-size: 1.6rem; margin-bottom: .4rem; }
-    .pr-card .pr-value { font-size: 1.4rem; font-weight: 800; color: #4e54c8; }
-    .pr-card .pr-label { font-size: .75rem; color: #666; margin-top: .2rem; }
-    .pr-card .pr-date  { font-size: .7rem; color: #aaa; margin-top: .3rem; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Statistiche - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/hr-zones.css">
+    <link rel="stylesheet" href="/css/statistiche.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#12294A">
+    <script>
+        // Le app installate prima di dicembre 2026 mandano ancora qui i file
+        // condivisi da Android. L'import vive su Oggi.
+        if (new URLSearchParams(location.search).get('shared') === '1') location.replace('/dashboard?shared=1');
+    </script>
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
 
-  <!-- NAVBAR (unificata via /css/app-nav.css + /js/app-nav.js) -->
-  <nav class="app-nav">
-    <div class="app-nav-inner">
-      <a href="/dashboard" class="app-nav-brand">
-        <i class="fas fa-chart-line"></i>
-        <span>Statistiche</span>
-      </a>
-      <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-        <span class="app-nav-toggle-line"></span>
-        <span class="app-nav-toggle-line"></span>
-        <span class="app-nav-toggle-line"></span>
-      </button>
-      <div class="app-nav-menu" id="appNavMenu">
-        <a href="/dashboard" class="app-nav-link"><i class="fas fa-home"></i><span>Dashboard</span></a>
-        <a href="/planner" class="app-nav-link"><i class="fas fa-calendar-alt"></i><span>Planner</span></a>
-        <a href="/archivio" class="app-nav-link"><i class="fas fa-calendar-days"></i><span>Archivio</span></a>
-        <a href="/ai-trainer" class="app-nav-link"><i class="fas fa-robot"></i><span>AI Trainer</span></a>
-        <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></button>
-      </div>
+<main id="mainContent">
+    <section class="vs-notte" aria-label="Riepilogo">
+        <div class="vs-pagina vs-fascia st-testa">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="st-dove">Statistiche</div></div>
+            </div>
+            <div class="vs-scelta" id="periodo" role="group" aria-label="Periodo">
+                <button type="button" data-v="7">7 giorni</button>
+                <button type="button" data-v="30" aria-pressed="true">30 giorni</button>
+                <button type="button" data-v="90">3 mesi</button>
+                <button type="button" data-v="0">Tutto</button>
+            </div>
+            <div id="riepilogo" aria-live="polite"><p class="vs-testo">Leggo gli allenamenti…</p></div>
+        </div>
+    </section>
+
+    <div class="vs-pagina st-corpo" id="corpo" hidden>
+        <section class="vs-pila" id="sezColonne">
+            <div class="vs-capo">
+                <h2 class="vs-sezione" id="titoloColonne"></h2>
+                <div class="vs-scelta vs-scelta--piccola" id="misura" role="group" aria-label="Cosa mostrare">
+                    <button type="button" data-v="km" aria-pressed="true">Km</button>
+                    <button type="button" data-v="min">Tempo</button>
+                    <button type="button" data-v="kcal">Kcal</button>
+                </div>
+            </div>
+            <p class="st-letto" id="lettoColonne" aria-live="polite"></p>
+            <div class="st-grafico" id="colonne"></div>
+            <div class="st-legenda" id="legendaColonne"></div>
+            <details class="st-tabella"><summary>Vedi i numeri</summary><div id="tabellaColonne"></div></details>
+        </section>
+
+        <section class="vs-pila" id="sezZone">
+            <h2 class="vs-sezione">Quanto forte</h2>
+            <div id="zone"></div>
+        </section>
+
+        <section class="vs-pila" id="sezCorse">
+            <div class="vs-capo">
+                <h2 class="vs-sezione">Corsa per corsa</h2>
+                <div class="vs-scelta vs-scelta--piccola" id="lente" role="group" aria-label="Cosa mostrare">
+                    <button type="button" data-v="fc" aria-pressed="true">Battito</button>
+                    <button type="button" data-v="passo">Passo</button>
+                </div>
+            </div>
+            <p class="st-letto" id="lettoCorse" aria-live="polite"></p>
+            <div class="st-grafico st-grafico--punti" id="corse"></div>
+            <p class="vs-nota" id="notaCorse"></p>
+        </section>
+
+        <section class="vs-pila" id="sezAderenza">
+            <h2 class="vs-sezione">Aderenza al programma</h2>
+            <div id="aderenza"></div>
+        </section>
+
+        <section class="vs-pila" id="sezAttivita">
+            <h2 class="vs-sezione">Come hai diviso il tempo</h2>
+            <div id="attivita"></div>
+        </section>
+
+        <section class="vs-pila" id="sezRecord">
+            <h2 class="vs-sezione">I tuoi migliori</h2>
+            <div id="record"></div>
+        </section>
+
+        <p class="vs-testo">Le singole sedute, con mappe e note, sono nell’<a class="vs-link" href="/archivio">Archivio</a>.</p>
     </div>
-  </nav>
+</main>
 
-  <!-- PAGINA -->
-  <main id="mainContent" class="stats-page">
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
 
-    <!-- Header -->
-    <div class="stats-header" style="display:flex;align-items:flex-start;justify-content:space-between;gap:12px;flex-wrap:wrap;">
-      <div>
-        <h1><i class="fas fa-chart-line" style="color:#4e54c8;margin-right:8px;"></i>Le tue Statistiche</h1>
-        <p>Monitora i tuoi progressi e l'andamento degli allenamenti</p>
-      </div>
-      <button id="importGarminBtn" class="period-btn" style="display:inline-flex;align-items:center;gap:8px;border-color:#e0524d;color:#e0524d;font-weight:600;">
-        <i class="fas fa-file-import"></i> Importa da Garmin
-      </button>
-    </div>
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
 
-    <!-- Filtro periodo -->
-    <div class="period-filter">
-      <button class="period-btn active" data-period="7">Ultima settimana</button>
-      <button class="period-btn" data-period="30">Ultimo mese</button>
-      <button class="period-btn" data-period="90">Ultimi 3 mesi</button>
-      <button class="period-btn" data-period="0">Tutto</button>
-    </div>
-
-    <!-- KPI -->
-    <div class="kpi-grid">
-      <div class="kpi-card" title="Schede di allenamento create nel periodo selezionato">
-        <div class="kpi-icon blue"><i class="fas fa-calendar-check"></i></div>
-        <div>
-          <div class="kpi-value" id="kpiTotale">—</div>
-          <div class="kpi-label">Schede nel periodo</div>
-        </div>
-      </div>
-      <div class="kpi-card" title="Schede effettivamente completate nel periodo">
-        <div class="kpi-icon green"><i class="fas fa-check-circle"></i></div>
-        <div>
-          <div class="kpi-value" id="kpiCompletati">—</div>
-          <div class="kpi-label">Completate nel periodo</div>
-        </div>
-      </div>
-      <div class="kpi-card" title="Media BPM sugli allenamenti completati con FC registrata">
-        <div class="kpi-icon red"><i class="fas fa-heartbeat"></i></div>
-        <div>
-          <div class="kpi-value" id="kpiBpm">—</div>
-          <div class="kpi-label">BPM medio (completati)</div>
-        </div>
-      </div>
-      <div class="kpi-card" title="Minuti totali pianificati nelle schede del periodo">
-        <div class="kpi-icon orange"><i class="fas fa-clock"></i></div>
-        <div>
-          <div class="kpi-value" id="kpiDurata">—</div>
-          <div class="kpi-label">Minuti pianificati</div>
-        </div>
-      </div>
-      <div class="kpi-card" title="Calorie totali bruciate negli allenamenti completati nel periodo">
-        <div class="kpi-icon orange"><i class="fas fa-fire"></i></div>
-        <div>
-          <div class="kpi-value" id="kpiCalorie">—</div>
-          <div class="kpi-label">Calorie bruciate</div>
-        </div>
-      </div>
-    </div>
-
-    <!-- Aderenza al programma -->
-    <div id="adherenceCard" class="adh-card"></div>
-    <style>
-      .adh-card{background:#fff;border-radius:16px;padding:18px 20px;margin-bottom:20px;box-shadow:0 4px 16px rgba(15,23,42,.06)}
-      .adh-head{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
-      .adh-title{font-size:1rem;font-weight:700;color:#1a1a2e;display:flex;align-items:center;gap:8px}
-      .adh-pct{font-size:1.6rem;font-weight:800}
-      .adh-bar{height:10px;border-radius:999px;background:#eef2f7;overflow:hidden}
-      .adh-fill{height:100%;border-radius:999px;transition:width .5s cubic-bezier(.16,1,.3,1)}
-      .adh-legend{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px;font-size:.86rem;color:#64748b}
-      .adh-item b{font-size:1.05rem;margin-right:3px}
-      .adh-empty{color:#94a3b8;font-size:.9rem;text-align:center;padding:6px}
-    </style>
-
-    <!-- Grafici riga 1 -->
-    <div class="charts-grid">
-
-      <!-- BPM -->
-      <div class="chart-card">
-        <div class="chart-title">
-          <i class="fas fa-heartbeat"></i> Andamento Frequenza Cardiaca (BPM)
-        </div>
-        <div id="bpmChartWrapper" class="chart-container" style="display:none;">
-          <canvas id="bpmChart"></canvas>
-        </div>
-        <div id="bpmEmptyState" class="state-box">
-          <i class="fas fa-heart-broken"></i>
-          <p>Completa degli allenamenti con BPM registrato per vedere il grafico</p>
-        </div>
-      </div>
-
-      <!-- Distribuzione attività -->
-      <div class="chart-card">
-        <div class="chart-title">
-          <i class="fas fa-pie-chart"></i> Distribuzione Attività
-        </div>
-        <div id="activityChartWrapper" class="chart-container" style="display:none;">
-          <canvas id="activityChart"></canvas>
-        </div>
-        <div id="activityEmptyState" class="state-box">
-          <i class="fas fa-running"></i>
-          <p>Nessuna attività registrata nel periodo selezionato</p>
-        </div>
-      </div>
-
-    </div>
-
-    <!-- Zone cardio -->
-    <div class="charts-grid">
-      <div class="chart-card full-width">
-        <div class="chart-title">
-          <i class="fas fa-heart-pulse"></i> Zone Cardio
-        </div>
-        <div id="hrZonesBody"></div>
-      </div>
-    </div>
-
-    <!-- Grafici riga 2 -->
-    <div class="charts-grid">
-      <div class="chart-card full-width">
-        <div class="chart-title">
-          <i class="fas fa-bar-chart"></i> Allenamenti Completati per Settimana
-        </div>
-        <div id="weeklyChartWrapper" class="chart-container tall" style="display:none;">
-          <canvas id="weeklyChart"></canvas>
-        </div>
-        <div id="weeklyEmptyState" class="state-box">
-          <i class="fas fa-calendar-times"></i>
-          <p>Nessun dato disponibile per il periodo selezionato</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Tabella ultimi allenamenti -->
-    <div class="recent-table-card">
-      <div class="section-title">
-        <i class="fas fa-list-ul"></i> Ultimi Allenamenti
-      </div>
-      <div id="recentTableWrapper">
-        <div class="state-box">
-          <i class="fas fa-spinner fa-spin"></i>
-          <p>Caricamento...</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- ── Progressi per Attività ─────────────────────────── -->
-    <div class="section-title" style="margin-top:2rem;">
-      <i class="fas fa-trophy"></i> Progressi &amp; Personal Records
-    </div>
-
-    <div class="charts-grid">
-      <div class="chart-card">
-        <div class="chart-title"><i class="fas fa-clock"></i> Trend Durata per Attività</div>
-        <div id="durationTrendWrapper" class="chart-container" style="display:none;">
-          <canvas id="durationTrendChart"></canvas>
-        </div>
-        <div id="durationTrendEmpty" class="state-box">
-          <i class="fas fa-chart-line"></i><p>Completa allenamenti per vedere il trend</p>
-        </div>
-      </div>
-      <div class="chart-card">
-        <div class="chart-title"><i class="fas fa-fire"></i> Calorie per Settimana</div>
-        <div id="calWeekWrapper" class="chart-container" style="display:none;">
-          <canvas id="calWeekChart"></canvas>
-        </div>
-        <div id="calWeekEmpty" class="state-box">
-          <i class="fas fa-fire"></i><p>Inserisci le calorie per vedere il grafico</p>
-        </div>
-      </div>
-    </div>
-
-    <!-- Personal Records -->
-    <div class="recent-table-card" style="margin-top:1.5rem;">
-      <div class="section-title">
-        <i class="fas fa-medal"></i> Personal Records
-      </div>
-      <div id="personalRecords" class="pr-grid">
-        <div class="state-box"><i class="fas fa-spinner fa-spin"></i><p>Caricamento...</p></div>
-      </div>
-    </div>
-
-  </main>
-
-  <!-- ════════════════════════════════════════════════════════════════
-       MODAL "Modifica completamento" (Opzione B)
-       Aperto da stats-fixed.js → openEditModal()
-       ════════════════════════════════════════════════════════════════ -->
-  <div id="editCompletionModal" class="ecm-modal" role="dialog" aria-modal="true" aria-labelledby="ecmTitle">
-    <div class="ecm-backdrop" onclick="statsCloseEditModal()"></div>
-    <div class="ecm-dialog">
-      <div class="ecm-header">
-        <div class="ecm-header-title">
-          <i class="fas fa-pen-to-square"></i>
-          <div>
-            <div class="ecm-header-sub">Modifica completamento</div>
-            <h3 id="ecmTitle">—</h3>
-          </div>
-        </div>
-        <button class="ecm-close" onclick="statsCloseEditModal()" aria-label="Chiudi">
-          <i class="fas fa-times"></i>
-        </button>
-      </div>
-
-      <div class="ecm-body">
-        <div class="ecm-form-row">
-          <div class="ecm-field">
-            <label for="ecmDate">Data e ora svolgimento *</label>
-            <input type="datetime-local" id="ecmDate" required>
-          </div>
-          <div class="ecm-field">
-            <label for="ecmDuration">Durata effettiva (min) *</label>
-            <input type="number" id="ecmDuration" min="1" max="600" step="1" placeholder="Es. 45" required>
-          </div>
-        </div>
-
-        <div class="ecm-form-row">
-          <div class="ecm-field">
-            <label for="ecmCalories">Calorie bruciate</label>
-            <input type="number" id="ecmCalories" min="0" max="5000" step="1" placeholder="Es. 300">
-          </div>
-          <div class="ecm-field">
-            <label for="ecmDistance">Distanza (km)</label>
-            <input type="number" id="ecmDistance" min="0" max="500" step="0.1" placeholder="Es. 5.2">
-          </div>
-        </div>
-
-        <div class="ecm-form-row">
-          <div class="ecm-field">
-            <label for="ecmHeartRate">FC media (bpm)</label>
-            <input type="number" id="ecmHeartRate" min="30" max="240" step="1" placeholder="Es. 145">
-          </div>
-          <div class="ecm-field">
-            <label for="ecmNotes">Note</label>
-            <input type="text" id="ecmNotes" placeholder="Es. ottima forma">
-          </div>
-        </div>
-
-        <div class="ecm-info">
-          <i class="fas fa-info-circle"></i>
-          <span>
-            Le modifiche aggiornano <strong>completed_workouts</strong> e sincronizzano <strong>workout_plans</strong>.
-            Per annullare invece il completamento usa il pulsante <i class="fas fa-undo"></i> nella tabella.
-          </span>
-        </div>
-      </div>
-
-      <div class="ecm-footer">
-        <button class="ecm-btn ecm-btn--secondary" onclick="statsCloseEditModal()">Annulla</button>
-        <button class="ecm-btn ecm-btn--primary" id="ecmSaveBtn" onclick="statsSaveEditCompletion()">
-          <i class="fas fa-save"></i> Salva modifiche
-        </button>
-      </div>
-    </div>
-  </div>
-
-  <!-- utils.js per showToast/showConfirm eleganti -->
-  <script src="/js/utils.js"></script>
-  <!-- Import attività da file TCX (Garmin) -->
-  <!-- weather.js PRIMA di tcx-import.js: l'import lo usa per
-     recuperare il meteo storico dell'attività -->
-<script src="/js/weather.js"></script>
-    <!-- daily-metrics.js serve a tcx-import.js: la finestra di import
-         raccoglie anche i dati del mattino (variabilita', VO2max, FC a
-         riposo) nel momento in cui l'orologio e' ancora in mano. Senza,
-         quei campi non compaiono e il resto dell'import non cambia. -->
-    <script src="/js/daily-metrics.js"></script>
-<script src="/js/tcx-import.js"></script>
-  <!-- hr-zones.js prima di stats-fixed.js: deve registrare window.hrZonesRender
-       prima che renderAll() provi a chiamarla -->
-  <!-- hr-model.js: modello unico delle zone, condiviso con la
-     stima di recupero sulla dashboard -->
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/utils.js"></script>
 <script src="/js/hr-model.js"></script>
-<script src="/js/hr-zones.js"></script>
-
-  <!-- stats-fixed.js caricato PER ULTIMO, dopo tutti gli script sopra -->
-  <script src="/js/stats-fixed.js"></script>
-  <script>
-    document.addEventListener('DOMContentLoaded', function () {
-      var btn = document.getElementById('importGarminBtn');
-      if (btn) btn.addEventListener('click', function () {
-        window.openTcxImport(function () {
-          if (window.statsRefresh) window.statsRefresh();
-        });
-      });
-
-      // Arrivo da condivisione Android (Share Target): apri l'import
-      // con il file già ricevuto dal service worker.
-      if (new URLSearchParams(location.search).get('shared') === '1') {
-        history.replaceState({}, '', '/stats'); // pulisci l'URL
-        if (window.openTcxImportFromShare) {
-          window.openTcxImportFromShare(function () {
-            if (window.statsRefresh) window.statsRefresh();
-          });
-        }
-      }
-    });
-  </script>
-
-  <!-- ESC chiude il modal -->
-  <script>
-    document.addEventListener('keydown', function (e) {
-      if (e.key === 'Escape') {
-        var m = document.getElementById('editCompletionModal');
-        if (m && m.classList.contains('is-open')) statsCloseEditModal();
-      }
-    });
-  </script>
-
+<!-- plan-days.js PRIMA di oggi.js (pulizia dei titoli), oggi.js PRIMA di
+     conti.js (le date), conti.js PRIMA della pagina -->
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/conti.js"></script>
+<script src="/js/statistiche.js"></script>
 </body>
 </html>

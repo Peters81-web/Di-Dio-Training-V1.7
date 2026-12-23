@@ -1,0 +1,87 @@
+/* ==================================================================
+   statistiche.css — la pagina Statistiche. I pezzi comuni in vs2.css.
+   ================================================================== */
+.vs2 .st-testa { display: flex; flex-direction: column; gap: 18px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.vs2 .st-dove { font-size: 15px; font-weight: 650; }
+.vs2 #riepilogo { display: flex; flex-direction: column; gap: 14px; min-height: 164px; }
+.vs2 .st-unita { font-size: .5em; letter-spacing: -.01em; }
+.vs2 #riepilogo .vs-dati { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; max-width: 460px; }
+.vs2 #riepilogo dd { font-size: clamp(19px, 5.9vw, 25px); }
+.vs2 .st-corpo { display: flex; flex-direction: column; gap: 44px; padding: 28px var(--bordo) 0; }
+.vs2 .st-corpo[hidden], .vs2 .st-corpo [hidden] { display: none; }
+
+/* Il valore toccato: sempre in vista, sopra il grafico. */
+.vs2 .st-letto { margin: 0; min-height: 46px; font-size: 14px; color: var(--testo-2); }
+.vs2 .st-letto strong { display: block; font-size: 21px; line-height: 1.2; font-weight: 750; font-variant-numeric: tabular-nums; color: var(--testo); }
+.vs2 .st-frase { margin: 0 0 6px; font-size: 15px; color: var(--testo-2); }
+.vs2 .st-frase strong { margin-right: 2px; font-size: 25px; font-weight: 750; font-stretch: 108%; color: var(--testo); }
+
+/* ── Piano comune ai due grafici ───────────────────────────────── */
+.vs2 .st-grafico { position: relative; height: 176px; margin: 14px 0 24px; }
+.vs2 .st-riga { position: absolute; left: 0; right: 0; border-top: 1px solid var(--riga); pointer-events: none; }
+.vs2 .st-riga > span { position: absolute; left: 0; bottom: 1px; font-size: 12px; color: var(--testo-3); }
+
+/* ── Colonne ───────────────────────────────────────────────────── */
+.vs2 .st-colonne { position: absolute; inset: 0 0 0 46px; display: flex; align-items: flex-end; border-bottom: 1px solid var(--testo-3); }
+.vs2 .st-colonna { position: relative; flex: 1 1 0; min-width: 0; height: 100%; display: flex; align-items: flex-end; justify-content: center; padding: 0; border: 0; background: none; cursor: pointer; }
+.vs2 .st-barra {
+  display: flex; flex-direction: column-reverse; gap: 2px; width: 62%; max-width: 30px;
+  transform: skewX(var(--scia)); transform-origin: bottom;
+}
+.vs2 .st-parte { flex-basis: 0; min-height: 0; background: var(--z2); }
+.vs2 .st-parte:last-child { border-radius: 3px 3px 0 0; }
+.vs2 .st-grafico:not(.st-grafico--zone) .st-colonna:not(.st-scelta) .st-barra { opacity: .7; }
+/* Coi colori delle zone non si sbiadisce niente: la scelta si vede sotto. */
+.vs2 .st-colonna.st-scelta::after { content: ''; position: absolute; left: 12%; right: 12%; bottom: -3px; height: 4px; background: var(--navy); }
+.vs2 .st-colonna:hover .st-barra { opacity: 1; }
+.vs2 .st-asse { position: absolute; top: calc(100% + 6px); left: 50%; transform: translateX(-50%); font-size: 12px; white-space: nowrap; color: var(--testo-3); }
+.vs2 .st-colonna:last-child .st-asse { left: auto; right: 0; transform: none; }
+.vs2 .st-scelta .st-asse { color: var(--testo); font-weight: 700; }
+
+/* La stessa intensita' ha lo stesso colore ovunque. */
+.vs2 [data-z="1"] { background: var(--z1); }
+.vs2 .st-parte[data-z="2"], .vs2 .st-legenda [data-z="2"] { background: var(--z2); }
+.vs2 .st-parte[data-z="3"], .vs2 .st-legenda [data-z="3"] { background: var(--z3); }
+.vs2 .st-parte[data-z="4"], .vs2 .st-legenda [data-z="4"] { background: var(--z4); }
+.vs2 .st-parte[data-z="5"], .vs2 .st-legenda [data-z="5"] { background: var(--z5); }
+.vs2 .st-parte[data-z="forza"], .vs2 .st-legenda [data-z="forza"] { background: var(--forza); }
+.vs2 .st-parte[data-z="senza"], .vs2 .st-legenda [data-z="senza"] { background: var(--riga); }
+
+.vs2 .st-legenda { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; color: var(--testo-2); }
+.vs2 .st-legenda span { display: inline-flex; align-items: center; gap: 7px; }
+.vs2 .st-legenda i { flex: none; width: 12px; height: 12px; transform: skewX(var(--scia)); }
+
+.vs2 .st-tabella summary { display: inline-flex; align-items: center; min-height: 44px; font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; list-style: none; }
+.vs2 .st-tabella summary::-webkit-details-marker { display: none; }
+.vs2 .st-tabella table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+.vs2 .st-tabella :is(th, td) { padding: 8px 0; border-bottom: 1px solid var(--riga); text-align: right; font-weight: 400; }
+.vs2 .st-tabella :is(th, td):first-child { text-align: left; }
+.vs2 .st-tabella thead th { color: var(--testo-3); }
+
+/* ── Punti ─────────────────────────────────────────────────────── */
+.vs2 .st-piano { position: absolute; inset: 0 8px 0 46px; touch-action: pan-y; cursor: crosshair; }
+.vs2 .st-piano svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.vs2 .st-piano polyline { fill: none; stroke: var(--rosso); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
+.vs2 .st-punto { position: absolute; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--z2); box-shadow: 0 0 0 2px var(--fondo); }
+.vs2 .st-punto.st-scelta { z-index: 2; width: 15px; height: 15px; margin: 0 0 -7.5px -7.5px; background: var(--navy); }
+.vs2 .st-estremi { position: absolute; top: calc(100% + 6px); left: 46px; right: 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--testo-3); }
+
+/* ── Aderenza: una tacca per scheda ────────────────────────────── */
+.vs2 .st-tacche { display: flex; flex-wrap: wrap; gap: 5px; margin: 4px 0 14px; padding-right: 5px; }
+.vs2 .st-tacche i { width: 8px; height: 30px; border-radius: 1px; transform: skewX(var(--scia)); }
+.vs2 [data-s="fatto"] { background: var(--navy); }
+.vs2 [data-s="riposo"] { background: var(--z1); }
+.vs2 [data-s="saltato"] { background: var(--rosso); }
+.vs2 [data-s="indietro"] { box-shadow: inset 0 0 0 1.5px var(--testo-3); }
+.vs2 #aderenza .vs-nota { margin-top: 8px; }
+
+/* ── Attivita' e record ────────────────────────────────────────── */
+.vs2 .st-att { display: grid; grid-template-columns: 82px minmax(0, 1fr) 62px; align-items: center; gap: 0 12px; padding: 8px 0; font-size: 15px; }
+.vs2 .st-att__nome { font-weight: 650; }
+.vs2 .st-att__barra { display: block; height: 100%; background: var(--z2); }
+.vs2 .st-att__n { grid-column: 2 / -1; font-size: 13px; color: var(--testo-3); }
+.vs2 .st-record { margin: 0; }
+.vs2 .st-record > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--riga); }
+.vs2 .st-record dt { font-size: 15px; }
+.vs2 .st-record small { display: block; font-size: 13px; color: var(--testo-3); }
+.vs2 .st-record dd { margin: 0; font-size: 19px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }

@@ -117,6 +117,45 @@ function archivioPieno(d) {
     p('s19', '2026-12-19', { name: '19 Dicembre – Corsa facile Z1-Z2', status: 'saltato', skip_reason: 'Maltempo' }));
 }
 
+/**
+ * Le settimane vere da luglio a dicembre 2026: lunedi', poi per tipo il
+ * numero di sedute, i minuti, i km e le kcal. Le singole sedute si
+ * ricavano dividendo in parti uguali. Dicembre viene da DICEMBRE.
+ */
+const SETTIMANE = [
+  ['2026-06-29', 'running', 2, 54, 9.3, 830], ['2026-07-06', 'running', 1, 34, 5.1, 432], ['2026-07-06', 'gym', 2, 150, 0, 766],
+  ['2026-07-27', 'running', 4, 160, 24.2, 2108], ['2026-08-03', 'running', 5, 225, 33.8, 2919], ['2026-08-03', 'cycling', 1, 84, 12.9, 367],
+  ['2026-08-10', 'running', 3, 185, 27, 2319], ['2026-08-10', 'cycling', 2, 128, 24.8, 676], ['2026-08-17', 'cycling', 2, 100, 14.7, 745],
+  ['2026-08-24', 'gym', 4, 195, 0, 1459], ['2026-08-24', 'running', 1, 40, 5.1, 402], ['2026-08-31', 'running', 3, 196, 25.8, 2197],
+  ['2026-09-07', 'running', 5, 209, 29.9, 2438], ['2026-09-07', 'gym', 2, 130, 0, 814], ['2026-09-14', 'running', 4, 183, 26.3, 2228],
+  ['2026-09-14', 'walking', 1, 60, 4.3, 318], ['2026-09-21', 'running', 3, 123, 18.4, 1586], ['2026-09-28', 'running', 3, 78, 12.9, 939],
+  ['2026-09-28', 'mobility', 1, 55, 0, 266], ['2026-10-05', 'running', 4, 158, 22.5, 1870], ['2026-10-12', 'running', 3, 135, 21.4, 1776],
+  ['2026-10-12', 'gym', 1, 46, 0, 326], ['2026-10-19', 'running', 3, 129, 18.2, 1432], ['2026-10-26', 'running', 3, 143, 19.7, 1617],
+  ['2026-10-26', 'gym', 1, 54, 0, 374], ['2026-11-02', 'running', 4, 182, 25.2, 1969], ['2026-11-09', 'running', 3, 156, 21.1, 1761],
+  ['2026-11-09', 'gym', 1, 83, 0, 619], ['2026-11-16', 'running', 3, 155, 21.9, 1848], ['2026-11-23', 'running', 4, 175, 27.3, 2242]
+];
+
+/** Da passare a "cambia": cinque mesi di storia, schede del coach comprese. */
+function storiaPiena(d) {
+  archivioPieno(d);
+  const lun = g => new Date(g + 'T18:00:00+01:00').getTime();
+  SETTIMANE.forEach((r, k) => {
+    for (let i = 0; i < r[2]; i++) {
+      const fc = 128 + (k * 7 + i * 11) % 32, vecchia = r[0] < '2026-08-17';
+      const quando = new Date(lun(r[0]) + (i * 2 + (r[1] === 'running' ? 0 : 1)) % 7 * 86400000).toISOString();
+      d.completed_workouts.push({ id: 's' + k + '-' + i, user_id: 'u1', workout_id: null, completed_at: quando,
+        actual_duration: Math.round(r[3] / r[2]), distance: r[4] ? Math.round(r[4] / r[2] * 10) / 10 : null,
+        calories_burned: Math.round(r[5] / r[2]), heart_rate_avg: fc,
+        workout_plans: { name: (r[1] === 'running' ? 'Corsa' : 'Seduta') + ' facile', activity_type: r[1], hr_series: vecchia ? null
+          : Array.from({ length: 60 }, (_, j) => [j * 30, Math.round(fc - 12 + j / 4 + 8 * Math.sin(j / 5))]) } });
+    }
+  });
+  d.completed_workouts.sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
+  // Il programma di dicembre: chi e' fatto ha spesso status rimasto da_fare.
+  DICEMBRE.filter(r => /Dicembre/.test(r[8])).forEach((r, i) => d.workout_plans.push(p('d' + i, '2026-12-' + r[0].slice(0, 2),
+    { name: r[8], completed: true, status: i % 2 ? 'da_fare' : 'completato', completed_at: '2026-12-' + r[0] + ':00+01:00' })));
+}
+
 /** Il sostituto della libreria: abbastanza PostgREST per queste pagine. */
 function libreria(d) {
   return `window.supabase = { createClient: function () {
@@ -124,8 +163,13 @@ function libreria(d) {
     window.__scritture = [];
     function q(tab) {
       var f = [], uno = false, scrive = null, o = {};
-      ['select','order','limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
+      ['limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
       ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; window.__scritture.push([tab, m, v || null]); return o; }; });
+      // __manca: colonne che il database non ha ancora. __limite: quante righe
+      // restituisce al massimo, e allora l'ordine chiesto conta davvero.
+      var chieste = '', ordine = null;
+      o.select = function (c) { chieste = String(c || ''); return o; };
+      o.order = function (c, x) { ordine = ordine || [c, !x || x.ascending !== false]; return o; };
       o.eq = function (c, v) { f.push(function (r) { return r[c] === undefined || r[c] === v; }); return o; };
       o.in = function (c, v) { f.push(function (r) { return v.indexOf(r[c]) !== -1; }); return o; };
       o.gte = function (c, v) { f.push(function (r) { return !r[c] || String(r[c]) >= String(v).slice(0, 10); }); return o; };
@@ -134,6 +178,12 @@ function libreria(d) {
       o.single = o.maybeSingle = function () { uno = true; return o; };
       o.then = function (ok, ko) {
         var r = scrive ? [] : (D[tab] || []).filter(function (x) { return f.every(function (g) { return g(x); }); });
+        var manca = (D.__manca || []).filter(function (c) { return chieste.indexOf(c) !== -1; })[0];
+        if (manca) return Promise.resolve({ data: null, error: { code: '42703', message: 'column ' + tab + '.' + manca + ' does not exist' } }).then(ok, ko);
+        if (D.__limite) {
+          if (ordine) r.sort(function (a, b) { return String(a[ordine[0]]).localeCompare(String(b[ordine[0]])) * (ordine[1] ? 1 : -1); });
+          r = r.slice(0, D.__limite);
+        }
         return Promise.resolve({ data: uno ? (r[0] || null) : r, error: null }).then(ok, ko);
       };
       return o;
@@ -185,4 +235,4 @@ async function apri(browser, porta, nome, opz) {
   return page;
 }
 
-module.exports = { ADESSO, dati, archivioPieno, servi, apri };
+module.exports = { ADESSO, dati, archivioPieno, storiaPiena, servi, apri };

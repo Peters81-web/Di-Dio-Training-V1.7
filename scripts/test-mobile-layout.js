@@ -108,6 +108,36 @@ function checkTrue(name, cond, detail) {
     await page.close();
   }));
 
+  // ── Statistiche, con cinque mesi di storia ──────────────────────
+  // I grafici sono la parte che esce per prima: si provano tutti i periodi,
+  // con ogni misura.
+  console.log('\n— statistiche piene, per larghezza di schermo —');
+  await Promise.all([320, 360, 390, 414].map(async w => {
+    const page = await Finto.apri(browser, porta, 'stats.html', { cambia: Finto.storiaPiena, pagina: { viewport: { width: w, height: 900 } } });
+    const guai = [];
+    for (const g of ['7', '30', '90', '0']) {
+      await page.click('#periodo [data-v="' + g + '"]');
+      for (const m of ['km', 'min', 'kcal']) {
+        await page.click('#misura [data-v="' + m + '"]');
+        guai.push(...await page.evaluate(dove => {
+          const v = [], larga = document.documentElement.scrollWidth - document.documentElement.clientWidth;
+          if (larga > 0) v.push(dove + ' pagina +' + larga);
+          document.querySelectorAll('.vs-scelta button').forEach(b => {
+            // Il gruppo nasconde cio' che sporge: si guarda il bordo del gruppo, non del pulsante.
+            const g = b.parentNode.getBoundingClientRect();
+            if (b.offsetParent && (b.scrollWidth > b.clientWidth + 1 || b.getBoundingClientRect().right > g.right + 1)) v.push(dove + ' tagliato ' + b.textContent);
+          });
+          const e = [...document.querySelectorAll('.st-asse')].filter(x => x.textContent).map(x => {
+            const r = document.createRange(); r.selectNodeContents(x); return r.getBoundingClientRect(); });
+          for (let i = 1; i < e.length; i++) if (e[i].left < e[i - 1].right) v.push(dove + ' date sovrapposte');
+          return v;
+        }, g + '/' + m));
+      }
+    }
+    checkTrue(w + 'px: niente esce, si taglia o si sovrappone', guai.length === 0, guai.slice(0, 4).join('; '));
+    await page.close();
+  }));
+
   // ── Le altre pagine, a 360px ────────────────────────────────────
   // Qui si guarda solo l'impalcatura: senza dati veri il contenuto
   // dinamico non c'e', quindi un riquadro che esce SOLO da pieno non
