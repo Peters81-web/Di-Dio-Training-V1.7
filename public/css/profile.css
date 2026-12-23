@@ -9,7 +9,8 @@
 .vs2 .pr-chi .vs-btn { align-self: flex-start; min-height: 44px; }
 
 .vs2 .pr-cambia { min-height: 44px; border: 0; background: none; color: var(--testo-2); font-size: 14px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.vs2 #sezPeso > .vs-btn, .vs2 #garminSection .vs-btn { align-self: stretch; width: 100%; }
+.vs2 :is(#campoVita, #nuovaVita)[hidden] { display: none; }
+.vs2 :is(#sezPeso, #sezVita) > .vs-btn, .vs2 #garminSection .vs-btn { align-self: stretch; width: 100%; }
 
 /* ── Le misure registrate ──────────────────────────────────────── */
 .vs2 .pr-misure { list-style: none; }

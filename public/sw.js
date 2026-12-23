@@ -342,7 +342,9 @@
 //         peso con la data di oggi, e se la lettura fallisce non si apre
 //         una finestra vuota da salvarci sopra. Via Chart.js; punti.js e'
 //         il grafico comune a Statistiche e Profilo.
-const CACHE_NAME  = 'didio-v87';
+//   v88 → Profilo: il girovita, con l'obiettivo giudicato sulla media di
+//         due settimane. Richiede migrations/011.
+const CACHE_NAME  = 'didio-v88';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

@@ -40,6 +40,14 @@
             <p class="st-letto" id="lettoPeso" aria-live="polite" hidden></p>
             <div class="st-grafico st-grafico--punti" id="graficoPeso" hidden></div>
             <button type="button" class="vs-btn" id="nuovaMisura">Aggiungi una misura</button>
+        </section>
+
+        <section class="vs-pila" id="sezVita">
+            <h2 class="vs-sezione">Girovita</h2>
+            <div id="vitaOra"></div>
+            <p class="st-letto" id="lettoGirovita" aria-live="polite" hidden></p>
+            <div class="st-grafico st-grafico--punti" id="graficoGirovita" hidden></div>
+            <button type="button" class="vs-btn vs-btn--linea" id="nuovaVita">Aggiungi il girovita</button>
             <details class="st-tabella" id="storico" hidden><summary></summary><ul class="pr-misure" id="wtHistoryList"></ul></details>
         </section>
 
@@ -122,6 +130,7 @@
         <div class="modal-header"><h2 id="misuraModalT">Nuova misura</h2><button type="button" class="modal-close" data-chiudi aria-label="Chiudi">×</button></div>
         <form id="misuraForm">
             <div class="form-row"><div class="form-group"><label for="wtDate">Giorno</label><input type="date" id="wtDate" class="form-control" required></div><div class="form-group"><label for="wtWeight">Peso (kg)</label><input type="number" inputmode="decimal" id="wtWeight" class="form-control" placeholder="72,5" min="20" max="300" step="0.1"></div></div>
+            <div class="form-group" id="campoVita"><label for="wtWaist">Girovita (cm)</label><input type="number" inputmode="decimal" id="wtWaist" class="form-control" placeholder="98,5" min="40" max="200" step="0.1" aria-describedby="aiutoVita"><p class="dm-hint" id="aiutoVita">All’ombelico, al mattino a digiuno, col metro non stretto.</p></div>
             <div class="form-row"><div class="form-group"><label for="wtBodyFat">Grasso corporeo (%)</label><input type="number" inputmode="decimal" id="wtBodyFat" class="form-control" placeholder="18,5" min="3" max="60" step="0.1"></div><div class="form-group"><label for="wtMuscleMass">Massa muscolare (kg)</label><input type="number" inputmode="decimal" id="wtMuscleMass" class="form-control" placeholder="38" min="10" max="120" step="0.1"></div></div>
             <div class="form-group"><label for="wtNote">Nota</label><input type="text" id="wtNote" class="form-control" maxlength="200" placeholder="mattino, a digiuno"></div>
             <p class="dm-hint">Bastano i campi che hai. Se quel giorno c’è già una misura si aggiorna, e quello che lasci vuoto resta com’era.</p>

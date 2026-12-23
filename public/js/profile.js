@@ -15,7 +15,8 @@
   'use strict';
   var sc = window.supabaseClient, H = window.HrModel, esc = window.escapeHtml;
   var $ = function (id) { return document.getElementById(id); };
-  var utente = null, profilo = null, misure = [], giorniPeso = 0;
+  var utente = null, profilo = null, misure = [], obiettivi = [], giorniPeso = 0;
+  var conVita = true;      // falso finche' non si esegue la migrazione 011
 
   var OBIETTIVI = { perdita_peso: 'Perdere peso', aumento_massa: 'Aumentare la massa', forza: 'Più forza',
                     resistenza: 'Più resistenza', flessibilita: 'Flessibilità', salute: 'Salute generale' };
@@ -35,8 +36,8 @@
   var COLONNE_FC = ['max_heart_rate', 'resting_heart_rate', 'hr_zone_lowers'];
 
   /** prova(colonne) finche' il database non le conosce tutte. Dice quali ha tolto. */
-  async function conRipiego(prova) {
-    var ci = COLONNE_FC.slice(), via = [];
+  async function conRipiego(colonne, prova) {
+    var ci = colonne.slice(), via = [];
     for (;;) {
       var r = await prova(ci);
       var manca = r.error && H.isMissingColumnError(r.error) &&
@@ -50,16 +51,21 @@
 
   async function leggi() {
     var r = await Promise.all([
-      conRipiego(function (c) {
+      conRipiego(COLONNE_FC, function (c) {
         return sc.from('profiles').select(['full_name', 'birthdate', 'gender', 'fitness_goals'].concat(c).join(', ')).eq('id', utente.id).maybeSingle();
       }),
-      sc.from('body_measurements').select('id, date, weight, height, body_fat, muscle_mass, notes')
-        .eq('user_id', utente.id).order('date', { ascending: false })
+      conRipiego(['waist'], function (c) {
+        return sc.from('body_measurements').select(['id', 'date', 'weight', 'height', 'body_fat', 'muscle_mass', 'notes'].concat(c).join(', '))
+          .eq('user_id', utente.id).order('date', { ascending: false });
+      }),
+      sc.from('specific_goals').select('description, target_date, completed').eq('user_id', utente.id)
     ]);
     if (r[0].error) throw r[0].error;
     if (r[1].error) throw r[1].error;
     profilo = r[0].data || {};      // nessuna riga: profilo ancora da scrivere, non e' un errore
     misure = r[1].data || [];
+    conVita = !r[1].via.length;
+    obiettivi = r[2].data || [];    // senza, manca solo il traguardo del girovita
   }
 
   async function avvia() {
@@ -80,7 +86,7 @@
       return;
     }
     $('corpo').hidden = false;
-    disegnaChi(); disegnaPeso(); disegnaAbitudini(); disegnaAccount();
+    disegnaChi(); disegnaPeso(); disegnaVita(); disegnaMisure(); disegnaAbitudini(); disegnaAccount();
     await disegnaZone();
   }
 
@@ -100,41 +106,72 @@
       '<button type="button" class="vs-btn vs-btn--linea" data-modifica="editName">Modifica il profilo</button>';
   }
 
+  /** "86,4 kg il 21 dicembre, 1,5 kg in meno del 30 novembre" */
+  function adesso(campo, unita) {
+    var ora = Corpo.ultimo(misure, campo), d = Corpo.variazione(misure, campo);
+    var frasi = [ora.giorno === oggi() ? 'oggi' : 'il ' + data(ora.giorno)];
+    if (d) frasi.push(d.di === 0 ? 'come il ' + data(d.da) : virgola(Math.abs(d.di)) + ' ' + unita + ' in ' + (d.di < 0 ? 'meno' : 'più') + ' del ' + data(d.da));
+    return '<p class="st-frase"><strong>' + virgola(ora.valore) + ' ' + unita + '</strong> ' + frasi.join(', ') + '</p>';
+  }
+
+  function manca(n, unita) { return (n === 1 ? 'Manca 1 ' : 'Mancano ' + virgola(n) + ' ') + unita; }
+
+  /** Una misura nel tempo. qui: le righe da disegnare; nome: per gli id "graficoPeso" e "lettoPeso". */
+  function grafico(nome, campo, unita, qui, meta) {
+    var v = Corpo.con(misure, campo), si = qui.length > 1, letto = $('letto' + nome);
+    $('grafico' + nome).hidden = !si;
+    letto.hidden = v.length < 2;
+    if (!si) {
+      letto.textContent = (qui.length ? 'Una misura sola' : 'Nessuna misura') + ' in questo periodo.';
+      return;
+    }
+    var punti = qui.map(function (r) { return { t: new Date(Corpo.giorno(r) + 'T12:00:00').getTime(), v: Number(r[campo]) }; });
+    Punti.disegna($('grafico' + nome), {
+      voci: punti, linea: punti, passi: [1, 2, 5, 10, 20, 50], tacca: virgola, etichetta: nome + ' nel tempo',
+      traguardo: meta ? { v: meta, testo: 'obiettivo ' + virgola(meta) } : null,
+      estremi: [etichettaGiorno(qui[0]), etichettaGiorno(qui[qui.length - 1])],
+      leggi: function (i) {
+        // L'ultima e' gia' scritta in grande qui sopra.
+        if (qui[i] === v[v.length - 1]) { letto.textContent = 'Tocca un punto per leggere le altre misure.'; return; }
+        letto.innerHTML = '<strong>' + virgola(qui[i][campo]) + ' ' + unita + '</strong> ' + data(Corpo.giorno(qui[i])) + (qui[i].notes ? ', ' + esc(qui[i].notes) : '');
+      }
+    });
+  }
+
   function disegnaPeso() {
-    var v = Corpo.con(misure, 'weight'), ora = Corpo.ultimo(misure, 'weight'), d = Corpo.variazione(misure);
-    var meta = Number((profilo.fitness_goals || {}).target_weight) || null;
-    if (!ora) {
-      $('pesoOra').innerHTML = '<p class="vs-testo">Nessun peso registrato.</p>';
-    } else {
-      var frasi = [ora.giorno === oggi() ? 'oggi' : 'il ' + data(ora.giorno)];
-      if (d) frasi.push(d.kg === 0 ? 'come il ' + data(d.da) : virgola(Math.abs(d.kg)) + ' kg in ' + (d.kg < 0 ? 'meno' : 'più') + ' del ' + data(d.da));
-      var resta = meta && Math.round((ora.valore - meta) * 10) / 10;
-      $('pesoOra').innerHTML = '<p class="st-frase"><strong>' + virgola(ora.valore) + ' kg</strong> ' + frasi.join(', ') + '</p>' +
-        (meta ? '<p class="vs-testo">' + (resta === 0 ? 'È il tuo obiettivo.' : (Math.abs(resta) === 1 ? 'Manca 1 kg' : 'Mancano ' + virgola(Math.abs(resta)) + ' kg') + ' all’obiettivo di ' + virgola(meta) + '.') + '</p>' : '');
-    }
-
+    var v = Corpo.con(misure, 'weight'), ora = Corpo.ultimo(misure, 'weight');
+    var meta = Number((profilo.fitness_goals || {}).target_weight) || null, resta = ora && meta && Math.round((ora.valore - meta) * 10) / 10;
+    $('pesoOra').innerHTML = !ora ? '<p class="vs-testo">Nessun peso registrato.</p>' : adesso('weight', 'kg') +
+      (meta ? '<p class="vs-testo">' + (resta === 0 ? 'È il tuo obiettivo.' : manca(Math.abs(resta), 'kg') + ' all’obiettivo di ' + virgola(meta) + '.') + '</p>' : '');
     var da = giorniPeso ? Oggi.piu(oggi(), -(giorniPeso - 1)) : '';
-    var qui = v.filter(function (r) { return Corpo.giorno(r) >= da; });
-    var grafico = qui.length > 1;
     $('periodoPeso').hidden = v.length < 3;       // con due misure non c'e' niente da scegliere
-    $('graficoPeso').hidden = !grafico;
-    $('lettoPeso').hidden = v.length < 2;
-    if (grafico) {
-      var punti = qui.map(function (r) { return { t: new Date(Corpo.giorno(r) + 'T12:00:00').getTime(), v: Number(r.weight) }; });
-      Punti.disegna($('graficoPeso'), {
-        voci: punti, linea: punti, passi: [1, 2, 5, 10, 20, 50], tacca: virgola, etichetta: 'Il peso nel tempo',
-        traguardo: meta ? { v: meta, testo: 'obiettivo ' + virgola(meta) } : null,
-        estremi: [etichettaGiorno(qui[0]), etichettaGiorno(qui[qui.length - 1])],
-        leggi: function (i) {
-          // L'ultima e' gia' scritta in grande qui sopra.
-          if (qui[i] === v[v.length - 1]) { $('lettoPeso').textContent = 'Tocca un punto per leggere le altre misure.'; return; }
-          $('lettoPeso').innerHTML = '<strong>' + virgola(qui[i].weight) + ' kg</strong> ' + data(Corpo.giorno(qui[i])) + (qui[i].notes ? ', ' + esc(qui[i].notes) : '');
-        }
-      });
-    } else if (v.length > 1) {
-      $('lettoPeso').textContent = (qui.length ? 'Una misura sola' : 'Nessuna misura') + ' in questo periodo.';
-    }
+    grafico('Peso', 'weight', 'kg', v.filter(function (r) { return Corpo.giorno(r) >= da; }), meta);
+  }
 
+  /** L'obiettivo si giudica sulla media di due settimane, quando c'e'. */
+  function disegnaVita() {
+    var v = Corpo.con(misure, 'waist'), meta = Corpo.obiettivoVita(obiettivi);
+    $('nuovaVita').hidden = $('campoVita').hidden = !conVita;
+    if (!v.length) {
+      $('graficoGirovita').hidden = $('lettoGirovita').hidden = true;
+      $('vitaOra').innerHTML = '<p class="vs-testo">' + (!conVita ? 'Per registrarlo va prima eseguita la migrazione 011 su Supabase.'
+        : 'Nessuna misura.' + (meta ? ' L’obiettivo è scendere sotto ' + virgola(meta.cm) + ' cm' + (meta.entro ? ' entro il ' + data(meta.entro) : '') + '.' : '')) + '</p>';
+      return;
+    }
+    var media = Corpo.media2Settimane(misure, 'waist'), vale = media === null ? Number(v[v.length - 1].waist) : media, frase = '';
+    if (media !== null) frase = 'Media di 2 settimane: ' + virgola(media) + ' cm. ';
+    if (meta) {
+      frase += vale < meta.cm ? 'Sei sotto i ' + virgola(meta.cm) + ' cm, il tuo obiettivo.'
+        // "Sotto 97": a 97 tondi non ci si e' ancora.
+        : vale === meta.cm ? 'Sei a un soffio: l’obiettivo è scendere sotto ' + virgola(meta.cm) + '.'
+          : manca(Math.round((vale - meta.cm) * 10) / 10, 'cm') + ' all’obiettivo di ' + virgola(meta.cm) + (meta.entro ? ', entro il ' + data(meta.entro) : '') + '.';
+    }
+    $('vitaOra').innerHTML = adesso('waist', 'cm') + (frase ? '<p class="vs-testo">' + frase + '</p>' : '');
+    grafico('Girovita', 'waist', 'cm', v, meta && meta.cm);
+  }
+
+  /** Tutte le righe, qualunque cosa contengano. */
+  function disegnaMisure() {
     var righe = Corpo.ordina(misure).reverse();
     $('storico').hidden = !righe.length;
     $('storico').querySelector('summary').textContent = righe.length === 1 ? 'La misura registrata' : 'Tutte le ' + righe.length + ' misure';
@@ -143,9 +180,10 @@
       if (r.height > 0) altro.push(virgola(r.height) + ' cm');
       if (r.body_fat > 0) altro.push('grasso ' + virgola(r.body_fat) + '%');
       if (r.muscle_mass > 0) altro.push('muscoli ' + virgola(r.muscle_mass) + ' kg');
+      if (r.waist > 0) altro.unshift('girovita ' + virgola(r.waist) + ' cm');
       if (r.weight > 0) altro.unshift(virgola(r.weight) + ' kg');
       var g = data(Corpo.giorno(r));
-      return '<li><span><strong>' + esc(altro.shift() || 'Nota') + '</strong><small>' + esc([g].concat(altro, r.notes || []).join(', ')) + '</small></span>' +
+      return '<li><span><strong>' + esc(maiuscola(altro.shift()) || 'Nota') + '</strong><small>' + esc([g].concat(altro, r.notes || []).join(', ')) + '</small></span>' +
         '<button type="button" class="pr-cambia" data-elimina="' + esc(r.id) + '" aria-label="Elimina la misura del ' + esc(g) + '">Elimina</button></li>';
     }).join('');
   }
@@ -252,7 +290,7 @@
         duration: $('editDuration').value, equipment: $('editEquipment').value, target_weight: numero('editTargetWeight') }),
       updated_at: new Date().toISOString()
     };
-    var r = await conRipiego(function (ci) {
+    var r = await conRipiego(COLONNE_FC, function (ci) {
       var v = Object.assign({}, riga);
       ci.forEach(function (c) { v[c] = fc[c]; });
       return sc.from('profiles').upsert(v);
@@ -281,7 +319,7 @@
   async function salvaMisura() {
     var m = { date: $('wtDate').value }, nota = $('wtNote').value.trim();
     if (m.date > oggi()) throw new Error('Il giorno non può essere nel futuro.');
-    [['weight', 'wtWeight'], ['body_fat', 'wtBodyFat'], ['muscle_mass', 'wtMuscleMass']].forEach(function (x) {
+    [['weight', 'wtWeight'], ['waist', 'wtWaist'], ['body_fat', 'wtBodyFat'], ['muscle_mass', 'wtMuscleMass']].forEach(function (x) {
       var v = numero(x[1]);
       if (v !== null) m[x[0]] = v;
     });
@@ -317,10 +355,12 @@
       else chiudi();
     });
     document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('.app-confirm-overlay')) chiudi(); });
-    $('nuovaMisura').addEventListener('click', function () {
-      $('misuraForm').reset();
-      metti('wtDate', oggi());
-      apri('misuraModal', 'wtWeight');
+    [['nuovaMisura', 'wtWeight'], ['nuovaVita', 'wtWaist']].forEach(function (x) {
+      $(x[0]).addEventListener('click', function () {
+        $('misuraForm').reset();
+        metti('wtDate', oggi());
+        apri('misuraModal', x[1]);
+      });
     });
     $('changePasswordBtn').addEventListener('click', function () { $('changePasswordForm').reset(); apri('changePasswordModal', 'newPassword'); });
     $('periodoPeso').addEventListener('click', function (e) {

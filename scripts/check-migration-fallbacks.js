@@ -41,7 +41,8 @@ const MIGRATION_COLUMNS = [
   'source',                           // 004
   'humidity',                         // 005
   'hr_series',                        // 008
-  'garmin_zone_seconds'               // 010
+  'garmin_zone_seconds',              // 010
+  'waist'                             // 011
 ];
 
 // ─── Tabelle introdotte dalle migrazioni ─────────────────────────────
