@@ -411,8 +411,10 @@ document.addEventListener('DOMContentLoaded', function () {
         coda = d.restano.concat(coda);
       }
       if (fallite.length) {
-        toast((fatte ? 'Recuperate ' + fatte + ' su ' + totale + '. ' : '') + 'Garmin non ha dato i dati: ' +
+        toast((fatte ? 'Recuperate ' + fatte + ' su ' + totale + '. Le altre no: ' : 'Recupero non riuscito: ') +
               fallite[0].motivo + '.', fatte ? 'warning' : 'error', 12000);
+      } else if (!fatte) {
+        toast('Nessuna seduta recuperata: Garmin non ha risposto in tempo. Riprova.', 'error', 12000);
       } else {
         toast(fatte === 1 ? 'Recuperata una seduta.' : 'Recuperate ' + fatte + ' sedute.', 'success', 5000);
       }

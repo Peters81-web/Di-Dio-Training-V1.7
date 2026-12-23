@@ -327,7 +327,9 @@
 //         Zone cardio coi colori della sagoma, anche su Oggi.
 //         "Recupera da Garmin": battito e mappe delle sedute arrivate
 //         senza, dal file originale invece che dal dettaglio.
-const CACHE_NAME  = 'didio-v83';
+//   v84 → Il recupero da Garmin conta le righe davvero scritte: se non
+//         ne scrive nessuna lo dice, invece di "Recuperate 0 sedute".
+const CACHE_NAME  = 'didio-v84';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
