@@ -177,7 +177,7 @@ function libreria(d) {
       o.gt = o.gte; o.lt = o.lte;
       o.single = o.maybeSingle = function () { uno = true; return o; };
       o.then = function (ok, ko) {
-        var r = scrive ? [] : (D[tab] || []).filter(function (x) { return f.every(function (g) { return g(x); }); });
+        var r = scrive && scrive !== 'update' ? [] : (D[tab] || []).filter(function (x) { return f.every(function (g) { return g(x); }); });
         // __guasto: tabelle che non si riescono a leggere (permessi, rete).
         if ((D.__guasto || []).indexOf(tab) !== -1) return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for table ' + tab } }).then(ok, ko);
         var manca = (D.__manca || []).filter(function (c) { return chieste.indexOf(c) !== -1 || campi.indexOf('"' + c + '"') !== -1; })[0];

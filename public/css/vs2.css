@@ -171,6 +171,10 @@
 .vs2 .vs-scelta button[aria-pressed="true"] { background: var(--testo); color: var(--scritta-scelta); }
 .vs2 .vs-scelta--piccola { flex: none; }
 .vs2 .vs-scelta--piccola button { padding: 0 11px; }
+/* Sei voci non stanno in una riga: tre colonne, coi fili in mezzo. */
+.vs2 .vs-scelta--tre { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5px; background: var(--riga); }
+.vs2 .vs-scelta--tre button { background: var(--fondo); }
+.vs2 .vs-scelta--tre button + button { border-left: 0; }
 
 /* ── Barra in basso ────────────────────────────────────────────── */
 .vs2.vs-con-barra { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }

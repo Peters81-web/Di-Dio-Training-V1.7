@@ -2,303 +2,135 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nuovo Allenamento - Vortex Stride</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/enhanced-design.css">
-    <link rel="stylesheet" href="/css/rich-text.css">
-    <link rel="stylesheet" href="/css/mobile-responsive-fix.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <script src="/js/app-nav.js" defer></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Nuovo allenamento - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/scheda.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
-<nav class="app-nav">
-    <div class="app-nav-inner">
-        <a href="/dashboard" class="app-nav-brand">
-            <i class="fas fa-dumbbell"></i>
-            <span>Nuovo Allenamento</span>
-        </a>
-        <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-        </button>
-        <div class="app-nav-menu" id="appNavMenu">
-            <a href="/dashboard" class="app-nav-link"><i class="fas fa-arrow-left"></i><span>Torna alla Dashboard</span></a>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
+
+<main id="mainContent">
+    <section class="vs-notte" aria-label="Anteprima">
+        <div class="vs-pagina vs-fascia sc-testa">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="sc-dove" id="dove">Nuovo allenamento</div></div>
+            </div>
+            <h1 class="vs-titolo" id="titolo">Nuova scheda</h1>
+            <div id="forma"></div>
         </div>
-    </div>
+    </section>
+
+    <form class="vs-pagina sc-modulo" id="workoutForm" novalidate hidden>
+        <!-- Chi ha gia' il file dell'orologio non deve compilare niente: apre
+             lo STESSO import di Oggi. Nasce nascosto, lo mostra scheda.js solo
+             se l'import si e' caricato davvero. -->
+        <div class="sc-importa" id="workoutImportHint" hidden>
+            <span>L’hai già fatto?</span>
+            <button type="button" id="workoutImportBtn">Importa il file dell’orologio</button>
+        </div>
+
+        <div class="sc-gruppo">
+            <h2 class="vs-sezione" id="etiAttivita">Attività</h2>
+            <div class="vs-scelta vs-scelta--tre" id="attivita" role="group" aria-labelledby="etiAttivita">
+                <button type="button" data-v="running" aria-pressed="true">Corsa</button>
+                <button type="button" data-v="gym">Palestra</button>
+                <button type="button" data-v="cycling">Bici</button>
+                <button type="button" data-v="mobility">Mobilità</button>
+                <button type="button" data-v="yoga">Yoga</button>
+                <button type="button" data-v="walking">Camminata</button>
+            </div>
+        </div>
+
+        <div class="sc-gruppo">
+            <h2 class="vs-sezione" id="etiQuando">Quando</h2>
+            <div class="vs-scelta" id="quando" role="group" aria-labelledby="etiQuando">
+                <button type="button" data-v="oggi">Oggi</button>
+                <button type="button" data-v="domani">Domani</button>
+                <button type="button" data-v="altro">Un altro giorno</button>
+            </div>
+            <div id="altroGiorno" hidden><input type="date" id="scheduledDate" class="form-control" aria-label="Giorno"></div>
+        </div>
+
+        <div class="sc-gruppo">
+            <label for="workoutName">Nome</label>
+            <input type="text" id="workoutName" class="form-control" maxlength="160" autocomplete="off" placeholder="Soglia 3 x 6'">
+        </div>
+
+        <div class="sc-gruppo">
+            <label for="warmup">Riscaldamento</label>
+            <textarea id="warmup" class="form-control" rows="2" placeholder="15' in Z1 + 3 allunghi da 20&quot;"></textarea>
+        </div>
+
+        <div class="sc-gruppo">
+            <label for="mainPhase">Cosa fare</label>
+            <textarea id="mainPhase" class="form-control" rows="5" placeholder="3 x 6' a soglia, recupero 2' di corsetta"></textarea>
+            <p class="vs-nota">Una riga che comincia con un trattino diventa un elenco.</p>
+        </div>
+
+        <div class="sc-gruppo">
+            <label for="cooldown">Defaticamento</label>
+            <textarea id="cooldown" class="form-control" rows="2" placeholder="10' in Z1"></textarea>
+        </div>
+
+        <div class="sc-gruppo">
+            <label for="duration">Durata in minuti</label>
+            <input type="number" inputmode="numeric" id="duration" class="form-control sc-corto" min="1" max="1440">
+        </div>
+
+        <details id="altro">
+            <summary>Difficoltà, obiettivo e note</summary>
+            <div class="sc-gruppo">
+                <h2 class="vs-sezione" id="etiDifficolta">Difficoltà</h2>
+                <div class="vs-scelta" id="difficolta" role="group" aria-labelledby="etiDifficolta">
+                    <button type="button" data-v="facile">Facile</button>
+                    <button type="button" data-v="intermedio">Media</button>
+                    <button type="button" data-v="difficile">Difficile</button>
+                </div>
+            </div>
+            <div class="sc-gruppo">
+                <label for="objective">Obiettivo</label>
+                <textarea id="objective" class="form-control" rows="2"></textarea>
+            </div>
+        <div class="sc-gruppo">
+            <label for="notes">Note</label>
+            <textarea id="notes" class="form-control" rows="2" placeholder=""></textarea>
+        </div>
+        </details>
+
+        <p id="errore" role="alert"></p>
+        <button type="submit" id="saveWorkoutBtn" class="vs-btn sc-salva">Salva la scheda</button>
+    </form>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
 </nav>
 
-    <main id="mainContent" class="container" style="padding-top: 1.5rem; padding-bottom: 2rem;">
-        <div class="card">
-            <!-- SCORCIATOIA PER CHI HA GIÀ IL FILE.
-                 Sotto c'è un modulo lungo — nome, tipo, durata, distanza,
-                 calorie, note — e se l'attività è già registrata
-                 dall'orologio compilarlo a mano è lavoro doppio, per giunta
-                 perdendo traccia GPS e tracciato cardiaco, che a mano non
-                 si possono inserire.
-                 Apre lo STESSO import della dashboard invece di rimandare
-                 altrove: una scorciatoia che ti rimbalza su un'altra
-                 pagina non è una scorciatoia. -->
-            <div class="import-hint" id="workoutImportHint" hidden>
-                <i class="fas fa-file-import" aria-hidden="true"></i>
-                <span>Hai il file dell'attività (.TCX o .GPX)?
-                      Importalo invece di compilare a mano: porta anche
-                      mappa e tracciato cardiaco.</span>
-                <button type="button" id="workoutImportBtn" class="btn btn-ghost">
-                    Importa da file
-                </button>
-            </div>
-
-            <form id="workoutForm" style="display: grid; gap: 1.5rem;">
-                <!-- Sezione Info Base -->
-                <div class="form-section">
-                    <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary-color);">Informazioni Base</h3>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="workoutName">Nome Allenamento</label>
-                            <input
-                                type="text"
-                                id="workoutName"
-                                class="form-control"
-                                required
-                                placeholder="Es. HIIT Cardio, Forza Gambe..."
-                            >
-                        </div>
-                        <div class="form-group">
-                            <label for="activityType">Tipo di Attività</label>
-                            <select id="activityType" class="form-control" required>
-                                <option value="">Seleziona attività</option>
-                                <option value="running">Corsa</option>
-                                <option value="cycling">Ciclismo</option>
-                                <option value="nuoto">Nuoto</option>
-                                <option value="gym">Forza / Palestra</option>
-                                <option value="yoga">Yoga</option>
-                                <option value="mobility">Mobilità</option>
-                                <option value="walking">Camminata</option>
-                            </select>
-                            <small class="text-danger" id="activityTypeError"></small>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Sezione Dettagli -->
-                <div class="form-section">
-                    <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary-color);">Dettagli Allenamento</h3>
-                    <div class="form-row">
-                        <div class="form-group">
-                            <label for="duration">Durata (minuti)</label>
-                            <input
-                                type="number"
-                                id="duration"
-                                class="form-control"
-                                required
-                                min="1"
-                                placeholder="Es. 45"
-                            >
-                        </div>
-                        <div class="form-group">
-                            <label for="difficulty">Livello Difficoltà</label>
-                            <select id="difficulty" class="form-control" required>
-                                <option value="principiante">Principiante</option>
-                                <option value="intermedio">Intermedio</option>
-                                <option value="avanzato">Avanzato</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="form-group">
-                        <label for="objective">Obiettivo</label>
-                        <input
-                            type="text"
-                            id="objective"
-                            class="form-control"
-                            required
-                            placeholder="Es. Miglioramento resistenza, Tonificazione..."
-                        >
-                    </div>
-                </div>
-
-                <!-- Sezione Fasi -->
-                <div class="form-section">
-                    <h3 style="font-size: 1.25rem; font-weight: 600; margin-bottom: 1rem; padding-bottom: 0.5rem; border-bottom: 2px solid var(--primary-color);">Fasi dell'Allenamento</h3>
-                    <div style="display: grid; gap: 1rem;">
-                        <div class="form-group">
-                            <h4>Riscaldamento</h4>
-                            <div class="rich-text-container">
-                                <div class="rich-text-toolbar">
-                                    <button type="button" onclick="formatText('bold')" title="Grassetto" aria-label="Grassetto">
-                                        <i class="fas fa-bold" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('italic')" title="Corsivo" aria-label="Corsivo">
-                                        <i class="fas fa-italic" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('underline')" title="Sottolineato" aria-label="Sottolineato">
-                                        <i class="fas fa-underline" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertUnorderedList')" title="Elenco puntato" aria-label="Elenco puntato">
-                                        <i class="fas fa-list-ul" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertOrderedList')" title="Elenco numerato" aria-label="Elenco numerato">
-                                        <i class="fas fa-list-ol" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <div id="warmup" class="rich-text-editor" contenteditable="true" data-placeholder="Descrivi gli esercizi di riscaldamento..."></div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <h4>Fase Principale</h4>
-                            <div class="rich-text-container">
-                                <div class="rich-text-toolbar">
-                                    <button type="button" onclick="formatText('bold')" title="Grassetto" aria-label="Grassetto">
-                                        <i class="fas fa-bold" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('italic')" title="Corsivo" aria-label="Corsivo">
-                                        <i class="fas fa-italic" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('underline')" title="Sottolineato" aria-label="Sottolineato">
-                                        <i class="fas fa-underline" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertUnorderedList')" title="Elenco puntato" aria-label="Elenco puntato">
-                                        <i class="fas fa-list-ul" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertOrderedList')" title="Elenco numerato" aria-label="Elenco numerato">
-                                        <i class="fas fa-list-ol" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <div id="mainPhase" class="rich-text-editor" contenteditable="true" data-placeholder="Descrivi gli esercizi principali..."></div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <h4>Defaticamento</h4>
-                            <div class="rich-text-container">
-                                <div class="rich-text-toolbar">
-                                    <button type="button" onclick="formatText('bold')" title="Grassetto" aria-label="Grassetto">
-                                        <i class="fas fa-bold" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('italic')" title="Corsivo" aria-label="Corsivo">
-                                        <i class="fas fa-italic" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('underline')" title="Sottolineato" aria-label="Sottolineato">
-                                        <i class="fas fa-underline" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertUnorderedList')" title="Elenco puntato" aria-label="Elenco puntato">
-                                        <i class="fas fa-list-ul" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertOrderedList')" title="Elenco numerato" aria-label="Elenco numerato">
-                                        <i class="fas fa-list-ol" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <div id="cooldown" class="rich-text-editor" contenteditable="true" data-placeholder="Descrivi gli esercizi di defaticamento..."></div>
-                            </div>
-                        </div>
-
-                        <div class="form-group">
-                            <h4>Note Aggiuntive</h4>
-                            <div class="rich-text-container">
-                                <div class="rich-text-toolbar">
-                                    <button type="button" onclick="formatText('bold')" title="Grassetto" aria-label="Grassetto">
-                                        <i class="fas fa-bold" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('italic')" title="Corsivo" aria-label="Corsivo">
-                                        <i class="fas fa-italic" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('underline')" title="Sottolineato" aria-label="Sottolineato">
-                                        <i class="fas fa-underline" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertUnorderedList')" title="Elenco puntato" aria-label="Elenco puntato">
-                                        <i class="fas fa-list-ul" aria-hidden="true"></i>
-                                    </button>
-                                    <button type="button" onclick="formatText('insertOrderedList')" title="Elenco numerato" aria-label="Elenco numerato">
-                                        <i class="fas fa-list-ol" aria-hidden="true"></i>
-                                    </button>
-                                </div>
-                                <div id="notes" class="rich-text-editor" contenteditable="true" data-placeholder="Aggiungi eventuali note o raccomandazioni..."></div>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Pulsanti Form -->
-                <div class="modal-actions" style="margin-top: 20px; display: flex; justify-content: center; position: relative; z-index: 1000;">
-                    <button type="button" onclick="window.location.href='/dashboard'" class="btn btn-secondary" style="margin-right: 10px; position: relative; z-index: 1001;">
-                        <i class="fas fa-times"></i> Annulla
-                    </button>
-                    <button type="submit" id="saveWorkoutBtn" class="btn btn-primary" style="position: relative; z-index: 1001;">
-                        <i class="fas fa-save"></i> Salva Allenamento
-                    </button>
-                </div>
-            </form>
-        </div>
-    </main>
-
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/js/app-core.js"></script>
-    <script src="/js/utils.js"></script>
-    <script src="/js/supabase-config.js"></script>
-    <script src="/js/rich-text-editor.js"></script>
-    <script src="/js/workout.js"></script>
-    <script src="/js/workout-editor.js"></script>
-    <!-- weather.js PRIMA di tcx-import.js: l'import lo usa per il meteo
-         storico dell'attività. Stesso ordine della dashboard.
-         Servono qui da quando in cima al modulo c'è la scorciatoia
-         "Importa da file": senza, il pulsante ci sarebbe e non
-         funzionerebbe. -->
-    <script src="/js/weather.js"></script>
-    <!-- daily-metrics.js serve a tcx-import.js: la finestra di import
-         raccoglie anche i dati del mattino (variabilita', VO2max, FC a
-         riposo) nel momento in cui l'orologio e' ancora in mano. Senza,
-         quei campi non compaiono e il resto dell'import non cambia. -->
-    <script src="/js/daily-metrics.js"></script>
-    <script src="/js/tcx-import.js"></script>
-
-    <script>
-    // La scorciatoia si mostra SOLO se l'import è davvero disponibile.
-    // Se uno dei due script qui sopra non ha caricato, offrire il pulsante
-    // significherebbe promettere qualcosa che non succede: meglio non
-    // mostrarlo affatto e lasciare il modulo a mano, che funziona sempre.
-    document.addEventListener('DOMContentLoaded', function () {
-        var hint = document.getElementById('workoutImportHint');
-        var btn  = document.getElementById('workoutImportBtn');
-        if (!hint || !btn || typeof window.openTcxImport !== 'function') return;
-
-        hint.hidden = false;
-        btn.addEventListener('click', function () {
-            // Nessun bersaglio: l'import crea una scheda nuova, che è
-            // esattamente ciò che si stava per fare a mano.
-            window.openTcxImport(function () {
-                // L'attività importata nasce completata e finisce in
-                // Archivio, non fra le schede da fare. Restare su questo
-                // modulo mezzo compilato non avrebbe senso: si torna alla
-                // dashboard, dove l'avviso dice dov'è andata.
-                window.location.href = '/dashboard?imported=1';
-            });
-        });
-    });
-    </script>
-
-
-
-    <script>
-    // Funzione per formattare il testo
-    function formatText(command) {
-        document.execCommand(command, false, null);
-    }
-    </script>
-
-    <script>
-// Inizializza gli editor di testo ricco quando la pagina è caricata
-document.addEventListener('DOMContentLoaded', function() {
-    // Usa la funzione centralizzata di app-core.js
-    if (window.AppCore && window.AppCore.initRichTextEditors) {
-        window.AppCore.initRichTextEditors();
-    }
-});
-</script>
-
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/hr-model.js"></script>
+<!-- plan-days.js PRIMA di oggi.js, che lo usa per i titoli -->
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/sagoma.js"></script>
+<!-- L'import da file: weather.js prima, per il meteo storico;
+     daily-metrics.js per i dati del mattino nella stessa finestra -->
+<script src="/js/weather.js"></script>
+<script src="/js/daily-metrics.js"></script>
+<script src="/js/tcx-import.js"></script>
+<script src="/js/scheda.js"></script>
 </body>
 </html>

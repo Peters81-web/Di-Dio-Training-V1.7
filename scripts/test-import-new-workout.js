@@ -32,6 +32,7 @@ const p = (...a) => path.join(__dirname, '..', ...a);
 const DASH_JS   = fs.readFileSync(p('public', 'js', 'dashboard.js'), 'utf8');
 const DASH_HTML = fs.readFileSync(p('public', 'html', 'dashboard.html'), 'utf8');
 const WORK_HTML = fs.readFileSync(p('public', 'html', 'workout.html'), 'utf8');
+const SCHEDA    = fs.readFileSync(p('public', 'js', 'scheda.js'), 'utf8');
 const UTILS     = fs.readFileSync(p('public', 'js', 'utils.js'), 'utf8');
 const TCX       = fs.readFileSync(p('public', 'js', 'tcx-import.js'), 'utf8');
 const CSS       = fs.readFileSync(p('public', 'css', 'styles.css'), 'utf8');
@@ -156,20 +157,20 @@ checkTrue('la riga esiste',            /id="workoutImportHint"/.test(WORK_HTML))
 checkTrue('nasce nascosta',            /id="workoutImportHint" hidden/.test(WORK_HTML),
   'si mostra solo se l import e davvero disponibile');
 checkTrue('si mostra solo se l import c e',
-  /typeof window\.openTcxImport !== 'function'\) return;[\s\S]{0,120}?hint\.hidden = false/.test(WORK_HTML),
+  /typeof window\.openTcxImport !== 'function'\) return;[\s\S]{0,120}?\$\('workoutImportHint'\)\.hidden = false/.test(SCHEDA),
   'un pulsante che non puo funzionare e peggio di nessun pulsante');
 checkTrue('apre l import invece di rimbalzare altrove',
-  /workoutImportBtn[\s\S]{0,400}?window\.openTcxImport\(/.test(WORK_HTML),
+  /workoutImportBtn[\s\S]{0,400}?window\.openTcxImport\(/.test(SCHEDA),
   'una scorciatoia che ti manda su un altra pagina non e una scorciatoia');
 checkTrue('nemmeno qui passa un bersaglio',
-  !/planId/.test(WORK_HTML));
+  !/planId/.test(SCHEDA));
 checkTrue('gli script servono ci sono',
   /src="\/js\/weather\.js"/.test(WORK_HTML) && /src="\/js\/tcx-import\.js"/.test(WORK_HTML));
 checkTrue('e weather.js viene PRIMA di tcx-import.js',
   WORK_HTML.indexOf('/js/weather.js') < WORK_HTML.indexOf('/js/tcx-import.js'),
   'l import lo usa per il meteo storico');
 checkTrue('a import fatto si torna alla dashboard',
-  /location\.href = '\/dashboard\?imported=1'/.test(WORK_HTML),
+  /location\.href = '\/dashboard\?imported=1'/.test(SCHEDA),
   'restare su un modulo mezzo compilato non ha senso');
 
 console.log('\n— e chi torna dalla /workout riceve lo stesso avviso —');
@@ -192,9 +193,6 @@ checkTrue('e l indirizzo viene ripulito',
 
 console.log('\n— stile e cache —');
 checkTrue('.toast-action e definito',  /\.toast-action \{/.test(CSS));
-checkTrue('.import-hint pure',         /\.import-hint \{/.test(CSS));
-checkTrue('la riga va a capo sul telefono',
-  /\.import-hint \{[\s\S]{0,300}?flex-wrap: wrap/.test(CSS));
 
 // Sulla pagina Oggi "Da file" sta nel foglio del "+", prima del modulo a
 // mano; l'aspetto lo prova test-oggi.js nel browser.
@@ -205,16 +203,7 @@ checkTrue('showToast non ha copie locali che perdano il collegamento',
   !/function showToast\(/.test(DASH_JS),
   'ce n era una con due soli argomenti: "Vai all Archivio" non e mai comparso');
 
-// IL COLORE, su /workout.
-checkTrue('su /workout e il pulsante di appoggio',
-  /id="workoutImportBtn" class="btn btn-ghost"/.test(WORK_HTML));
-checkTrue('.btn-ghost e definito con la classe doppia',
-  /\.btn\.btn-ghost \{/.test(CSS),
-  '.btn di workout.css dichiara "border: none" e arriva DOPO: a parita di specificita il bordo sparirebbe');
-checkTrue('ha uno sfondo chiaro, non una tinta piena',
-  /\.btn\.btn-ghost \{[\s\S]{0,200}?background: #ffffff/.test(CSS));
-checkTrue('e un bordo che lo rende leggibile',
-  /\.btn\.btn-ghost \{[\s\S]{0,200}?border: 1\.5px solid/.test(CSS));
+// Che su /workout si veda e apra davvero la finestra lo prova test-scheda.js.
 
 const ver = /const CACHE_NAME  = 'didio-v(\d+)'/.exec(SW);
 checkTrue('CACHE_NAME bumpato oltre la v67',
