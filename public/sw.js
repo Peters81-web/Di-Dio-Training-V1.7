@@ -325,6 +325,8 @@
 //         giorno si apre in una finestra. Eliminando una seduta la
 //         scheda tornava "da fare" a metà: status restava 'completato'.
 //         Zone cardio coi colori della sagoma, anche su Oggi.
+//         "Recupera da Garmin": battito e mappe delle sedute arrivate
+//         senza, dal file originale invece che dal dettaglio.
 const CACHE_NAME  = 'didio-v83';
 const OFFLINE_URL = '/offline.html';
 

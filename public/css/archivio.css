@@ -35,6 +35,11 @@
 .vs2 .ar-tratto--saltato { background: var(--rosso); }
 @media (min-width: 600px) { .vs2 .ar-giorno { height: 92px; } .vs2 .ar-giorno .vs-sagoma { --alta: 52px; } }
 
+/* ── Battito e mappe mancanti ──────────────────────────────────── */
+.vs2 .ar-recupero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 0; border-block: 1px solid var(--riga); }
+.vs2 .ar-recupero[hidden] { display: none; }
+.vs2 .ar-recupero p { flex: 1 1 200px; }
+
 /* ── Il giorno ─────────────────────────────────────────────────── */
 .vs2 .ar-seduta { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 76px; }
 .vs2 .ar-seduta + .ar-seduta { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--riga); }

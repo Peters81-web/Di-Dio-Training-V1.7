@@ -69,6 +69,7 @@ document.addEventListener('DOMContentLoaded', function () {
       render();
     });
     document.getElementById('arcDetailClose').addEventListener('click', closeDetail);
+    document.getElementById('arcRecuperaBtn').addEventListener('click', recupera);
     document.getElementById('ecmForm').addEventListener('submit', function (e) {
       e.preventDefault();
       saveEditCompletion();
@@ -111,7 +112,7 @@ document.addEventListener('DOMContentLoaded', function () {
                    'gps_track', 'max_heart_rate',
                    'temperature', 'weather', 'humidity', 'hr_series', 'cadence_avg',
                    // 010: dalle schede completate via Personal API
-                   'garmin_zone_seconds', 'garmin_training_load'];
+                   'garmin_zone_seconds', 'garmin_training_load', 'garmin_activity_id'];
 
   function isMissingColumnError(err) {
     if (!err) return false;
@@ -229,6 +230,7 @@ document.addEventListener('DOMContentLoaded', function () {
     renderMonthSummary();
     renderGrid();
     renderElenco();
+    renderRecupero();
     // Il giorno aperto si aggiorna; se l'ultima seduta è stata eliminata
     // si chiude, invece di restare aperto su niente.
     if (selectedDay) {
@@ -359,6 +361,67 @@ document.addEventListener('DOMContentLoaded', function () {
     });
     document.getElementById('arcElenco').innerHTML =
       html || '<p class="vs-testo">Nessuna seduta registrata in questo mese.</p>';
+  }
+
+  // ── Battito e mappe mancanti ──────────────────────────────────
+  // Le sedute prese da Garmin che hanno la frequenza media ma non il
+  // tracciato: il dato c'è, non è arrivato. Contano tutti i mesi.
+  function daRecuperare() {
+    return allCompleted.filter(function (c) {
+      var p = c.workout_plans || {};
+      return c.workout_id && p.garmin_activity_id && c.heart_rate_avg > 0 && !p.hr_series;
+    }).map(function (c) { return c.workout_id; });
+  }
+
+  var recuperoInCorso = false;
+
+  function renderRecupero() {
+    var box = document.getElementById('arcRecupero'), n = daRecuperare().length;
+    if (recuperoInCorso) return;
+    box.hidden = !n;
+    box.querySelector('p').textContent = n === 1
+      ? 'A una seduta presa da Garmin mancano battito e mappa.'
+      : 'A ' + n + ' sedute prese da Garmin mancano battito e mappa.';
+  }
+
+  async function recupera() {
+    var box = document.getElementById('arcRecupero'), testo = box.querySelector('p');
+    var btn = document.getElementById('arcRecuperaBtn');
+    var coda = daRecuperare(), totale = coda.length, fatte = 0, fallite = [];
+    if (!totale || recuperoInCorso) return;
+    recuperoInCorso = true;
+    btn.disabled = true;
+    try {
+      while (coda.length) {
+        testo.textContent = 'Recupero da Garmin: ' + (fatte + fallite.length) + ' di ' + totale + '…';
+        var s = await sc.auth.getSession();
+        var gruppo = coda.splice(0, 4);
+        var r = await fetch('/api/garmin/recupera', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json',
+                     'Authorization': 'Bearer ' + s.data.session.access_token },
+          body: JSON.stringify({ planIds: gruppo })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error([d.error || 'HTTP ' + r.status, d.comeSiRisolve].filter(Boolean).join(' '));
+        fatte += d.fatte.length;
+        fallite = fallite.concat(d.fallite);
+        // Un giro in cui non avanza niente si ripeterebbe all'infinito.
+        if (d.fermato || (d.restano.length && !d.fatte.length && !d.fallite.length)) break;
+        coda = d.restano.concat(coda);
+      }
+      if (fallite.length) {
+        toast((fatte ? 'Recuperate ' + fatte + ' su ' + totale + '. ' : '') + 'Garmin non ha dato i dati: ' +
+              fallite[0].motivo + '.', fatte ? 'warning' : 'error', 12000);
+      } else {
+        toast(fatte === 1 ? 'Recuperata una seduta.' : 'Recuperate ' + fatte + ' sedute.', 'success', 5000);
+      }
+    } catch (e) {
+      toast(e.message, 'error', 12000);
+    }
+    recuperoInCorso = false;
+    btn.disabled = false;
+    if (fatte) fetchData(); else renderRecupero();
   }
 
   // ── Dettaglio giorno ──────────────────────────────────────────
@@ -610,8 +673,8 @@ document.addEventListener('DOMContentLoaded', function () {
     if (window.escapeHtml) return window.escapeHtml(s);
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
-  function toast(msg, type) {
-    if (window.showToast) { window.showToast(msg, type); return; }
+  function toast(msg, type, ms) {
+    if (window.showToast) { window.showToast(msg, type, ms); return; }
     alert(msg);
   }
 

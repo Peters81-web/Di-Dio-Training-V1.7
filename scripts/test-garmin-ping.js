@@ -194,7 +194,7 @@ checkTrue('ricorda che serve il redeploy',
   /redeploy/i.test(ROTTA),
   'e l errore che ci e gia costato tempo con AI_MODEL');
 checkTrue('ogni chiamata ha un timeout',
-  /GARMIN_TIMEOUT_MS/.test(SRC) && /setTimeout\(\(\) => controller\.abort\(\), GARMIN_TIMEOUT_MS\)/.test(SRC));
+  /GARMIN_TIMEOUT_MS/.test(SRC) && /setTimeout\(\(\) => controller\.abort\(\), (?:o\.attesa \|\| )?GARMIN_TIMEOUT_MS\)/.test(SRC));
 checkTrue('e la diagnosi intera ha un tetto',
   /GARMIN_BUDGET_MS/.test(SRC) && /restaTempo\(\)/.test(ROTTA),
   'sotto il limite della funzione su Vercel');

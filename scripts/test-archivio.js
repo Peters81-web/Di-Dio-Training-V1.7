@@ -120,6 +120,27 @@ check('senza durata ne dati non si disegna niente', S.daCompletato({}, { activit
   await x.waitForTimeout(100);
   check('nomi e note con markup restano testo', await x.evaluate(() => [window.__preso || 0, document.querySelectorAll('#arcDetailBody img, #arcElenco img').length]), [0, 0]);
 
+  console.log('\n— battito e mappe mancanti —');
+  check('se non manca niente il riquadro non c e', await p.locator('#arcRecupero').isVisible(), false);
+  const manca = d => { Finto.archivioPieno(d); d.completed_workouts.forEach((c, i) => { c.workout_plans.garmin_activity_id = 100 + i; }); };
+  const m = await apri({ cambia: manca });
+  check('conta solo quelle senza tracciato', await testo(m, '#arcRecupero p'), 'A 8 sedute prese da Garmin mancano battito e mappa.');
+  const gruppi = [];
+  await m.route('**/api/garmin/recupera', r => { const ids = r.request().postDataJSON().planIds; gruppi.push(ids.length);
+    // Il primo giro ne lascia una indietro: va ripresa, non persa.
+    const restano = gruppi.length === 1 ? ids.slice(3) : [];
+    return r.fulfill({ json: { fatte: ids.filter(x => restano.indexOf(x) === -1).map(id => ({ id })), fallite: [], restano } }); });
+  await m.click('#arcRecuperaBtn');
+  await m.waitForTimeout(200);
+  check('le chiede a gruppi e riprende quella rimasta', [gruppi, await testo(m, '.toast-message')], [[4, 4, 1], 'Recuperate 8 sedute.']);
+  const k = await apri({ cambia: manca });
+  let giri = 0;
+  await k.route('**/api/garmin/recupera', r => { giri++; return r.fulfill({ json: { fatte: [], fallite: [{ motivo: 'dettaglio: 404; file: 429' }], restano: [], fermato: true } }); });
+  await k.click('#arcRecuperaBtn');
+  await k.waitForTimeout(200);
+  check('se Garmin rifiuta si ferma e dice perche', [giri, /file: 429/.test(await testo(k, '.toast-message')), await k.locator('#arcRecuperaBtn').isEnabled()], [1, true, true]);
+  check('nessun errore', [m.errori, k.errori], [[], []]);
+
   // Il "+" passa da Oggi, che ha gli script dell'import.
   await p.route('**/dashboard?*', r => r.fulfill({ status: 200, contentType: 'text/html', body: 'ok' }));
   await p.click('.vs-barra__piu');

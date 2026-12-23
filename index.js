@@ -1,6 +1,7 @@
 const express = require('express');
 const path    = require('path');
 const cors    = require('cors');
+const garminFile = require('./garmin-file.js');
 
 const app = express();
 
@@ -1223,7 +1224,7 @@ async function garminCall(path, token, opts) {
   const o = opts || {};
   const url = GARMIN_API_BASE + path;
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), GARMIN_TIMEOUT_MS);
+  const timeout = setTimeout(() => controller.abort(), o.attesa || GARMIN_TIMEOUT_MS);
   try {
     const r = await fetch(url, {
       method: o.method || 'GET',
@@ -1240,6 +1241,9 @@ async function garminCall(path, token, opts) {
       // Dei byte non si restituisce NIENTE: servono formato, conteggi e
       // nomi, non il contenuto (ne' le coordinate che contiene).
       Object.assign(esito, garminIspezionaFile(buf));
+      // A chi il file lo deve leggere davvero. Come _dati: non enumerabile,
+      // quindi non finisce in nessun report.
+      Object.defineProperty(esito, '_byte', { value: buf, enumerable: false });
       return esito;
     }
 
@@ -2367,6 +2371,60 @@ function garminSerieCardiaca(d, durataMin) {
   return garminCampiona(monotoni);
 }
 
+/**
+ * Mappa e battito di un'attivita', da dove ci sono.
+ *
+ * Si parte dal dettaglio in JSON, che e' leggero; se manca quello che
+ * l'attivita' dovrebbe avere si scarica il file originale. Dal 14
+ * dicembre 2026 il primo non da' piu' niente: vedi garmin-file.js.
+ *
+ * att: { durataMin, distanzaKm, fcMedia }. Decide cosa aspettarsi: una
+ * seduta di pesi non ha mappa, e scaricare un file per scoprirlo sarebbe
+ * sprecato. Su tapis roulant la mappa non arrivera' comunque, ma se il
+ * battito c'e' gia' non si scarica niente.
+ *
+ * Non lancia mai: un completamento non deve fallire per la mappa. Il
+ * perche' sta in "motivi", e lo legge l'utente.
+ *
+ * chiama e' garminCall, passata da fuori per poterla provare.
+ */
+async function garminTracciati(activityId, att, token, chiama) {
+  const out = { traccia: null, serieFc: null, via: null, motivi: [] };
+  const prendi = (dati, via) => {
+    const t = out.traccia ? null : garminTracciaGps(dati);
+    const s = out.serieFc ? null : garminSerieCardiaca(dati, att.durataMin);
+    if (t) out.traccia = t;
+    if (s) out.serieFc = s;
+    if (t || s) out.via = out.via ? out.via + ' + ' + via : via;
+  };
+
+  const dett = await chiama('/activity-service/activity/' + activityId +
+                            '/details?maxChartSize=1000&maxPolylineSize=1000', token);
+  if (dett.ok && dett._dati) prendi(dett._dati, 'dettaglio');
+  else out.motivi.push('dettaglio: ' + (dett.stato || dett.errore || 'nessuna risposta'));
+
+  const mancaFc = !out.serieFc && att.fcMedia !== null && att.fcMedia !== undefined;
+  // Se il dettaglio ha risposto col battito ma senza mappa, l'attivita' era
+  // al chiuso: il file direbbe la stessa cosa.
+  const mancaMappa = !out.traccia && att.distanzaKm > 0 && !out.serieFc;
+  if (!mancaFc && !mancaMappa) return out;
+  if (dett.ok) out.motivi.push('dettaglio: risposta senza ' + (mancaFc ? 'battito' : 'mappa'));
+
+  const file = await chiama('/download-service/files/activity/' + activityId, token,
+                            { binario: true, attesa: 15000 });
+  if (!file.ok || !file._byte) {
+    out.motivi.push('file: ' + (file.stato || file.errore || 'nessuna risposta'));
+    return out;
+  }
+  try {
+    prendi(garminFile.dettaglioDaFile(file._byte), 'file');
+    if (!out.serieFc && mancaFc) out.motivi.push('file: senza battito');
+  } catch (e) {
+    out.motivi.push('file: ' + e.message);
+  }
+  return out;
+}
+
 // ─── Da un'attivita' a una scheda NUOVA ──────────────────────────────────────
 //
 // Serve quando in un giorno si fa piu' di una cosa: la prima attivita'
@@ -2508,20 +2566,11 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
       });
     }
 
-    // DUE chiamate, perche' i dati stanno in due posti: il riepilogo
-    // (hrTimeInZone, activityTrainingLoad) nell'ELENCO, la traccia e i
-    // campioni cardiaci nel DETTAGLIO. Sono indipendenti: in parallelo.
-    //
-    // I due tetti a 1000 non sono scaramantici: con i valori di default
-    // il dettaglio torna sottocampionato (166 campioni sui 608 misurati
-    // dalla diagnosi su una corsa di 1,4 km), e sarebbe risoluzione
-    // buttata prima di arrivare al tempo in zona.
-    const [lista, dettRes] = await Promise.all([
-      garminCall('/activitylist-service/activities/search/activities?start=0&limit=20',
-                 token),
-      garminCall('/activity-service/activity/' + activityId +
-                 '/details?maxChartSize=1000&maxPolylineSize=1000', token)
-    ]);
+    // Il riepilogo (tempo in zona, carico) sta nell'ELENCO; mappa e battito
+    // li cerca garminTracciati, che per sapere cosa aspettarsi ha bisogno
+    // del riepilogo: percio' uno dopo l'altro.
+    const lista = await garminCall(
+      '/activitylist-service/activities/search/activities?start=0&limit=20', token);
     const grezza = (Array.isArray(lista._dati) ? lista._dati : [])
       .find(x => x && Number(x.activityId) === activityId);
     if (!grezza) {
@@ -2532,12 +2581,11 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     }
     const att = garminDaAttivita(grezza);
 
-    // La traccia e il tracciato cardiaco. Se il dettaglio non arriva, la
-    // scheda si completa comunque: senza mappa, come prima di oggi. Un
-    // completamento che fallisce per la mappa sarebbe un peggioramento.
-    const datiDett = dettRes && dettRes.ok ? dettRes._dati : null;
-    const traccia  = datiDett ? garminTracciaGps(datiDett) : null;
-    const serieFc  = datiDett ? garminSerieCardiaca(datiDett, att.durataMin) : null;
+    // Se non arrivano, la scheda si completa comunque. Un completamento che
+    // fallisce per la mappa sarebbe un peggioramento.
+    const tracciati = await garminTracciati(activityId, att, token, garminCall);
+    const traccia = tracciati.traccia, serieFc = tracciati.serieFc;
+    if (tracciati.motivi.length) logErr('Garmin tracciati', activityId, tracciati.motivi.join('; '));
 
     const quando = garminIstante(att);
     if (!quando) {
@@ -2732,13 +2780,12 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
     if (ALTRE.length) {
       avvisi.push('Queste colonne non esistono nel database: ' + ALTRE.join(', ') + '.');
     }
-    if (!traccia && att.distanzaKm) {
-      avvisi.push('Garmin non ha dato la traccia di questa attivita, quindi non ci ' +
-                  'sara la mappa. Per averla, importala da file.');
-    }
+    // Il battito manca solo se qualcosa non ha funzionato, e allora si dice
+    // cosa. La mappa no: su tapis roulant e' normale che non ci sia.
     if (!serieFc && att.fcMedia !== null) {
-      avvisi.push('E arrivata la frequenza media ma non il tracciato campione per ' +
-                  'campione: il tempo in zona sara quello gia calcolato da Garmin.');
+      avvisi.push('Senza tracciato cardiaco' + (traccia ? '' : ' ne mappa') +
+                  ': Garmin non li ha dati (' + tracciati.motivi.join('; ') + '). ' +
+                  'Si possono recuperare piu tardi dall Archivio.');
     }
 
     return res.json({
@@ -2756,6 +2803,88 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
   } catch (err) {
     logErr('Garmin complete:', err);
     return res.status(500).json({ error: 'Completamento non riuscito: ' + err.message });
+  }
+});
+
+/**
+ * Mappa e battito per le sedute GIA' salvate senza.
+ *
+ * Riceve gli id delle schede, fino a dodici. Ne lavora finche' c'e' tempo
+ * e dice quali restano: chi chiama ripete. Riempie SOLO cio' che manca,
+ * quindi rilanciarla non cambia niente di quello che c'e' gia'.
+ */
+app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) {
+    return res.status(503).json({ error: 'GARMIN_API_KEY non configurata sul server.' });
+  }
+  const ids = Array.isArray((req.body || {}).planIds) ? req.body.planIds.map(String) : [];
+  if (!ids.length || ids.length > 12 || !ids.every(x => /^[0-9a-f-]{36}$/i.test(x))) {
+    return res.status(400).json({ error: 'Servono da una a dodici schede valide.' });
+  }
+  const avvio = Date.now();
+  const intestazioni = {
+    'Authorization': 'Bearer ' + req.userToken,
+    'apikey':        SUPABASE_ANON_KEY,
+    'Content-Type':  'application/json'
+  };
+
+  try {
+    // I tracciati pesano: basta sapere se ci sono, quindi si chiede solo
+    // il primo elemento. Il filtro sull'utente lo fa la RLS, col suo token.
+    const r = await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?select=id,name,garmin_activity_id,` +
+      'total_duration,average_heart_rate,fc:hr_series->0,gps:gps_track->0,' +
+      `completed_workouts(distance,actual_duration,heart_rate_avg)&id=in.(${ids.join(',')})`,
+      { headers: intestazioni });
+    if (!r.ok) {
+      const testo = await r.text();
+      logErr('Garmin recupera: lettura schede', r.status, testo.slice(0, 300));
+      return res.status(502).json({ error: 'Non riesco a leggere le schede.', dettaglio: testo.slice(0, 200) });
+    }
+    const schede = (await r.json()).filter(s => s.garmin_activity_id && !(s.fc && s.gps));
+
+    const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null, { method: 'POST', auth: 'ApiKey ' + apiKey });
+    const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+    if (!token) {
+      return res.status(502).json({
+        error: 'Garmin non ha accettato la chiave.',
+        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
+                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
+      });
+    }
+
+    const fatte = [], fallite = [], restano = [];
+    for (const s of schede) {
+      if (Date.now() - avvio > GARMIN_BUDGET_MS / 2) { restano.push(s.id); continue; }
+      const c = (Array.isArray(s.completed_workouts) ? s.completed_workouts[0] : s.completed_workouts) || {};
+      const t = await garminTracciati(s.garmin_activity_id, {
+        durataMin:  Number(c.actual_duration || s.total_duration) || null,
+        distanzaKm: Number(c.distance) || 0,
+        fcMedia:    c.heart_rate_avg || s.average_heart_rate || null
+      }, token, garminCall);
+
+      const nuovo = {};
+      if (t.serieFc && !s.fc)  nuovo.hr_series = t.serieFc;
+      if (t.traccia && !s.gps) nuovo.gps_track = t.traccia;
+      if (!Object.keys(nuovo).length) {
+        fallite.push({ id: s.id, nome: s.name, motivo: t.motivi.join('; ') || 'niente di nuovo' });
+        // Chiave rifiutata o troppe richieste: insistere sulle altre
+        // peggiora soltanto.
+        if (/file: (401|403|429)/.test(t.motivi.join('; '))) {
+          return res.json({ fatte, fallite, restano: [], fermato: true });
+        }
+        continue;
+      }
+      const w = await fetch(`${SUPABASE_URL}/rest/v1/workout_plans?id=eq.${s.id}`,
+        { method: 'PATCH', headers: intestazioni, body: JSON.stringify(nuovo) });
+      if (w.ok) fatte.push({ id: s.id, battito: !!nuovo.hr_series, mappa: !!nuovo.gps_track, via: t.via });
+      else fallite.push({ id: s.id, nome: s.name, motivo: 'non salvata: ' + (await w.text()).slice(0, 120) });
+    }
+    if (fallite.length) logErr('Garmin recupera:', JSON.stringify(fallite).slice(0, 600));
+    return res.json({ fatte, fallite, restano });
+  } catch (err) {
+    logErr('Garmin recupera:', err);
+    return res.status(500).json({ error: 'Recupero non riuscito: ' + err.message });
   }
 });
 
