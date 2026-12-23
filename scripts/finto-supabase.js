@@ -162,9 +162,9 @@ function libreria(d) {
     var D = ${JSON.stringify(d)};
     window.__scritture = [];
     function q(tab) {
-      var f = [], uno = false, scrive = null, o = {};
+      var f = [], uno = false, scrive = null, campi = '', o = {};
       ['limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
-      ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; window.__scritture.push([tab, m, v || null]); return o; }; });
+      ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; campi = JSON.stringify(v || null); window.__scritture.push([tab, m, v || null]); return o; }; });
       // __manca: colonne che il database non ha ancora. __limite: quante righe
       // restituisce al massimo, e allora l'ordine chiesto conta davvero.
       var chieste = '', ordine = null;
@@ -180,7 +180,7 @@ function libreria(d) {
         var r = scrive ? [] : (D[tab] || []).filter(function (x) { return f.every(function (g) { return g(x); }); });
         // __guasto: tabelle che non si riescono a leggere (permessi, rete).
         if ((D.__guasto || []).indexOf(tab) !== -1) return Promise.resolve({ data: null, error: { code: '42501', message: 'permission denied for table ' + tab } }).then(ok, ko);
-        var manca = (D.__manca || []).filter(function (c) { return chieste.indexOf(c) !== -1; })[0];
+        var manca = (D.__manca || []).filter(function (c) { return chieste.indexOf(c) !== -1 || campi.indexOf('"' + c + '"') !== -1; })[0];
         if (manca) return Promise.resolve({ data: null, error: { code: '42703', message: 'column ' + tab + '.' + manca + ' does not exist' } }).then(ok, ko);
         if (D.__limite) {
           if (ordine) r.sort(function (a, b) { return String(a[ordine[0]]).localeCompare(String(b[ordine[0]])) * (ordine[1] ? 1 : -1); });
@@ -192,7 +192,8 @@ function libreria(d) {
     }
     var canale = { on: function () { return canale; }, subscribe: function () { return canale; }, unsubscribe: function () {} };
     return { from: q, channel: function () { return canale; }, removeChannel: function () {},
-      auth: { getSession: function () { return Promise.resolve({ data: { session: { access_token: 't', user: { id: 'u1' } } }, error: null }); },
+      auth: { getSession: function () { return Promise.resolve({ data: { session: { access_token: 't', user: { id: 'u1', email: 'prova@example.com', created_at: '2026-05-10T08:00:00Z' } } }, error: null }); },
+              updateUser: function (v) { window.__scritture.push(['auth', 'updateUser', v]); return Promise.resolve({ data: {}, error: null }); },
               signOut: function () { window.__uscite = (window.__uscite || 0) + 1; return new Promise(function () {}); },
               onAuthStateChange: function () { return { data: { subscription: { unsubscribe: function () {} } } }; } } };
   } };`;

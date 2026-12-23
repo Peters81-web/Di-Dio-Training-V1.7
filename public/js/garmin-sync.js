@@ -100,8 +100,7 @@
 
     // I VALORI CAMBIATI, uno per uno.
     if (totale.cambiati.length) {
-      righe += '<div class="gr-cambiati"><p><i class="fas fa-triangle-exclamation" ' +
-               'aria-hidden="true"></i> <strong>' + totale.cambiati.length +
+      righe += '<div class="gr-cambiati"><p><strong>' + totale.cambiati.length +
                '</strong> valori che avevi inserito a mano sono stati sostituiti ' +
                'da quelli di Garmin:</p><ul>';
       totale.cambiati.slice(0, 40).forEach(function (c) {
@@ -163,8 +162,8 @@
             return '<li><strong>' + esc(g.giorno) + '</strong> — ' + esc(g.motivo) + '</li>';
           }).join('') + '</ul>'
         : (err.dettaglio ? '<p class="gr-tecnico">' + esc(err.dettaglio) + '</p>' : '')) +
-      (fatti ? '<p>I primi ' + fatti + ' periodi erano già stati scritti: ' +
-               'non si sono persi.</p>' : '') +
+      (fatti ? '<p>' + (fatti === 1 ? 'Un giorno era già stato scritto' : fatti + ' giorni erano già stati scritti') +
+               ' prima dell\'errore: non si sono persi.</p>' : '') +
       '</div>';
     box.hidden = false;
   }
@@ -180,7 +179,9 @@
                    cambiati: [], scartati: [], giorniFalliti: [] };
     var zone = null;
 
-    if (btn) { btn.disabled = true; }
+    // Tutt'e due: con "Ultimi 7 giorni" ancora acceso partivano due letture insieme.
+    var bottoni = [btn, el('garminRecentBtn')].filter(Boolean);
+    bottoni.forEach(function (b) { b.disabled = true; });
     if (prog) { prog.hidden = false; }
 
     try {
@@ -215,7 +216,7 @@
       mostraErrore(err, totale.giorniScritti ? totale.giorniScritti : 0);
       if (window.showToast) window.showToast(err.message, 'error', 8000);
     } finally {
-      if (btn) btn.disabled = false;
+      bottoni.forEach(function (b) { b.disabled = false; });
       if (prog) prog.hidden = true;
     }
   }

@@ -338,7 +338,11 @@
 //         ognuna con la sua sagoma, e si salva con un tocco. La durata e'
 //         quella scritta nel piano (era sempre 45 minuti) e il tipo quello
 //         del titolo (la palestra in un piano di corsa finiva in corsa).
-const CACHE_NAME  = 'didio-v86';
+//   v87 → Versione 2.0: il Profilo. Salvandolo non si riscrive piu' il
+//         peso con la data di oggi, e se la lettura fallisce non si apre
+//         una finestra vuota da salvarci sopra. Via Chart.js; punti.js e'
+//         il grafico comune a Statistiche e Profilo.
+const CACHE_NAME  = 'didio-v87';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -355,12 +359,18 @@ const PRECACHE = [
   '/css/oggi.css',
   '/css/statistiche.css',
   '/css/ai-trainer.css',
+  '/css/profile.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
   '/js/oggi.js',
   '/js/conti.js',
   '/js/statistiche.js',
+  '/js/punti.js',
+  '/js/corpo.js',
+  '/js/profile.js',
+  '/js/danger-zone.js',
+  '/js/garmin-sync.js',
   '/js/utils.js',
   '/js/app-core.js',
   '/js/app-nav.js',
