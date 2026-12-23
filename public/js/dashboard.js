@@ -68,6 +68,13 @@ document.addEventListener('DOMContentLoaded', async function() {
                           { label: 'Vai all\'Archivio', href: '/archivio' });
             }
 
+            // Da Pianifica: "Apri la scheda" porta qui, dove si completa.
+            const chiesta = new URLSearchParams(location.search).get('scheda');
+            if (chiesta) {
+                history.replaceState({}, '', '/dashboard');
+                window.viewWorkout(chiesta);
+            }
+
             // File condiviso da Android: il service worker l'ha messo da parte e
             // ha portato qui. Fino a dicembre 2026 succedeva su /stats.
             if (new URLSearchParams(location.search).get('shared') === '1') {

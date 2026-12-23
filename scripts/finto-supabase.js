@@ -152,8 +152,8 @@ function storiaPiena(d) {
   });
   d.completed_workouts.sort((a, b) => new Date(b.completed_at) - new Date(a.completed_at));
   // Il programma di dicembre: chi e' fatto ha spesso status rimasto da_fare.
-  DICEMBRE.filter(r => /Dicembre/.test(r[8])).forEach((r, i) => d.workout_plans.push(p('d' + i, '2026-12-' + r[0].slice(0, 2),
-    { name: r[8], completed: true, status: i % 2 ? 'da_fare' : 'completato', completed_at: '2026-12-' + r[0] + ':00+01:00' })));
+  DICEMBRE.filter(r => /Dicembre/.test(r[8])).forEach((r, i) => d.workout_plans.push(p('p' + DICEMBRE.indexOf(r), '2026-12-' + r[0].slice(0, 2),
+    { name: r[8], activity_type: r[1], total_duration: r[2] - r[2] % 5, completed: true, status: i % 2 ? 'da_fare' : 'completato', completed_at: '2026-12-' + r[0] + ':00+01:00' })));
 }
 
 /** Il sostituto della libreria: abbastanza PostgREST per queste pagine. */
