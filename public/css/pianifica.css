@@ -1,0 +1,51 @@
+/* ==================================================================
+   pianifica.css — la settimana. Pagina: weekly_summary.html
+   ================================================================== */
+.vs2 .pi-testa { display: flex; flex-direction: column; gap: 18px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.vs2 .pi-dove { font-size: 15px; font-weight: 650; }
+.vs2 .pi-naviga { display: flex; gap: 6px; }
+.vs2 .pi-naviga button { min-width: 44px; height: 44px; padding: 0 10px; border: 1.5px solid var(--riga); border-radius: var(--raggio); background: none; color: var(--testo); font-size: 14px; font-weight: 600; cursor: pointer; }
+.vs2 .pi-naviga svg { display: block; width: 20px; height: 20px; margin: 0 auto; }
+.vs2 .pi-naviga [hidden] { display: none; }
+/* Due righe sempre: cambiando settimana le frecce restano sotto al dito e il resto non salta. */
+.vs2 #titolo { min-height: calc(clamp(30px, 10.5vw, 46px) * 1.92); }
+.vs2 #riassunto { display: flex; flex-direction: column; gap: 14px; min-height: 86px; }
+
+/* ── Sette colonne: larghe quanto si lavora, alte quanto forte ─── */
+.vs2 #forma { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; min-height: 124px; }
+.vs2 .pi-col { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--testo-2); font-size: 13px; text-decoration: none; }
+.vs2 .pi-col__forma { display: flex; align-items: flex-end; width: 100%; height: 78px; border-bottom: 1.5px solid var(--riga); }
+.vs2 .pi-col__forma > span { display: block; }
+.vs2 .pi-col__forma .vs-sagoma { --alta: 74px; margin-right: 0; }
+.vs2 .pi-col__nome { margin-top: 3px; padding: 2px 6px; border-radius: 5px; }
+.vs2 .pi-col--oggi .pi-col__nome { background: var(--testo); color: var(--scritta-scelta); font-weight: 700; }
+.vs2 .pi-col__min { min-height: 18px; font-size: 12px; font-stretch: 85%; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── I giorni ──────────────────────────────────────────────────── */
+.vs2 .pi-corpo { padding: 14px var(--bordo) 0; }
+.vs2 #avviso { margin: 8px 0 6px; padding-left: 14px; border-left: 5px solid var(--z4); font-size: 15px; color: var(--testo); }
+.vs2 #avviso:empty { display: none; }
+.vs2 .pi-giorno { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 14px; border-bottom: 1px solid var(--riga); scroll-margin-top: 12px; }
+.vs2 .pi-data { display: flex; flex-direction: column; align-items: center; align-self: start; margin-top: 12px; padding: 4px 0; border-radius: var(--raggio); font-size: 13px; font-weight: 400; line-height: 1.2; color: var(--testo-2); }
+.vs2 .pi-data strong { font-size: 21px; font-weight: 750; color: var(--testo); font-variant-numeric: tabular-nums; }
+.vs2 .pi-giorno--oggi .pi-data { background: var(--navy); }
+.vs2 .pi-giorno--oggi :is(.pi-data, .pi-data strong) { color: var(--su-colore); }
+.vs2 .pi-scheda { min-height: 68px; padding: 12px 0; }
+.vs2 .pi-scheda:last-child { border-bottom: 0; }
+.vs2 .pi-scheda--indietro .vs-sagoma { opacity: .35; }
+.vs2 .pi-scheda--saltato .workout-title { text-decoration: line-through; }
+.vs2 .pi-scheda--riposo .workout-title { font-weight: 500; color: var(--testo-2); }
+.vs2 .pi-libero { display: flex; align-items: center; gap: 18px; min-height: 68px; font-size: 15px; color: var(--testo-3); }
+.vs2 .pi-libero span { flex: 1; }
+.vs2 .pi-libero :is(a, button) { display: inline-flex; align-items: center; min-height: 44px; border: 0; background: none; color: var(--testo); font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* ── Il foglio ─────────────────────────────────────────────────── */
+.vs2 #foglio { max-height: 88dvh; overflow-y: auto; }
+.vs2 #foglio [hidden] { display: none; }
+.vs2 #foglio h2 { font-size: 21px; line-height: 1.2; }
+.vs2 .pi-sposta { margin-top: 18px; }
+.vs2 .pi-sposta > h3 { font-size: 15px; font-weight: 750; }
+.vs2 .pi-data-altra { display: block; margin-top: 14px; font-size: 14px; font-weight: 600; color: var(--testo-2); }
+.vs2 .pi-data-altra input { margin-top: 6px; }
+.vs2 #altraMeta { font-size: 14px; color: var(--testo-2); }
+.vs2 #foglio .vs-fila { margin-top: 18px; }

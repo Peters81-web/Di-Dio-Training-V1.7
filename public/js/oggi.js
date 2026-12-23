@@ -97,6 +97,16 @@
              sotto: tipografia(maiuscola(sotto.trim())) };
   }
 
+  /**
+   * I titoli del coach cominciano con la data: "24 Dicembre – Corsa facile".
+   * Spostando la scheda si sposta anche quella, o direbbe un altro giorno.
+   */
+  function nomeSpostato(nome, da, a) {
+    if (!da || !a || da === a || !radice.PlanDays || radice.PlanDays.parsePlanDate(nome, da) !== da) return nome;
+    var d = data(a);
+    return String(nome).replace(/^\d{1,2}\s+[a-zà-ù]+/i, d.getDate() + ' ' + maiuscola(MESI[d.getMonth()]));
+  }
+
   // ── Numeri della seduta ───────────────────────────────────────
 
   function intervallo(m) { return m[1] + (m[2] ? '–' + m[2] : ''); }
@@ -226,7 +236,7 @@
   }
 
   var Oggi = { iso: iso, piu: piu, giornoDi: giornoDi, aParole: aParole, dataLunga: dataLunga,
-               stato: stato, titolo: titolo, dati: dati, datiFatti: datiFatti, diOggi: diOggi,
+               stato: stato, titolo: titolo, nomeSpostato: nomeSpostato, dati: dati, datiFatti: datiFatti, diOggi: diOggi,
                daFare: daFare, settimana: settimana, gara: gara, garaAParole: garaAParole };
   if (typeof module !== 'undefined' && module.exports) module.exports = Oggi;
   radice.Oggi = Oggi;

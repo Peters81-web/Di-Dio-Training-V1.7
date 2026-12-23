@@ -2,118 +2,79 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Riepilogo Settimanale - Vortex Stride</title>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/weekly-summary-fix.css">
-    <link rel="stylesheet" href="/css/enhanced-design.css">
-    <link rel="stylesheet" href="/css/mobile-responsive-fix.css">
-    <link rel="stylesheet" href="/css/menu-mobile-fix.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <script src="/js/app-nav.js" defer></script>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Pianifica - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/pianifica.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
-    <!-- Navbar -->
-    <nav class="app-nav">
-        <div class="app-nav-inner">
-            <a href="/dashboard" class="app-nav-brand">
-                <i class="fas fa-calendar-week"></i>
-                <span>Riepilogo Settimanale</span>
-            </a>
-            <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-                <span class="app-nav-toggle-line"></span>
-                <span class="app-nav-toggle-line"></span>
-                <span class="app-nav-toggle-line"></span>
-            </button>
-            <div class="app-nav-menu" id="appNavMenu">
-                <a href="/dashboard" class="app-nav-link"><i class="fas fa-tachometer-alt"></i><span>Dashboard</span></a>
-                <a href="/planner" class="app-nav-link"><i class="fas fa-calendar-alt"></i><span>Pianificatore</span></a>
-                <a href="/stats" class="app-nav-link"><i class="fas fa-chart-line"></i><span>Statistiche</span></a>
-                <a href="/archivio" class="app-nav-link"><i class="fas fa-calendar-days"></i><span>Archivio</span></a>
-                <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Esci</span></button>
-            </div>
-        </div>
-    </nav>
-    
-    <main id="mainContent" class="container weekly-summary-container">
-        <div class="period-selector-card">
-            <div class="period-selectors">
-                <div class="selector-group">
-                    <label for="year-select">Anno:</label>
-                    <select id="year-select" class="form-control">
-                        <!-- Opzioni popolate da JavaScript -->
-                    </select>
-                </div>
-                
-                <div class="selector-group">
-                    <label for="month-select">Mese:</label>
-                    <select id="month-select" class="form-control">
-                        <option value="0">Gennaio</option>
-                        <option value="1">Febbraio</option>
-                        <option value="2">Marzo</option>
-                        <option value="3">Aprile</option>
-                        <option value="4">Maggio</option>
-                        <option value="5">Giugno</option>
-                        <option value="6">Luglio</option>
-                        <option value="7">Agosto</option>
-                        <option value="8">Settembre</option>
-                        <option value="9">Ottobre</option>
-                        <option value="10">Novembre</option>
-                        <option value="11">Dicembre</option>
-                    </select>
-                </div>
-                
-                <div class="selector-group">
-                    <label for="week-select">Settimana:</label>
-                    <select id="week-select" class="form-control">
-                        <!-- Opzioni popolate da JavaScript -->
-                    </select>
-                </div>
-            </div>
-            
-            <div id="week-range" class="week-date-badge">
-                <!-- Data popolata da JavaScript -->
-            </div>
-        </div>
-        
-        <div class="weekly-schedule-card">
-            <div id="weekdays-container">
-                <!-- I giorni della settimana saranno inseriti qui da JavaScript -->
-            </div>
-            
-            <button id="save-summary-btn" class="btn btn-primary save-btn">
-                <i class="fas fa-save"></i> Salva Riepilogo
-            </button>
-        </div>
-    </main>
-    
-    <!-- Credito autore iniettato automaticamente da app-nav.js (.app-credit) -->
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/js/app-core.js"></script>
-    <script src="/js/utils.js"></script>
-    <script src="/js/supabase-config.js"></script>
-    <script src="/js/weekly-summary-fix.js"></script>
-    <script>
-// Fallback per il menu mobile se app-core.js non è caricato
-document.addEventListener('DOMContentLoaded', function() {
-    const mobileMenuToggle = document.getElementById('mobileMenuToggle');
-    const navLinks = document.getElementById('navLinks');
-    
-    if (mobileMenuToggle && navLinks) {
-        mobileMenuToggle.addEventListener('click', function() {
-            navLinks.classList.toggle('active');
-            
-            const icon = this.querySelector('i');
-            if (icon) {
-                icon.classList.toggle('fa-bars');
-                icon.classList.toggle('fa-times');
-            }
-        });
-    }
-});
-</script>
+<main id="mainContent">
+    <section class="vs-notte" aria-label="La settimana">
+        <div class="vs-pagina vs-fascia pi-testa">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="pi-dove">Pianifica</div></div>
+                <div class="pi-naviga">
+                    <button type="button" id="tornaOggi" hidden>Oggi</button>
+                    <button type="button" id="indietro" aria-label="Settimana precedente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <button type="button" id="avanti" aria-label="Settimana successiva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                </div>
+            </div>
+            <h1 class="vs-titolo vs-titolo--medio" id="titolo">Settimana</h1>
+            <div id="riassunto" aria-live="polite"><p class="vs-testo">Leggo le schede…</p></div>
+            <div id="forma"></div>
+        </div>
+    </section>
+
+    <div class="vs-pagina pi-corpo">
+        <p id="avviso"></p>
+        <div id="giorni"></div>
+    </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<dialog class="vs-foglio" id="foglio" aria-labelledby="foglioTitolo">
+    <h2 class="vs-sezione" id="foglioTitolo"></h2>
+    <p class="vs-testo" id="foglioDove"></p>
+    <div class="pi-sposta" id="sposta">
+        <h3>Sposta a</h3>
+        <div id="mete"></div>
+        <label class="pi-data-altra">Un altro giorno<input type="date" id="altraData" class="form-control"></label>
+        <div id="altraMeta" role="status"></div>
+    </div>
+    <div class="vs-fila">
+        <a class="vs-btn vs-btn--linea" id="apriScheda" href="/dashboard">Apri la scheda</a>
+        <a class="vs-btn vs-btn--linea" id="modificaScheda" href="/workout">Modifica</a>
+        <button type="button" class="vs-btn vs-btn--linea" id="togliRiposo" hidden>Togli il riposo</button>
+    </div>
+    <button type="button" class="vs-btn vs-btn--linea" id="foglioChiudi">Chiudi</button>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/hr-model.js"></script>
+<!-- plan-days.js PRIMA di oggi.js (titoli e date), poi sagoma.js e
+     settimana.js, che li usano; la pagina per ultima -->
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/sagoma.js"></script>
+<script src="/js/settimana.js"></script>
+<script src="/js/pianifica.js"></script>
 </body>
 </html>

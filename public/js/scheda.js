@@ -2,6 +2,7 @@
  * scheda.js — la pagina "Nuovo allenamento", e la sua modifica
  *
  * /workout             una scheda nuova, per oggi
+ * /workout?giorno=…    una scheda nuova, per quel giorno
  * /workout?id=…        quella scheda, con dentro quello che c'e' scritto
  *
  * TRE GUASTI DELLA PAGINA PRECEDENTE, che qui non si rifanno:
@@ -18,7 +19,10 @@
   'use strict';
   var sc = window.supabaseClient, H = window.HrModel, esc = window.escapeHtml;
   var $ = function (id) { return document.getElementById(id); };
-  var id = new URLSearchParams(location.search).get('id');
+  var chiesto = new URLSearchParams(location.search), id = chiesto.get('id');
+  var GIORNO = /^\d{4}-\d{2}-\d{2}$/;
+  // Chi arriva da Pianifica ci torna, sulla stessa settimana.
+  var ritorno = GIORNO.test(chiesto.get('settimana') || '') ? '/weekly_summary?settimana=' + chiesto.get('settimana') : '/dashboard';
   var utente = null, vecchia = null, toccata = false, salvata = false;
 
   var NOMI = { running: 'Corsa', gym: 'Forza', cycling: 'Bici', mobility: 'Mobilità', yoga: 'Yoga', walking: 'Camminata' };
@@ -123,16 +127,6 @@
     if (campo) $(campo).focus();
   }
 
-  /**
-   * I titoli del coach cominciano con la data: "24 Dicembre – Corsa facile".
-   * Spostando la scheda si sposta anche quella, o direbbe un altro giorno.
-   */
-  function nomeSpostato(nome, da, a) {
-    if (!da || !a || da === a || PlanDays.parsePlanDate(nome, da) !== da) return nome;
-    var mese = Oggi.dataLunga(a).split(' ')[2];
-    return nome.replace(/^\d{1,2}\s+[a-zà-ù]+/i, Number(a.slice(8)) + ' ' + mese.charAt(0).toUpperCase() + mese.slice(1));
-  }
-
   async function salva(e) {
     e.preventDefault();
     var b = $('saveWorkoutBtn');
@@ -147,7 +141,7 @@
     p.scheduled_date = giorno || null;
     var d = scelto('difficolta');
     if (d) p.difficulty = d;             // senza scelta resta quella che c'era
-    if (vecchia) p.name = nomeSpostato(p.name, String(vecchia.scheduled_date || '').slice(0, 10), giorno);
+    if (vecchia) p.name = Oggi.nomeSpostato(p.name, String(vecchia.scheduled_date || '').slice(0, 10), giorno);
 
     b.disabled = true;                   // spento non invia: niente seconda scheda
     try {
@@ -157,7 +151,7 @@
       if (vecchia && !(r.data || []).length) throw new Error('la scheda non esiste più.');
       salvata = true;
       window.showToast(vecchia ? 'Modifiche salvate.' : 'Scheda salvata per ' + Oggi.aParole(giorno, Oggi.iso(new Date())).toLowerCase() + '.', 'success');
-      setTimeout(function () { window.location.href = '/dashboard'; }, 900);
+      setTimeout(function () { window.location.href = ritorno; }, 900);
     } catch (err) {
       console.error('Scheda:', err);
       errore('Non salvata: ' + (err.message || 'riprova.'));
@@ -217,7 +211,7 @@
       try { vecchia = await leggi(); } catch (e) { console.error('Scheda:', e); ferma('Non sono riuscito a leggere la scheda. Ricarica la pagina.'); return; }
       if (!vecchia) { ferma('Questa scheda non esiste più.'); return; }
       riempi(vecchia);
-    } else metti(Oggi.iso(new Date()));
+    } else metti(GIORNO.test(chiesto.get('giorno') || '') ? chiesto.get('giorno') : Oggi.iso(new Date()));
     collega();
     disegna();
     $('workoutForm').hidden = false;

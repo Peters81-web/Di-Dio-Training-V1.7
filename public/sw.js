@@ -347,7 +347,10 @@
 //   v89 → Versione 2.0: Nuovo allenamento. "Modifica" apriva il modulo
 //         vuoto e salvando riscriveva la scheda; la data non si poteva
 //         scegliere. La sagoma si disegna mentre si scrive.
-const CACHE_NAME  = 'didio-v89';
+//   v90 → Versione 2.0: Pianifica. Lavora sulle schede vere: la pagina di
+//         prima scriveva in una tabella che nessun'altra leggeva. Si
+//         sposta una scheda, o se ne scambiano due.
+const CACHE_NAME  = 'didio-v90';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -366,6 +369,7 @@ const PRECACHE = [
   '/css/ai-trainer.css',
   '/css/profile.css',
   '/css/scheda.css',
+  '/css/pianifica.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
@@ -376,6 +380,8 @@ const PRECACHE = [
   '/js/corpo.js',
   '/js/profile.js',
   '/js/scheda.js',
+  '/js/settimana.js',
+  '/js/pianifica.js',
   '/js/danger-zone.js',
   '/js/garmin-sync.js',
   '/js/utils.js',
