@@ -1,404 +1,344 @@
-document.addEventListener('DOMContentLoaded', async () => {
-    const supabaseClient = window.supabaseClient;
-    let currentUser = null;
-    let currentProfile = {};
-    let latestMeasurement = {};
+/**
+ * profile.js — la pagina Profilo: chi sei, il peso, le zone, l'account
+ *
+ * I conti stanno in corpo.js. Tre cose che la pagina di prima sbagliava e
+ * che qui non si rifanno:
+ *  - salvando il profilo si riscriveva anche l'ultimo peso con la data di
+ *    oggi, pure se non lo si era toccato: nascevano misure mai prese. E se
+ *    quel giorno una misura c'era gia', la nuova falliva in silenzio.
+ *    Adesso il peso si registra solo da "Aggiungi una misura";
+ *  - se la lettura del profilo falliva, la finestra si apriva VUOTA e
+ *    salvando si cancellava tutto;
+ *  - la foto scelta si vedeva ma non veniva salvata da nessuna parte.
+ */
+(function () {
+  'use strict';
+  var sc = window.supabaseClient, H = window.HrModel, esc = window.escapeHtml;
+  var $ = function (id) { return document.getElementById(id); };
+  var utente = null, profilo = null, misure = [], giorniPeso = 0;
 
-    // ─── Init ─────────────────────────────────────────────────────────────
-    async function init() {
-        if (!supabaseClient) {
-            showToast('Errore di configurazione: ricarica la pagina.', 'error');
-            return;
+  var OBIETTIVI = { perdita_peso: 'Perdere peso', aumento_massa: 'Aumentare la massa', forza: 'Più forza',
+                    resistenza: 'Più resistenza', flessibilita: 'Flessibilità', salute: 'Salute generale' };
+  var ATTREZZI = { nessuna: 'Corpo libero', casa_base: 'Attrezzi base a casa', palestra: 'Palestra completa' };
+
+  function virgola(n) { return (Math.round(n * 10) / 10).toFixed(1).replace('.', ',').replace(/,0$/, ''); }
+  function oggi() { return Oggi.iso(new Date()); }
+  function data(g) {   // con l'anno solo se non e' questo
+    return Oggi.dataLunga(g).replace(/^\S+ /, '') + (g.slice(0, 4) === oggi().slice(0, 4) ? '' : ' ' + g.slice(0, 4));
+  }
+  function maiuscola(s) { return s ? s.charAt(0).toUpperCase() + s.slice(1) : ''; }
+
+  // ── Lettura e scrittura del profilo ───────────────────────────
+
+  // Vengono da migrazioni: se una manca si toglie solo quella. Con un
+  // ripiego tutto-o-niente si perdevano anche le altre.
+  var COLONNE_FC = ['max_heart_rate', 'resting_heart_rate', 'hr_zone_lowers'];
+
+  /** prova(colonne) finche' il database non le conosce tutte. Dice quali ha tolto. */
+  async function conRipiego(prova) {
+    var ci = COLONNE_FC.slice(), via = [];
+    for (;;) {
+      var r = await prova(ci);
+      var manca = r.error && H.isMissingColumnError(r.error) &&
+        ci.filter(function (c) { return String(r.error.message).indexOf(c) !== -1; })[0];
+      if (!manca) return { data: r.data, error: r.error, via: via };
+      console.warn('Profilo: colonna ' + manca + ' assente, eseguire le migrazioni.');
+      via.push(manca);
+      ci = ci.filter(function (c) { return c !== manca; });
+    }
+  }
+
+  async function leggi() {
+    var r = await Promise.all([
+      conRipiego(function (c) {
+        return sc.from('profiles').select(['full_name', 'birthdate', 'gender', 'fitness_goals'].concat(c).join(', ')).eq('id', utente.id).maybeSingle();
+      }),
+      sc.from('body_measurements').select('id, date, weight, height, body_fat, muscle_mass, notes')
+        .eq('user_id', utente.id).order('date', { ascending: false })
+    ]);
+    if (r[0].error) throw r[0].error;
+    if (r[1].error) throw r[1].error;
+    profilo = r[0].data || {};      // nessuna riga: profilo ancora da scrivere, non e' un errore
+    misure = r[1].data || [];
+  }
+
+  async function avvia() {
+    var s = await sc.auth.getSession();
+    if (s.error || !s.data.session) { window.location.href = '/'; return; }
+    utente = s.data.session.user;
+    collega();
+    await aggiorna();
+  }
+
+  async function aggiorna() {
+    try { await leggi(); } catch (e) {
+      console.error('Profilo:', e);
+      // Il resto della pagina non si mostra: sembrerebbe un profilo vuoto,
+      // e verrebbe voglia di riscriverlo sopra quello vero.
+      $('chi').innerHTML = '<p class="vs-testo">Non sono riuscito a leggere il profilo. Ricarica la pagina.</p>';
+      $('corpo').hidden = true;
+      return;
+    }
+    $('corpo').hidden = false;
+    disegnaChi(); disegnaPeso(); disegnaAbitudini(); disegnaAccount();
+    await disegnaZone();
+  }
+
+  // ── Disegno ───────────────────────────────────────────────────
+
+  function disegnaChi() {
+    var kg = Corpo.ultimo(misure, 'weight'), cm = Corpo.ultimo(misure, 'height');
+    var anni = Corpo.eta(profilo.birthdate, oggi()), bmi = kg && cm && Corpo.bmi(kg.valore, cm.valore);
+    var dati = [];
+    if (anni !== null) dati.push([anni, 'anni']);
+    if (cm) dati.push([virgola(cm.valore), 'cm']);
+    if (kg) dati.push([virgola(kg.valore), 'kg']);
+    if (bmi) dati.push([virgola(bmi), 'BMI']);
+    $('chi').innerHTML = '<h1 class="vs-titolo vs-titolo--medio">' + esc(profilo.full_name || 'Il tuo profilo') + '</h1>' +
+      (dati.length ? '<dl class="vs-dati">' + dati.map(function (d) { return '<div class="vs-dato"><dt>' + d[1] + '</dt><dd>' + d[0] + '</dd></div>'; }).join('') + '</dl>'
+        : '<p class="vs-testo">Con età, altezza e peso l’app calcola zone e calorie sui tuoi numeri.</p>') +
+      '<button type="button" class="vs-btn vs-btn--linea" data-modifica="editName">Modifica il profilo</button>';
+  }
+
+  function disegnaPeso() {
+    var v = Corpo.con(misure, 'weight'), ora = Corpo.ultimo(misure, 'weight'), d = Corpo.variazione(misure);
+    var meta = Number((profilo.fitness_goals || {}).target_weight) || null;
+    if (!ora) {
+      $('pesoOra').innerHTML = '<p class="vs-testo">Nessun peso registrato.</p>';
+    } else {
+      var frasi = [ora.giorno === oggi() ? 'oggi' : 'il ' + data(ora.giorno)];
+      if (d) frasi.push(d.kg === 0 ? 'come il ' + data(d.da) : virgola(Math.abs(d.kg)) + ' kg in ' + (d.kg < 0 ? 'meno' : 'più') + ' del ' + data(d.da));
+      var resta = meta && Math.round((ora.valore - meta) * 10) / 10;
+      $('pesoOra').innerHTML = '<p class="st-frase"><strong>' + virgola(ora.valore) + ' kg</strong> ' + frasi.join(', ') + '</p>' +
+        (meta ? '<p class="vs-testo">' + (resta === 0 ? 'È il tuo obiettivo.' : (Math.abs(resta) === 1 ? 'Manca 1 kg' : 'Mancano ' + virgola(Math.abs(resta)) + ' kg') + ' all’obiettivo di ' + virgola(meta) + '.') + '</p>' : '');
+    }
+
+    var da = giorniPeso ? Oggi.piu(oggi(), -(giorniPeso - 1)) : '';
+    var qui = v.filter(function (r) { return Corpo.giorno(r) >= da; });
+    var grafico = qui.length > 1;
+    $('periodoPeso').hidden = v.length < 3;       // con due misure non c'e' niente da scegliere
+    $('graficoPeso').hidden = !grafico;
+    $('lettoPeso').hidden = v.length < 2;
+    if (grafico) {
+      var punti = qui.map(function (r) { return { t: new Date(Corpo.giorno(r) + 'T12:00:00').getTime(), v: Number(r.weight) }; });
+      Punti.disegna($('graficoPeso'), {
+        voci: punti, linea: punti, passi: [1, 2, 5, 10, 20, 50], tacca: virgola, etichetta: 'Il peso nel tempo',
+        traguardo: meta ? { v: meta, testo: 'obiettivo ' + virgola(meta) } : null,
+        estremi: [etichettaGiorno(qui[0]), etichettaGiorno(qui[qui.length - 1])],
+        leggi: function (i) {
+          // L'ultima e' gia' scritta in grande qui sopra.
+          if (qui[i] === v[v.length - 1]) { $('lettoPeso').textContent = 'Tocca un punto per leggere le altre misure.'; return; }
+          $('lettoPeso').innerHTML = '<strong>' + virgola(qui[i].weight) + ' kg</strong> ' + data(Corpo.giorno(qui[i])) + (qui[i].notes ? ', ' + esc(qui[i].notes) : '');
         }
-
-        const { data: { session } } = await supabaseClient.auth.getSession();
-        if (!session) { window.location.href = '/'; return; }
-        currentUser = session.user;
-
-        // Event listeners prima del caricamento dati — così i pulsanti
-        // funzionano anche se il profilo non è ancora stato creato nel DB
-        setupEventListeners();
-        await loadProfile();
+      });
+    } else if (v.length > 1) {
+      $('lettoPeso').textContent = (qui.length ? 'Una misura sola' : 'Nessuna misura') + ' in questo periodo.';
     }
 
-    // ─── Load ─────────────────────────────────────────────────────────────
-    // Riconosce l'errore "colonna inesistente" di PostgREST, che arriva sia
-    // come codice PGRST204 sia come messaggio "Could not find the 'x' column
-    // ... in the schema cache". Serve a distinguerlo da errori veri (rete,
-    // permessi, vincoli violati), che non vanno mascherati con un ritentativo.
-    function isMissingColumnError(err) {
-        if (!err) return false;
-        if (err.code === 'PGRST204' || err.code === '42703') return true;
-        const m = String(err.message || '').toLowerCase();
-        return m.includes('could not find') && m.includes('column');
+    var righe = Corpo.ordina(misure).reverse();
+    $('storico').hidden = !righe.length;
+    $('storico').querySelector('summary').textContent = righe.length === 1 ? 'La misura registrata' : 'Tutte le ' + righe.length + ' misure';
+    $('wtHistoryList').innerHTML = righe.map(function (r) {
+      var altro = [];
+      if (r.height > 0) altro.push(virgola(r.height) + ' cm');
+      if (r.body_fat > 0) altro.push('grasso ' + virgola(r.body_fat) + '%');
+      if (r.muscle_mass > 0) altro.push('muscoli ' + virgola(r.muscle_mass) + ' kg');
+      if (r.weight > 0) altro.unshift(virgola(r.weight) + ' kg');
+      var g = data(Corpo.giorno(r));
+      return '<li><span><strong>' + esc(altro.shift() || 'Nota') + '</strong><small>' + esc([g].concat(altro, r.notes || []).join(', ')) + '</small></span>' +
+        '<button type="button" class="pr-cambia" data-elimina="' + esc(r.id) + '" aria-label="Elimina la misura del ' + esc(g) + '">Elimina</button></li>';
+    }).join('');
+  }
+
+  function etichettaGiorno(r) { return data(Corpo.giorno(r)); }
+
+  function voci(id, v) {
+    $(id).innerHTML = '<dl class="pr-voci">' + v.map(function (x) {
+      return '<div><dt>' + x[0] + '</dt><dd' + (x[1] ? '>' + esc(x[1]) : ' class="pr-vuoto">non indicato') + '</dd></div>';
+    }).join('') + '</dl>';
+  }
+
+  function disegnaAbitudini() {
+    var g = profilo.fitness_goals || {};
+    voci('abitudini', [['Obiettivo', OBIETTIVI[g.primary_goal]], ['Livello', maiuscola(g.level)],
+      ['Sedute a settimana', g.frequency === '5+' ? '5 o più' : g.frequency], ['Durata', g.duration ? g.duration + ' minuti' : ''],
+      ['Attrezzatura', ATTREZZI[g.equipment]]]);
+  }
+
+  function disegnaAccount() {
+    voci('account', [['Email', utente.email], ['Iscrizione', utente.created_at ? data(Oggi.iso(new Date(utente.created_at))) : '']]);
+  }
+
+  /** Le stesse zone che usano Statistiche, Archivio e Oggi: le calcola HrModel. */
+  async function disegnaZone() {
+    var p = null;
+    try { p = await H.loadProfile(sc, utente.id); } catch (e) { console.warn('Zone:', e); }
+    if (!p || !(p.maxHr || p.zoneLowers)) {
+      $('zone').innerHTML = '<p class="vs-testo">Aggiungi la data di nascita o la FC massima per calcolarle.</p>';
+      return;
     }
+    var b = H.bounds(p.maxHr, p.restHr, p.zoneLowers);
+    var come = p.zoneLowers ? 'I confini li hai copiati da Garmin.'
+      : (p.maxIsMeasured ? 'FC massima ' + p.maxHr : 'FC massima ' + p.maxHr + ', stimata dall’età') +
+        (p.restHr ? '; a riposo ' + p.restHr + (p.restIsMeasured ? '' : ', dai tuoi risvegli') : '') + '.';
+    $('zone').innerHTML = '<div class="pr-zone">' + b.map(function () { return '<i></i>'; }).join('') + b.map(function (z) {
+      return '<div><strong>' + (z.n === 5 ? 'da ' + z.lo : z.lo + '–' + (z.hi - 1)) + '</strong>Z' + z.n + '<br>' + esc(z.name) + '</div>';
+    }).join('') + '</div><p class="vs-nota">Battiti al minuto. ' + come + '</p>';
+  }
 
-    // Legge un campo numerico del form: stringa vuota o valore non valido
-    // diventano null, così non finiscono nel DB come 0 o NaN.
-    function intOrNull(id) {
-        const el = document.getElementById(id);
-        if (!el) return null;
-        const v = parseInt(el.value, 10);
-        return Number.isNaN(v) ? null : v;
+  // ── Finestre ──────────────────────────────────────────────────
+
+  var tornaA = null;
+  function apri(id, campo) {
+    tornaA = document.activeElement;
+    errore(id, '');
+    $(id).style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    var c = $(campo);
+    if (c) { c.focus(); c.scrollIntoView({ block: 'center' }); }
+  }
+  function chiudi() {
+    document.querySelectorAll('.modal').forEach(function (m) { m.style.display = 'none'; });
+    document.body.style.overflow = '';
+    if (tornaA && tornaA.isConnected) tornaA.focus();
+  }
+  function errore(id, testo) { $(id).querySelector('[data-errore]').textContent = testo; }
+  function metti(id, v) { $(id).value = v === null || v === undefined ? '' : v; }
+  function numero(id) { var v = parseFloat($(id).value); return isNaN(v) ? null : v; }
+
+  /** Un modulo: un salvataggio alla volta, e l'errore resta nella finestra. */
+  function modulo(id, finestra, salva) {
+    $(id).addEventListener('submit', async function (e) {
+      e.preventDefault();
+      var b = this.querySelector('[type="submit"]');
+      if (b.disabled) return;
+      b.disabled = true;
+      errore(finestra, '');
+      try {
+        var fatto = await salva();
+        chiudi();
+        window.showToast(fatto.testo, fatto.tipo || 'success');
+      } catch (err) {
+        console.warn('Profilo:', err);
+        errore(finestra, err.message || 'Salvataggio non riuscito.');
+      } finally { b.disabled = false; }
+    });
+  }
+
+  function apriProfilo(campo) {
+    var g = profilo.fitness_goals || {}, cm = Corpo.ultimo(misure, 'height');
+    metti('editName', profilo.full_name); metti('editBirthDate', profilo.birthdate); metti('editGender', profilo.gender);
+    metti('editHeight', cm && cm.valore); metti('editTargetWeight', g.target_weight);
+    metti('editMaxHr', profilo.max_heart_rate); metti('editRestHr', profilo.resting_heart_rate);
+    metti('editZoneLowers', Array.isArray(profilo.hr_zone_lowers) ? profilo.hr_zone_lowers.join(', ') : '');
+    metti('editGoal', g.primary_goal); metti('editLevel', g.level); metti('editFrequency', g.frequency);
+    metti('editDuration', g.duration); metti('editEquipment', g.equipment);
+    apri('editProfileModal', campo);
+  }
+
+  async function salvaProfilo() {
+    var z = Corpo.confini($('editZoneLowers').value);
+    if (!z.ok) throw new Error('L’inizio delle zone va scritto con 5 numeri crescenti, per esempio 118, 133, 146, 159, 172.');
+    var fc = { max_heart_rate: numero('editMaxHr'), resting_heart_rate: numero('editRestHr'), hr_zone_lowers: z.valori };
+    // Lo stesso vincolo del database, detto in italiano.
+    if (fc.max_heart_rate && fc.resting_heart_rate && fc.max_heart_rate <= fc.resting_heart_rate + 40) {
+      throw new Error('La FC massima deve superare quella a riposo di oltre 40 battiti.');
     }
-
-    // Colonne del profilo. Quelle FC esistono solo dopo
-    // migrations/002-hr-settings.sql: senza, la select fallisce in blocco e
-    // il profilo si mostrerebbe VUOTO (nome, data di nascita, obiettivi
-    // compresi). Quindi teniamo pronta una versione ridotta.
-    const PROFILE_COLS_FULL   = 'full_name, birthdate, gender, avatar_url, fitness_goals, max_heart_rate, resting_heart_rate, hr_zone_lowers';
-    const PROFILE_COLS_LEGACY = 'full_name, birthdate, gender, avatar_url, fitness_goals';
-
-    async function loadProfile() {
-        try {
-            const [profileRes, measureRes] = await Promise.all([
-                fetchProfileRow(),
-                supabaseClient
-                    .from('body_measurements')
-                    .select('height, weight')
-                    .eq('user_id', currentUser.id)
-                    .order('date', { ascending: false })
-                    .limit(1)
-            ]);
-
-            currentProfile      = profileRes.data   || {};
-            latestMeasurement   = measureRes.data?.[0] || {};
-            populateDisplay();
-        } catch (err) {
-            console.error('Errore caricamento profilo:', err);
-        }
-    }
-
-    async function fetchProfileRow() {
-        const res = await supabaseClient
-            .from('profiles').select(PROFILE_COLS_FULL)
-            .eq('id', currentUser.id).single();
-
-        if (!res.error || !isMissingColumnError(res.error)) return res;
-
-        console.warn('Profilo: colonne FC non disponibili, eseguire ' +
-                     'migrations/002-hr-settings.sql. Carico senza.', res.error);
-        return supabaseClient
-            .from('profiles').select(PROFILE_COLS_LEGACY)
-            .eq('id', currentUser.id).single();
-    }
-
-    // ─── Display ──────────────────────────────────────────────────────────
-    function populateDisplay() {
-        const goals = currentProfile.fitness_goals || {};
-        const h = latestMeasurement.height;
-        const w = latestMeasurement.weight;
-        const age = calcAge(currentProfile.birthdate);
-        const bmi = (h && w) ? (w / Math.pow(h / 100, 2)).toFixed(1) : null;
-
-        // Hero
-        setText('profileDisplayName',   currentProfile.full_name || currentUser.email);
-        setText('profileDisplayEmail',  currentUser.email);
-        setText('profileDisplayHeight', h ? `${h} cm` : '-- cm');
-        setText('profileDisplayWeight', w ? `${w} kg` : '-- kg');
-        setText('profileDisplayAge',    age);
-
-        // Stat cards
-        setText('statHeight', h ? `${h} cm` : '--');
-        setText('statWeight',  w ? `${w} kg` : '--');
-        setText('statBMI',    bmi ? bmi : '--');
-        setText('statAge',    age);
-
-        // Dati personali
-        setText('dataFullName',  currentProfile.full_name);
-        setText('dataBirthDate', fmtDate(currentProfile.birthdate));
-        setText('dataGender',    capitalize(currentProfile.gender));
-        setText('dataHeight',    h ? `${h} cm` : null);
-        setText('dataWeight',    w ? `${w} kg` : null);
-        setText('dataBMI',       bmi ? `${bmi} — ${bmiLabel(bmi)}` : null);
-
-        // Obiettivi
-        setText('dataGoal',         GOAL_LABELS[goals.primary_goal]);
-        setText('dataLevel',        capitalize(goals.level));
-        setText('dataFrequency',    goals.frequency ? `${goals.frequency} volte/sett.` : null);
-        setText('dataDuration',     goals.duration   ? `${goals.duration} min` : null);
-        setText('dataTargetWeight', goals.target_weight ? `${goals.target_weight} kg` : null);
-        setText('dataEquipment',    EQUIPMENT_LABELS[goals.equipment]);
-
-        // Account
-        setText('settingEmail',     currentUser.email);
-        setText('settingCreatedAt', fmtDate(currentUser.created_at));
-
-        // Avatar
-        if (currentProfile.avatar_url) {
-            const av = document.getElementById('profileAvatarDisplay');
-            if (av) av.innerHTML = `<img src="${currentProfile.avatar_url}" alt="Avatar"
-                style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
-        }
-    }
-
-    // ─── Edit modal ───────────────────────────────────────────────────────
-    function openEditModal() {
-        const goals = currentProfile.fitness_goals || {};
-        const nameParts = (currentProfile.full_name || '').split(' ');
-
-        setValue('editFirstName',    nameParts[0]);
-        setValue('editLastName',     nameParts.slice(1).join(' '));
-        setValue('editBirthDate',    currentProfile.birthdate);
-        setValue('editGender',       currentProfile.gender);
-        setValue('editHeight',       latestMeasurement.height);
-        setValue('editWeight',       latestMeasurement.weight);
-        setValue('editMaxHr',        currentProfile.max_heart_rate);
-        setValue('editRestHr',       currentProfile.resting_heart_rate);
-        setValue('editZoneLowers',   Array.isArray(currentProfile.hr_zone_lowers)
-                                       ? currentProfile.hr_zone_lowers.join(', ') : '');
-        setValue('editGoal',         goals.primary_goal);
-        setValue('editLevel',        goals.level);
-        setValue('editFrequency',    goals.frequency);
-        setValue('editDuration',     goals.duration);
-        setValue('editTargetWeight', goals.target_weight);
-        setValue('editEquipment',    goals.equipment);
-
-        openModal('editProfileModal');
-    }
-
-    async function saveProfile(e) {
-        e.preventDefault();
-
-        const firstName = document.getElementById('editFirstName').value.trim();
-        const lastName  = document.getElementById('editLastName').value.trim();
-        const fullName  = [firstName, lastName].filter(Boolean).join(' ');
-        const height    = parseFloat(document.getElementById('editHeight').value)       || null;
-        const weight    = parseFloat(document.getElementById('editWeight').value)       || null;
-
-        const fitness_goals = {
-            primary_goal:  document.getElementById('editGoal').value,
-            level:         document.getElementById('editLevel').value,
-            frequency:     document.getElementById('editFrequency').value,
-            duration:      document.getElementById('editDuration').value,
-            target_weight: parseFloat(document.getElementById('editTargetWeight').value) || null,
-            equipment:     document.getElementById('editEquipment').value,
-        };
-
-        const baseProfile = {
-            id:           currentUser.id,
-            user_id:      currentUser.id,
-            full_name:    fullName,
-            birthdate:    document.getElementById('editBirthDate').value || null,
-            gender:       document.getElementById('editGender').value,
-            fitness_goals,
-            updated_at:   new Date().toISOString()
-        };
-
-        // max_heart_rate e resting_heart_rate esistono solo dopo
-        // migrations/002-hr-settings.sql. Senza, l'upsert fallisce in blocco
-        // e va perso TUTTO il salvataggio (nome, data di nascita, obiettivi),
-        // non solo i due campi nuovi. Quindi al primo errore riproviamo senza:
-        // meglio salvare il profilo perdendo i dati FC che non salvare nulla.
-        // Confini zone personalizzati: 5 interi crescenti (bpm), o null.
-        // Se compilati male, meglio fermarsi e dirlo che salvare zone sbagliate.
-        const zoneLowersRaw = (document.getElementById('editZoneLowers').value || '').trim();
-        let zoneLowers = null;
-        if (zoneLowersRaw) {
-            const parts = zoneLowersRaw.split(/[\s,;]+/).filter(Boolean).map(function (x) { return parseInt(x, 10); });
-            const ok = parts.length === 5 && parts.every(function (n, i) {
-                return !isNaN(n) && n >= 60 && n <= 230 && (i === 0 || n > parts[i - 1]);
-            });
-            if (!ok) {
-                showToast('Confini zone non validi: servono 5 numeri crescenti in bpm ' +
-                          '(es. 118, 133, 146, 159, 172).', 'error');
-                return;
-            }
-            zoneLowers = parts;
-        }
-
-        const hrFields = {
-            max_heart_rate:     intOrNull('editMaxHr'),
-            resting_heart_rate: intOrNull('editRestHr'),
-            hr_zone_lowers:     zoneLowers
-        };
-
-        let { error: profileErr } = await supabaseClient
-            .from('profiles')
-            .upsert(Object.assign({}, baseProfile, hrFields));
-
-        let hrSkipped = false;
-        if (profileErr && isMissingColumnError(profileErr)) {
-            console.warn('Profilo: colonne FC non disponibili, eseguire ' +
-                         'migrations/002-hr-settings.sql. Salvo senza.', profileErr);
-            ({ error: profileErr } = await supabaseClient
-                .from('profiles').upsert(baseProfile));
-            hrSkipped = !profileErr && (hrFields.max_heart_rate !== null ||
-                                        hrFields.resting_heart_rate !== null);
-        }
-
-        if (profileErr) {
-            showToast('Errore nel salvataggio: ' + profileErr.message, 'error');
-            return;
-        }
-
-        if (height || weight) {
-            await supabaseClient.from('body_measurements').insert({
-                user_id: currentUser.id,
-                date:    new Date().toISOString().split('T')[0],
-                height,
-                weight
-            });
-        }
-
-        closeModal('editProfileModal');
-        // Se i campi FC sono stati saltati va detto, altrimenti l'utente
-        // crede di averli salvati e non capisce perché le zone non cambiano.
-        if (hrSkipped) {
-            showToast('Profilo salvato, ma i dati di frequenza cardiaca non sono ' +
-                      'ancora supportati dal database (migrazione 002 da eseguire).', 'warning');
-        } else {
-            showToast('Profilo aggiornato con successo!', 'success');
-        }
-        await loadProfile();
-    }
-
-    // ─── Password ─────────────────────────────────────────────────────────
-    async function changePassword(e) {
-        e.preventDefault();
-
-        const newPass     = document.getElementById('newPassword').value;
-        const confirmPass = document.getElementById('confirmPassword').value;
-        const errorEl     = document.getElementById('passwordError');
-
-        errorEl.style.display = 'none';
-
-        if (newPass !== confirmPass) {
-            errorEl.textContent = 'Le password non corrispondono.';
-            errorEl.style.display = 'block';
-            return;
-        }
-        if (newPass.length < 6) {
-            errorEl.textContent = 'La password deve avere almeno 6 caratteri.';
-            errorEl.style.display = 'block';
-            return;
-        }
-
-        const { error } = await supabaseClient.auth.updateUser({ password: newPass });
-        if (error) {
-            errorEl.textContent = error.message;
-            errorEl.style.display = 'block';
-            return;
-        }
-
-        closeModal('changePasswordModal');
-        showToast('Password aggiornata con successo!', 'success');
-    }
-
-    // ─── Avatar preview ───────────────────────────────────────────────────
-    function handleAvatarChange(e) {
-        const file = e.target.files[0];
-        if (!file) return;
-        const reader = new FileReader();
-        reader.onload = (ev) => {
-            const av = document.getElementById('profileAvatarDisplay');
-            if (av) av.innerHTML = `<img src="${ev.target.result}" alt="Avatar"
-                style="width:100%;height:100%;object-fit:cover;border-radius:50%;">`;
-        };
-        reader.readAsDataURL(file);
-    }
-
-    // ─── Event listeners ──────────────────────────────────────────────────
-    function setupEventListeners() {
-        document.getElementById('editProfileBtn')?.addEventListener('click', openEditModal);
-        document.getElementById('closeEditModal')?.addEventListener('click', () => closeModal('editProfileModal'));
-        document.getElementById('cancelEditBtn')?.addEventListener('click', () => closeModal('editProfileModal'));
-        document.getElementById('editProfileForm')?.addEventListener('submit', saveProfile);
-
-        document.getElementById('changePasswordBtn')?.addEventListener('click', () => {
-            document.getElementById('passwordError').style.display = 'none';
-            document.getElementById('newPassword').value = '';
-            document.getElementById('confirmPassword').value = '';
-            openModal('changePasswordModal');
-        });
-        document.getElementById('closePasswordModal')?.addEventListener('click', () => closeModal('changePasswordModal'));
-        document.getElementById('cancelPasswordBtn')?.addEventListener('click', () => closeModal('changePasswordModal'));
-        document.getElementById('changePasswordForm')?.addEventListener('submit', changePassword);
-
-        document.getElementById('changeEmailBtn')?.addEventListener('click', () => {
-            showToast('Per cambiare email contatta il supporto.', 'info');
-        });
-
-        document.getElementById('logoutBtn')?.addEventListener('click', async () => {
-            await supabaseClient.auth.signOut();
-            window.location.href = '/';
-        });
-
-        document.getElementById('avatarInput')?.addEventListener('change', handleAvatarChange);
-
-        // Chiudi modal cliccando fuori o con ESC
-        document.querySelectorAll('.modal').forEach(modal => {
-            modal.addEventListener('click', (e) => { if (e.target === modal) closeModal(modal.id); });
-        });
-        document.addEventListener('keydown', (e) => {
-            if (e.key === 'Escape') {
-                closeModal('editProfileModal');
-                closeModal('changePasswordModal');
-            }
-        });
-
-        if (window.AppCore?.initMobileMenu) window.AppCore.initMobileMenu();
-    }
-
-    // ─── Utilities ────────────────────────────────────────────────────────
-    function setText(id, value) {
-        const el = document.getElementById(id);
-        if (el) el.textContent = value || '--';
-    }
-
-    function setValue(id, value) {
-        const el = document.getElementById(id);
-        if (el) el.value = (value !== null && value !== undefined) ? value : '';
-    }
-
-    function openModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) { modal.style.display = 'flex'; document.body.style.overflow = 'hidden'; }
-    }
-
-    function closeModal(id) {
-        const modal = document.getElementById(id);
-        if (modal) { modal.style.display = 'none'; document.body.style.overflow = ''; }
-    }
-
-    function calcAge(birthdate) {
-        if (!birthdate) return '-- anni';
-        const age = Math.floor((Date.now() - new Date(birthdate)) / (365.25 * 24 * 60 * 60 * 1000));
-        return `${age} anni`;
-    }
-
-    function fmtDate(dateStr) {
-        if (!dateStr) return '--';
-        return new Date(dateStr).toLocaleDateString('it-IT');
-    }
-
-    function capitalize(str) {
-        if (!str) return '--';
-        return str.charAt(0).toUpperCase() + str.slice(1);
-    }
-
-    function bmiLabel(bmi) {
-        if (bmi < 18.5) return 'Sottopeso';
-        if (bmi < 25)   return 'Normopeso';
-        if (bmi < 30)   return 'Sovrappeso';
-        return 'Obesità';
-    }
-
-    const GOAL_LABELS = {
-        perdita_peso:  'Perdita di peso',
-        aumento_massa: 'Aumento massa muscolare',
-        forza:         'Aumento della forza',
-        resistenza:    'Migliorare la resistenza',
-        flessibilita:  'Flessibilità e mobilità',
-        salute:        'Salute generale',
+    var riga = {
+      id: utente.id, user_id: utente.id,
+      full_name: $('editName').value.trim() || null, birthdate: $('editBirthDate').value || null, gender: $('editGender').value || null,
+      fitness_goals: Object.assign({}, profilo.fitness_goals, {
+        primary_goal: $('editGoal').value, level: $('editLevel').value, frequency: $('editFrequency').value,
+        duration: $('editDuration').value, equipment: $('editEquipment').value, target_weight: numero('editTargetWeight') }),
+      updated_at: new Date().toISOString()
     };
+    var r = await conRipiego(function (ci) {
+      var v = Object.assign({}, riga);
+      ci.forEach(function (c) { v[c] = fc[c]; });
+      return sc.from('profiles').upsert(v);
+    });
+    if (r.error) throw r.error;
 
-    const EQUIPMENT_LABELS = {
-        nessuna:   'Nessuna (corpo libero)',
-        casa_base: 'Casa (attrezzi base)',
-        palestra:  'Palestra completa',
-    };
+    // L'altezza sta fra le misure: si scrive solo se e' cambiata.
+    var cm = numero('editHeight'), prima = Corpo.ultimo(misure, 'height');
+    if (cm && (!prima || prima.valore !== cm)) await scriviMisura({ date: oggi(), height: cm });
 
-    // ─── Start ────────────────────────────────────────────────────────────
-    await init();
-});
+    await aggiorna();
+    var persi = r.via.filter(function (c) { return fc[c] !== null; });
+    return persi.length ? { testo: 'Profilo salvato, ma il database non accetta ancora i dati del cuore: vanno eseguite le migrazioni.', tipo: 'warning' }
+      : { testo: 'Profilo salvato.' };
+  }
+
+  /**
+   * Una riga per giorno: se c'e' gia' si aggiornano solo i campi mandati,
+   * gli altri restano (ON CONFLICT DO UPDATE tocca le colonne dell'INSERT).
+   */
+  async function scriviMisura(m) {
+    var r = await sc.from('body_measurements').upsert(Object.assign({ user_id: utente.id }, m), { onConflict: 'user_id,date' });
+    if (r.error) throw r.error;
+  }
+
+  async function salvaMisura() {
+    var m = { date: $('wtDate').value }, nota = $('wtNote').value.trim();
+    if (m.date > oggi()) throw new Error('Il giorno non può essere nel futuro.');
+    [['weight', 'wtWeight'], ['body_fat', 'wtBodyFat'], ['muscle_mass', 'wtMuscleMass']].forEach(function (x) {
+      var v = numero(x[1]);
+      if (v !== null) m[x[0]] = v;
+    });
+    if (Object.keys(m).length === 1) throw new Error('Scrivi almeno una misura.');
+    if (nota) m.notes = nota;
+    await scriviMisura(m);
+    await aggiorna();
+    return { testo: 'Misura salvata.' };
+  }
+
+  async function eliminaMisura(id) {
+    var ok = await window.showConfirm({ title: 'Eliminare la misura?', message: 'Non si può recuperare.', confirmText: 'Elimina', danger: true });
+    if (!ok) return;
+    var r = await sc.from('body_measurements').delete().eq('id', id).eq('user_id', utente.id);
+    if (r.error) { window.showToast('Errore: ' + r.error.message, 'error'); return; }
+    window.showToast('Misura eliminata.', 'success');
+    await aggiorna();
+  }
+
+  async function salvaPassword() {
+    if ($('newPassword').value !== $('confirmPassword').value) throw new Error('Le due password non coincidono.');
+    var r = await sc.auth.updateUser({ password: $('newPassword').value });
+    if (r.error) throw r.error;
+    return { testo: 'Password cambiata.' };
+  }
+
+  function collega() {
+    document.addEventListener('click', function (e) {
+      var b = e.target.closest('[data-modifica], [data-chiudi], [data-elimina]');
+      if (!b) { if (e.target.classList.contains('modal')) chiudi(); return; }
+      if (b.dataset.modifica) apriProfilo(b.dataset.modifica);
+      else if (b.dataset.elimina) eliminaMisura(b.dataset.elimina);
+      else chiudi();
+    });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && !document.querySelector('.app-confirm-overlay')) chiudi(); });
+    $('nuovaMisura').addEventListener('click', function () {
+      $('misuraForm').reset();
+      metti('wtDate', oggi());
+      apri('misuraModal', 'wtWeight');
+    });
+    $('changePasswordBtn').addEventListener('click', function () { $('changePasswordForm').reset(); apri('changePasswordModal', 'newPassword'); });
+    $('periodoPeso').addEventListener('click', function (e) {
+      var b = e.target.closest('button');
+      if (!b) return;
+      this.querySelectorAll('button').forEach(function (x) { x.setAttribute('aria-pressed', String(x === b)); });
+      giorniPeso = Number(b.dataset.v);
+      disegnaPeso();
+    });
+    $('logoutBtn').addEventListener('click', async function () {
+      var r = await sc.auth.signOut();
+      if (r && r.error) { window.showToast('Uscita non riuscita: ' + r.error.message, 'error'); return; }
+      window.location.href = '/';
+    });
+    modulo('editProfileForm', 'editProfileModal', salvaProfilo);
+    modulo('misuraForm', 'misuraModal', salvaMisura);
+    modulo('changePasswordForm', 'changePasswordModal', salvaPassword);
+  }
+
+  avvia();
+})();

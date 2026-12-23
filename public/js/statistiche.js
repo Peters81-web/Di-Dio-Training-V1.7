@@ -225,57 +225,27 @@
         : 'Nessuna corsa in questo periodo.';
       return;
     }
-    var valori = voci.map(function (c) { return c[l]; });
-    var passoT = l === 'fc' ? 10 : 30;
-    var lo = Math.floor((Math.min.apply(null, valori) - 1) / passoT) * passoT, hi = Math.ceil((Math.max.apply(null, valori) + 1) / passoT) * passoT;
-    while ((hi - lo) / passoT > 5) { passoT *= 2; lo = Math.floor(lo / passoT) * passoT; hi = Math.ceil(hi / passoT) * passoT; }
-    // Il passo si legge al contrario: piu' in alto = piu' veloce.
-    var y = function (v) { var q = (v - lo) / (hi - lo) * 100; return l === 'fc' ? q : 100 - q; };
-    var t0 = new Date(voci[0].quando), t1 = new Date(voci[voci.length - 1].quando);
-    var x = function (c) { return t1 > t0 ? (new Date(c.quando) - t0) / (t1 - t0) * 100 : 50; };
-
-    var righe = '';
-    for (var t = lo; t <= hi; t += passoT) righe += '<span class="st-riga" style="bottom:' + y(t) + '%"><span>' + (l === 'fc' ? t : passo(t)) + '</span></span>';
     // La media si calcola su TUTTE le corse: a inizio periodo conta anche quelle di prima.
-    var mm = {}, conDato = tutte.filter(function (c) { return c[l]; });
+    var mm = {}, conDato = tutte.filter(function (c) { return c[l]; }), ora = function (c) { return new Date(c.quando).getTime(); };
     Conti.mediaMobile(conDato.map(function (c) { return c[l]; }), 5).forEach(function (m, i) { mm[conDato[i].id] = m; });
-    var linea = voci.filter(function (c) { return mm[c.id]; }).map(function (c) { return x(c).toFixed(2) + ',' + (100 - y(mm[c.id])).toFixed(2); });
-
+    var linea = voci.filter(function (c) { return mm[c.id]; }).map(function (c) { return { t: ora(c), v: mm[c.id] }; });
     // Con meno di cinque punti la linea parlerebbe di corse che non si vedono.
     var conLinea = voci.length >= 5 && linea.length > 1;
 
-    $('corse').innerHTML = righe + '<div class="st-piano" tabindex="0" role="group" aria-label="Le corse del periodo: frecce per scorrerle">' +
-      (conLinea ? '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><polyline points="' + linea.join(' ') + '"/></svg>' : '') +
-      voci.map(function (c, i) { return '<i class="st-punto" data-i="' + i + '" style="left:' + x(c).toFixed(2) + '%;bottom:' + y(c[l]).toFixed(2) + '%"></i>'; }).join('') +
-      '</div><div class="st-estremi"><span>' + Conti.breve(voci[0].giorno) + '</span><span>' + Conti.breve(voci[voci.length - 1].giorno) + '</span></div>';
-
-    var scelto = voci.length - 1;
-    var leggi = function (i) {
-      scelto = Math.max(0, Math.min(voci.length - 1, i));
-      var c = voci[scelto];
-      $('lettoCorse').innerHTML = '<strong>' + scrivi(c[l]) + '</strong> ' + Conti.breve(c.giorno) + ', ' +
-        esc(Oggi.titolo({ name: c.nome }).titolo) + ', ' + virgola(c.km) + ' km';
-      $('corse').querySelectorAll('.st-punto').forEach(function (p, j) { p.classList.toggle('st-scelta', j === scelto); });
-    };
-    // Si prende il punto piu' vicino al dito: undici pixel non si centrano.
-    var vicino = function (e) {
-      var r = e.currentTarget.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * 100, py = 100 - (e.clientY - r.top) / r.height * 100;
-      var k = r.height / r.width, best = 0, d = Infinity;
-      voci.forEach(function (c, i) {
-        var q = Math.pow(x(c) - px, 2) + Math.pow((y(c[l]) - py) * k, 2);
-        if (q < d) { d = q; best = i; }
-      });
-      leggi(best);
-    };
-    var plot = $('corse').querySelector('.st-piano');
-    plot.addEventListener('pointerdown', vicino);
-    plot.addEventListener('pointermove', function (e) { if (e.pointerType === 'mouse' || e.buttons) vicino(e); });
-    plot.addEventListener('keydown', function (e) {
-      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-      e.preventDefault();
-      leggi(scelto + (e.key === 'ArrowLeft' ? -1 : 1));
+    Punti.disegna($('corse'), {
+      voci: voci.map(function (c) { return { t: ora(c), v: c[l] }; }),
+      passi: l === 'fc' ? [10, 20, 40] : [30, 60, 120, 240, 480],
+      tacca: l === 'fc' ? String : passo,
+      inverso: l !== 'fc',                       // piu' in alto = piu' veloce
+      linea: conLinea ? linea : null,
+      estremi: [Conti.breve(voci[0].giorno), Conti.breve(voci[voci.length - 1].giorno)],
+      etichetta: 'Le corse del periodo',
+      leggi: function (i) {
+        var c = voci[i];
+        $('lettoCorse').innerHTML = '<strong>' + scrivi(c[l]) + '</strong> ' + Conti.breve(c.giorno) + ', ' +
+          esc(Oggi.titolo({ name: c.nome }).titolo) + ', ' + virgola(c.km) + ' km';
+      }
     });
-    leggi(scelto);
     $('notaCorse').textContent = (l === 'fc' ? 'Ogni punto è il battito medio di una corsa.' : 'Ogni punto è il passo medio di una corsa, pause comprese: più in alto, più veloce.') +
       (conLinea ? ' La linea è la media delle ultime cinque.' : '');
   }

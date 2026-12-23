@@ -64,6 +64,9 @@
 .vs2 .st-piano polyline { fill: none; stroke: var(--rosso); stroke-width: 2px; vector-effect: non-scaling-stroke; stroke-linejoin: round; }
 .vs2 .st-punto { position: absolute; width: 9px; height: 9px; margin: 0 0 -4.5px -4.5px; border-radius: 50%; background: var(--z2); box-shadow: 0 0 0 2px var(--fondo); }
 .vs2 .st-punto.st-scelta { z-index: 2; width: 15px; height: 15px; margin: 0 0 -7.5px -7.5px; background: var(--navy); }
+/* Dove si vuole arrivare: tratteggiato, perche' non e' una misura. */
+.vs2 .st-traguardo { position: absolute; left: 46px; right: 0; border-top: 2px dashed var(--navy); pointer-events: none; }
+.vs2 .st-traguardo > span { position: absolute; right: 0; bottom: 3px; font-size: 12px; font-weight: 650; color: var(--testo); }
 .vs2 .st-estremi { position: absolute; top: calc(100% + 6px); left: 46px; right: 0; display: flex; justify-content: space-between; font-size: 12px; color: var(--testo-3); }
 
 /* ── Aderenza: una tacca per scheda ────────────────────────────── */

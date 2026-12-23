@@ -2,550 +2,158 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Profilo - Vortex Stride</title>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/enhanced-design.css">
-    <link rel="stylesheet" href="/css/notifications.css">
-    <link rel="stylesheet" href="/css/mobile-responsive-fix.css">
-    <link rel="stylesheet" href="/css/menu-mobile-fix.css">
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/statistiche.css">
     <link rel="stylesheet" href="/css/profile.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <script src="/js/app-nav.js" defer></script>
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#4361ee">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
 
-<nav class="app-nav">
-    <div class="app-nav-inner">
-        <a href="/dashboard" class="app-nav-brand">
-            <i class="fas fa-user"></i>
-            <span>Profilo</span>
-        </a>
-        <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-        </button>
-        <div class="app-nav-menu" id="appNavMenu">
-            <a href="/dashboard" class="app-nav-link"><i class="fas fa-home"></i><span>Dashboard</span></a>
-            <a href="/stats" class="app-nav-link"><i class="fas fa-chart-line"></i><span>Statistiche</span></a>
-            <a href="/archivio" class="app-nav-link"><i class="fas fa-calendar-days"></i><span>Archivio</span></a>
-            <a href="/ai-trainer" class="app-nav-link"><i class="fas fa-robot"></i><span>AI Trainer</span></a>
-            <a href="/workout" class="app-nav-link app-nav-link--primary"><i class="fas fa-plus"></i><span>Nuovo Allenamento</span></a>
-            <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></button>
-        </div>
-    </div>
-</nav>
-
-<main id="mainContent" class="container profile-container">
-
-    <!-- ── HERO HEADER ─────────────────────────────────────────────── -->
-    <div class="profile-hero">
-        <div class="profile-hero-bg"></div>
-        <div class="profile-hero-content">
-
-            <div class="profile-avatar-wrap">
-                <div class="profile-avatar" id="profileAvatarDisplay">
-                    <i class="fas fa-user"></i>
-                </div>
-                <label class="avatar-upload-btn" for="avatarInput" title="Cambia foto">
-                    <i class="fas fa-camera"></i>
-                </label>
-                <input type="file" id="avatarInput" accept="image/*" style="display:none;">
+<main id="mainContent">
+    <section class="vs-notte" aria-label="Chi sei">
+        <div class="vs-pagina vs-fascia st-testa">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="st-dove">Profilo</div></div>
             </div>
-
-            <div class="profile-hero-info">
-                <h2 id="profileDisplayName" class="profile-name">Caricamento...</h2>
-                <p  id="profileDisplayEmail" class="profile-email"></p>
-                <div class="profile-chips">
-                    <span class="chip"><i class="fas fa-ruler-vertical"></i><span id="profileDisplayHeight">-- cm</span></span>
-                    <span class="chip"><i class="fas fa-weight"></i><span id="profileDisplayWeight">-- kg</span></span>
-                    <span class="chip"><i class="fas fa-birthday-cake"></i><span id="profileDisplayAge">-- anni</span></span>
-                </div>
-            </div>
-
-            <button class="btn btn-primary profile-edit-btn" id="editProfileBtn">
-                <i class="fas fa-edit"></i> Modifica Profilo
-            </button>
-
-        </div>
-    </div>
-
-    <!-- ── QUICK STATS ─────────────────────────────────────────────── -->
-    <div class="profile-stats-row">
-        <div class="profile-stat-card">
-            <div class="psc-icon" style="background:var(--primary-light);color:var(--primary-color);">
-                <i class="fas fa-ruler-vertical"></i>
-            </div>
-            <div class="psc-body">
-                <div class="psc-value" id="statHeight">--</div>
-                <div class="psc-label">Altezza</div>
-            </div>
-        </div>
-        <div class="profile-stat-card">
-            <div class="psc-icon" style="background:#fef3c7;color:#d97706;">
-                <i class="fas fa-weight"></i>
-            </div>
-            <div class="psc-body">
-                <div class="psc-value" id="statWeight">--</div>
-                <div class="psc-label">Peso</div>
-            </div>
-        </div>
-        <div class="profile-stat-card">
-            <div class="psc-icon" style="background:#dcfce7;color:#16a34a;">
-                <i class="fas fa-calculator"></i>
-            </div>
-            <div class="psc-body">
-                <div class="psc-value" id="statBMI">--</div>
-                <div class="psc-label">BMI</div>
-            </div>
-        </div>
-        <div class="profile-stat-card">
-            <div class="psc-icon" style="background:#fce7f3;color:#db2777;">
-                <i class="fas fa-birthday-cake"></i>
-            </div>
-            <div class="psc-body">
-                <div class="psc-value" id="statAge">--</div>
-                <div class="psc-label">Età</div>
-            </div>
-        </div>
-    </div>
-
-    <div class="profile-grid">
-
-        <!-- ── DATI PERSONALI ───────────────────────────────────────── -->
-        <div class="card profile-card">
-            <div class="profile-card-header">
-                <i class="fas fa-user-circle"></i>
-                <h3>Dati Personali</h3>
-            </div>
-            <div class="profile-card-body">
-                <div class="profile-field">
-                    <span class="pf-label">Nome completo</span>
-                    <span class="pf-value" id="dataFullName">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Data di nascita</span>
-                    <span class="pf-value" id="dataBirthDate">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Sesso</span>
-                    <span class="pf-value" id="dataGender">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Altezza</span>
-                    <span class="pf-value" id="dataHeight">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Peso attuale</span>
-                    <span class="pf-value" id="dataWeight">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">BMI</span>
-                    <span class="pf-value" id="dataBMI">--</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- ── OBIETTIVI ─────────────────────────────────────────────── -->
-        <div class="card profile-card">
-            <div class="profile-card-header">
-                <i class="fas fa-bullseye"></i>
-                <h3>Obiettivi di Allenamento</h3>
-            </div>
-            <div class="profile-card-body">
-                <div class="profile-field">
-                    <span class="pf-label">Obiettivo principale</span>
-                    <span class="pf-value" id="dataGoal">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Livello</span>
-                    <span class="pf-value" id="dataLevel">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Sessioni/settimana</span>
-                    <span class="pf-value" id="dataFrequency">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Durata preferita</span>
-                    <span class="pf-value" id="dataDuration">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Peso obiettivo</span>
-                    <span class="pf-value" id="dataTargetWeight">--</span>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Attrezzatura</span>
-                    <span class="pf-value" id="dataEquipment">--</span>
-                </div>
-            </div>
-        </div>
-
-        <!-- ── ACCOUNT ───────────────────────────────────────────────── -->
-        <div class="card profile-card profile-card-full">
-            <div class="profile-card-header">
-                <i class="fas fa-shield-alt"></i>
-                <h3>Impostazioni Account</h3>
-            </div>
-            <div class="profile-card-body">
-                <div class="profile-field profile-field-action">
-                    <div>
-                        <span class="pf-label">Email</span>
-                        <span class="pf-value" id="settingEmail">--</span>
-                    </div>
-                    <button class="btn btn-outline btn-sm" id="changeEmailBtn">
-                        <i class="fas fa-edit"></i> Modifica
-                    </button>
-                </div>
-                <div class="profile-field profile-field-action">
-                    <div>
-                        <span class="pf-label">Password</span>
-                        <span class="pf-value">••••••••</span>
-                    </div>
-                    <button class="btn btn-outline btn-sm" id="changePasswordBtn">
-                        <i class="fas fa-key"></i> Cambia
-                    </button>
-                </div>
-                <div class="profile-field">
-                    <span class="pf-label">Membro dal</span>
-                    <span class="pf-value" id="settingCreatedAt">--</span>
-                </div>
-            </div>
-        </div>
-
-    </div>
-
-    <!-- ── GARMIN ───────────────────────────────────────────────────
-         Sta nel Profilo e non in dashboard perche' e' manutenzione dei
-         dati, non un gesto quotidiano: si usa per recuperare lo storico
-         e, ogni tanto, per colmare i giorni mancanti.
-         Il pulsante e' volutamente manuale. Una sincronizzazione
-         automatica che sbaglia, sbaglia mentre non guardi: quando questa
-         avra' dimostrato di funzionare si potra' programmare. -->
-    <section class="weight-section" id="garminSection">
-        <h2 class="weight-section-title"><i class="fas fa-rotate"></i> Garmin</h2>
-
-        <div class="garmin-card">
-            <p class="garmin-intro">
-                Scarica <strong>sonno, variabilità cardiaca e frequenza a riposo</strong>
-                dal tuo orologio e li scrive nelle metriche di recupero.
-                Sola lettura: su Garmin non cambia nulla.
-            </p>
-
-            <div class="garmin-range">
-                <label for="garminFrom">Dal</label>
-                <input type="date" id="garminFrom">
-                <label for="garminTo">al</label>
-                <input type="date" id="garminTo">
-            </div>
-
-            <div class="garmin-actions">
-                <button type="button" id="garminSyncBtn" class="btn btn-primary">
-                    <i class="fas fa-rotate"></i> <span>Sincronizza</span>
-                </button>
-                <button type="button" id="garminRecentBtn" class="btn btn-ghost">
-                    Ultimi 7 giorni
-                </button>
-            </div>
-
-            <div id="garminProgress" class="garmin-progress" hidden></div>
-            <div id="garminResult" class="garmin-result" hidden></div>
+            <div id="chi" class="pr-chi" aria-live="polite"><p class="vs-testo">Leggo il profilo…</p></div>
         </div>
     </section>
 
-    <!-- ── PESO & PROGRESSI ─────────────────────────────────────── -->
-    <section class="weight-section">
-        <h2 class="weight-section-title"><i class="fas fa-weight"></i> Peso & Progressi</h2>
+    <div class="vs-pagina st-corpo" id="corpo" hidden>
+        <section class="vs-pila" id="sezPeso">
+            <div class="vs-capo">
+                <h2 class="vs-sezione">Peso</h2>
+                <div class="vs-scelta vs-scelta--piccola" id="periodoPeso" role="group" aria-label="Periodo" hidden>
+                    <button type="button" data-v="30">30 giorni</button>
+                    <button type="button" data-v="90">3 mesi</button>
+                    <button type="button" data-v="0" aria-pressed="true">Tutto</button>
+                </div>
+            </div>
+            <div id="pesoOra"></div>
+            <p class="st-letto" id="lettoPeso" aria-live="polite" hidden></p>
+            <div class="st-grafico st-grafico--punti" id="graficoPeso" hidden></div>
+            <button type="button" class="vs-btn" id="nuovaMisura">Aggiungi una misura</button>
+            <details class="st-tabella" id="storico" hidden><summary></summary><ul class="pr-misure" id="wtHistoryList"></ul></details>
+        </section>
 
-        <!-- Riepilogo -->
-        <div class="weight-top-row">
-            <div class="wt-stat-card">
-                <div class="wt-stat-icon blue"><i class="fas fa-weight"></i></div>
-                <div>
-                    <div class="wt-stat-val" id="wtCurrentWeight">--</div>
-                    <div class="wt-stat-lbl">Peso attuale</div>
-                </div>
-            </div>
-            <div class="wt-stat-card">
-                <div class="wt-stat-icon" id="wtTrendIcon"><i class="fas fa-minus"></i></div>
-                <div>
-                    <div class="wt-stat-val" id="wtTrend">--</div>
-                    <div class="wt-stat-lbl">Variazione (7gg)</div>
-                </div>
-            </div>
-            <div class="wt-stat-card">
-                <div class="wt-stat-icon amber"><i class="fas fa-bullseye"></i></div>
-                <div>
-                    <div class="wt-stat-val" id="wtGoal">--</div>
-                    <div class="wt-stat-lbl">Peso obiettivo</div>
-                </div>
-            </div>
-        </div>
+        <section class="vs-pila" id="sezZone">
+            <div class="vs-capo"><h2 class="vs-sezione">Le tue zone</h2><button type="button" class="pr-cambia" data-modifica="editMaxHr">Modifica</button></div>
+            <div id="zone"></div>
+        </section>
 
-        <!-- Grafico -->
-        <div class="weight-chart-card">
-            <div class="weight-chart-header">
-                <h4><i class="fas fa-chart-line" style="color:#4361ee;margin-right:.4rem;"></i>Andamento peso</h4>
-                <div class="wt-period-btns">
-                    <button class="wt-period-btn active" data-days="7">7gg</button>
-                    <button class="wt-period-btn" data-days="30">30gg</button>
-                    <button class="wt-period-btn" data-days="90">3 mesi</button>
-                    <button class="wt-period-btn" data-days="0">Tutto</button>
-                </div>
-            </div>
-            <div class="wt-chart-wrap">
-                <canvas id="weightChart"></canvas>
-            </div>
-        </div>
+        <section class="vs-pila" id="sezAbitudini">
+            <div class="vs-capo"><h2 class="vs-sezione">Come ti alleni</h2><button type="button" class="pr-cambia" data-modifica="editGoal">Modifica</button></div>
+            <div id="abitudini"></div>
+        </section>
 
-        <!-- Input + Storico -->
-        <div class="weight-bottom-row">
-            <div class="wt-add-card">
-                <div class="wt-card-title"><i class="fas fa-plus-circle"></i> Aggiungi misurazione</div>
-                <p class="wt-form-hint">Compila solo i campi che vuoi tracciare oggi. Se esiste già una misurazione per questa data, verrà <strong>aggiornata</strong> conservando i valori precedenti non sovrascritti.</p>
-                <div class="wt-form">
-                    <div class="wt-form-row">
-                        <div class="wt-form-group">
-                            <label for="wtDate">Data</label>
-                            <input type="date" id="wtDate">
-                        </div>
-                        <div class="wt-form-group">
-                            <label for="wtWeight">Peso (kg)</label>
-                            <input type="number" id="wtWeight" placeholder="Es. 72.5" step="0.1" min="20" max="300">
-                        </div>
-                    </div>
-                    <div class="wt-form-row">
-                        <div class="wt-form-group">
-                            <label for="wtHeight">Altezza (cm) <span class="wt-form-opt">opz.</span></label>
-                            <input type="number" id="wtHeight" placeholder="Es. 178" step="1" min="100" max="250">
-                        </div>
-                        <div class="wt-form-group">
-                            <label for="wtBodyFat">% Grasso corporeo <span class="wt-form-opt">opz.</span></label>
-                            <input type="number" id="wtBodyFat" placeholder="Es. 18.5" step="0.1" min="3" max="60">
-                        </div>
-                    </div>
-                    <div class="wt-form-row">
-                        <div class="wt-form-group">
-                            <label for="wtMuscleMass">Massa muscolare (kg) <span class="wt-form-opt">opz.</span></label>
-                            <input type="number" id="wtMuscleMass" placeholder="Es. 38.2" step="0.1" min="10" max="120">
-                        </div>
-                        <div class="wt-form-group">
-                            <label for="wtNote">Nota <span class="wt-form-opt">opz.</span></label>
-                            <input type="text" id="wtNote" placeholder="Es. dopo allenamento">
-                        </div>
-                    </div>
-                    <button class="wt-btn-add" id="wtAddBtn">
-                        <i class="fas fa-save"></i> Salva misurazione
-                    </button>
+        <!-- Sta nel Profilo perche' e' manutenzione dei dati, non un gesto
+             quotidiano. E' volutamente manuale: una sincronizzazione
+             automatica che sbaglia, sbaglia mentre non guardi. -->
+        <section class="vs-pila" id="garminSection">
+            <h2 class="vs-sezione">Sonno e recupero da Garmin</h2>
+            <p class="vs-testo">Scarica sonno, variabilità cardiaca e FC a riposo dall’orologio. Su Garmin non cambia nulla.</p>
+            <button type="button" id="garminRecentBtn" class="vs-btn vs-btn--linea">Scarica gli ultimi 7 giorni</button>
+            <details class="st-tabella pr-periodo">
+                <summary>Scegli un altro periodo</summary>
+                <div class="form-row">
+                    <div class="form-group"><label for="garminFrom">Dal</label><input type="date" id="garminFrom" class="form-control"></div>
+                    <div class="form-group"><label for="garminTo">Al</label><input type="date" id="garminTo" class="form-control"></div>
                 </div>
-            </div>
-            <div class="wt-history-card">
-                <div class="wt-card-title"><i class="fas fa-history"></i> Ultime misurazioni</div>
-                <div class="wt-history-list" id="wtHistoryList">
-                    <div class="wt-empty">Nessuna misurazione ancora</div>
-                </div>
-            </div>
-        </div>
-    </section>
+                <button type="button" id="garminSyncBtn" class="vs-btn vs-btn--linea">Scarica il periodo</button>
+            </details>
+            <div id="garminProgress" class="vs-testo" role="status" hidden></div>
+            <div id="garminResult" class="pr-esito" hidden></div>
+        </section>
 
-    <!-- Zona pericolosa: era nella dashboard, come unica azione della
-         sezione "I Tuoi Allenamenti". Qui sta accanto alle impostazioni
-         dell'account e non la si incontra per sbaglio. -->
-    <div id="dangerZone"></div>
+        <section class="vs-pila" id="sezAccount">
+            <h2 class="vs-sezione">Account</h2>
+            <div id="account"></div>
+            <div class="vs-fila">
+                <button type="button" class="vs-btn vs-btn--linea" id="changePasswordBtn">Cambia password</button>
+                <button type="button" class="vs-btn vs-btn--linea" id="logoutBtn">Esci</button>
+            </div>
+        </section>
 
+        <!-- In fondo a tutto, dove non la si incontra per sbaglio. -->
+        <div id="dangerZone"></div>
+    </div>
 </main>
 
-<!-- ── MODAL MODIFICA PROFILO ──────────────────────────────────────── -->
-<div id="editProfileModal" class="modal">
-    <div class="modal-content modal-large">
-        <div class="modal-header">
-            <h2><i class="fas fa-edit" style="color:var(--primary-color);margin-right:.5rem;"></i>Modifica Profilo</h2>
-            <button class="modal-close" id="closeEditModal" aria-label="Chiudi"><i class="fas fa-times" aria-hidden="true"></i></button>
-        </div>
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<div id="editProfileModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="editProfileModalT">
+    <div class="modal-content">
+        <div class="modal-header"><h2 id="editProfileModalT">Modifica il profilo</h2><button type="button" class="modal-close" data-chiudi aria-label="Chiudi">×</button></div>
         <form id="editProfileForm">
-            <div class="modal-body">
-
-                <div class="modal-section-title">Dati Personali</div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editFirstName">Nome</label>
-                        <input type="text" id="editFirstName" class="form-control" placeholder="Il tuo nome">
-                    </div>
-                    <div class="form-group">
-                        <label for="editLastName">Cognome</label>
-                        <input type="text" id="editLastName" class="form-control" placeholder="Il tuo cognome">
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editBirthDate">Data di nascita</label>
-                        <input type="date" id="editBirthDate" class="form-control">
-                    </div>
-                    <div class="form-group">
-                        <label for="editGender">Sesso</label>
-                        <select id="editGender" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="maschio">Maschio</option>
-                            <option value="femmina">Femmina</option>
-                            <option value="altro">Altro</option>
-                        </select>
-                    </div>
-                </div>
-
-                <div class="modal-section-title">Dati Fisici</div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editHeight">Altezza (cm)</label>
-                        <input type="number" id="editHeight" class="form-control" placeholder="Es. 175" min="100" max="250">
-                    </div>
-                    <div class="form-group">
-                        <label for="editWeight">Peso attuale (kg)</label>
-                        <input type="number" id="editWeight" class="form-control" placeholder="Es. 70" min="30" max="300" step="0.1">
-                    </div>
-                </div>
-
-                <div class="modal-section-title">Frequenza Cardiaca</div>
-                <p style="font-size:.8rem;color:var(--text-secondary);margin:-.25rem 0 .85rem;line-height:1.5;">
-                    Copiali da Garmin Connect per avere le stesse zone del tuo orologio.
-                    Se li lasci vuoti, la massima viene stimata dall'età e le zone
-                    risultano più basse di quelle Garmin.
-                </p>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editMaxHr">FC massima (bpm)</label>
-                        <input type="number" id="editMaxHr" class="form-control" placeholder="Es. 179" min="100" max="250">
-                    </div>
-                    <div class="form-group">
-                        <label for="editRestHr">FC a riposo (bpm)</label>
-                        <input type="number" id="editRestHr" class="form-control" placeholder="Es. 59" min="30" max="120">
-                    </div>
-                </div>
-
-                <div class="form-group">
-                    <label for="editZoneLowers">Confini zone da Garmin (bpm) — opzionale</label>
-                    <input type="text" id="editZoneLowers" class="form-control" placeholder="Es. 118, 133, 146, 159, 172" inputmode="numeric">
-                    <p style="font-size:.78rem;color:var(--text-secondary);margin:.4rem 0 0;line-height:1.5;">
-                        I 5 valori di <b>inizio</b> di ogni zona, copiati da Garmin Connect
-                        (Zone di frequenza cardiaca). Per la Zona 5, se Garmin scrive
-                        &ldquo;&gt;171&rdquo; inserisci <b>172</b>. Compilandoli, le zone
-                        dell'app combaciano <b>esattamente</b> con l'orologio, ignorando la
-                        formula. Lascia vuoto per usare FC max/riposo.
-                    </p>
-                </div>
-
-                <div class="modal-section-title">Obiettivi</div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editGoal">Obiettivo principale</label>
-                        <select id="editGoal" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="perdita_peso">Perdita di peso</option>
-                            <option value="aumento_massa">Aumento massa muscolare</option>
-                            <option value="forza">Aumento della forza</option>
-                            <option value="resistenza">Migliorare la resistenza</option>
-                            <option value="flessibilita">Flessibilità e mobilità</option>
-                            <option value="salute">Salute generale</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="editLevel">Livello di esperienza</label>
-                        <select id="editLevel" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="principiante">Principiante</option>
-                            <option value="intermedio">Intermedio</option>
-                            <option value="avanzato">Avanzato</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editFrequency">Sessioni a settimana</label>
-                        <select id="editFrequency" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="1-2">1-2 volte</option>
-                            <option value="3-4">3-4 volte</option>
-                            <option value="5+">5 o più volte</option>
-                        </select>
-                    </div>
-                    <div class="form-group">
-                        <label for="editDuration">Durata sessione (min)</label>
-                        <select id="editDuration" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="30">30 minuti</option>
-                            <option value="45">45 minuti</option>
-                            <option value="60">60 minuti</option>
-                            <option value="90">90 minuti</option>
-                            <option value="120">120+ minuti</option>
-                        </select>
-                    </div>
-                </div>
-                <div class="form-row">
-                    <div class="form-group">
-                        <label for="editTargetWeight">Peso obiettivo (kg)</label>
-                        <input type="number" id="editTargetWeight" class="form-control" placeholder="Es. 65" min="30" max="300" step="0.1">
-                    </div>
-                    <div class="form-group">
-                        <label for="editEquipment">Attrezzatura disponibile</label>
-                        <select id="editEquipment" class="form-control">
-                            <option value="">Seleziona...</option>
-                            <option value="nessuna">Nessuna (solo corpo libero)</option>
-                            <option value="casa_base">Casa (attrezzi base)</option>
-                            <option value="palestra">Palestra completa</option>
-                        </select>
-                    </div>
-                </div>
-
-            </div>
-            <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" id="cancelEditBtn">Annulla</button>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Salva Modifiche</button>
-            </div>
+            <div class="form-group"><label for="editName">Nome e cognome</label><input type="text" id="editName" class="form-control" autocomplete="name"></div>
+            <div class="form-row"><div class="form-group"><label for="editBirthDate">Data di nascita</label><input type="date" id="editBirthDate" class="form-control"></div><div class="form-group"><label for="editGender">Sesso</label><select id="editGender" class="form-control"><option value="">Non indicato</option><option value="maschio">Maschio</option><option value="femmina">Femmina</option><option value="altro">Altro</option></select></div></div>
+            <div class="form-row"><div class="form-group"><label for="editHeight">Altezza (cm)</label><input type="number" inputmode="decimal" id="editHeight" class="form-control" placeholder="178" min="100" max="250" step="1"></div><div class="form-group"><label for="editTargetWeight">Peso obiettivo (kg)</label><input type="number" inputmode="decimal" id="editTargetWeight" class="form-control" placeholder="75" min="30" max="300" step="0.1"></div></div>
+            <h3 class="pr-parte" id="parteCuore">Cuore</h3>
+            <p class="dm-hint">Copiali da Garmin Connect per avere le stesse zone dell’orologio. Senza, la massima si stima dall’età.</p>
+            <div class="form-row"><div class="form-group"><label for="editMaxHr">FC massima (bpm)</label><input type="number" inputmode="decimal" id="editMaxHr" class="form-control" placeholder="179" min="100" max="250" step="1"></div><div class="form-group"><label for="editRestHr">FC a riposo (bpm)</label><input type="number" inputmode="decimal" id="editRestHr" class="form-control" placeholder="55" min="30" max="120" step="1"></div></div>
+            <div class="form-group"><label for="editZoneLowers">Inizio delle cinque zone (bpm)</label><input type="text" id="editZoneLowers" class="form-control" placeholder="118, 133, 146, 159, 172" inputmode="text" aria-describedby="aiutoZone"><p class="dm-hint" id="aiutoZone">Facoltativo: da Garmin, Zone di frequenza cardiaca. Se la Zona 5 è “&gt;171”, scrivi 172. Compilandoli valgono questi, non la formula.</p></div>
+            <h3 class="pr-parte" id="parteAbitudini">Allenamento</h3>
+            <div class="form-row"><div class="form-group"><label for="editGoal">Obiettivo</label><select id="editGoal" class="form-control"><option value="">Non indicato</option><option value="perdita_peso">Perdita di peso</option><option value="aumento_massa">Aumento massa muscolare</option><option value="forza">Aumento della forza</option><option value="resistenza">Migliorare la resistenza</option><option value="flessibilita">Flessibilità e mobilità</option><option value="salute">Salute generale</option></select></div><div class="form-group"><label for="editLevel">Livello</label><select id="editLevel" class="form-control"><option value="">Non indicato</option><option value="principiante">Principiante</option><option value="intermedio">Intermedio</option><option value="avanzato">Avanzato</option></select></div></div>
+            <div class="form-row"><div class="form-group"><label for="editFrequency">Sedute a settimana</label><select id="editFrequency" class="form-control"><option value="">Non indicato</option><option value="1-2">1-2 volte</option><option value="3-4">3-4 volte</option><option value="5+">5 o più volte</option></select></div><div class="form-group"><label for="editDuration">Durata di una seduta</label><select id="editDuration" class="form-control"><option value="">Non indicato</option><option value="30">30 minuti</option><option value="45">45 minuti</option><option value="60">60 minuti</option><option value="90">90 minuti</option><option value="120">120+ minuti</option></select></div></div>
+            <div class="form-group"><label for="editEquipment">Attrezzatura</label><select id="editEquipment" class="form-control"><option value="">Non indicato</option><option value="nessuna">Nessuna (solo corpo libero)</option><option value="casa_base">Casa (attrezzi base)</option><option value="palestra">Palestra completa</option></select></div>
+            <p class="error-message" data-errore role="alert"></p>
+            <div class="modal-actions"><button type="submit" class="btn btn-primary">Salva</button><button type="button" class="btn" data-chiudi>Annulla</button></div>
         </form>
     </div>
 </div>
 
-<!-- ── MODAL CAMBIO PASSWORD ───────────────────────────────────────── -->
-<div id="changePasswordModal" class="modal">
+<div id="misuraModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="misuraModalT">
     <div class="modal-content">
-        <div class="modal-header">
-            <h2><i class="fas fa-key" style="color:var(--primary-color);margin-right:.5rem;"></i>Cambia Password</h2>
-            <button class="modal-close" id="closePasswordModal" aria-label="Chiudi"><i class="fas fa-times" aria-hidden="true"></i></button>
-        </div>
+        <div class="modal-header"><h2 id="misuraModalT">Nuova misura</h2><button type="button" class="modal-close" data-chiudi aria-label="Chiudi">×</button></div>
+        <form id="misuraForm">
+            <div class="form-row"><div class="form-group"><label for="wtDate">Giorno</label><input type="date" id="wtDate" class="form-control" required></div><div class="form-group"><label for="wtWeight">Peso (kg)</label><input type="number" inputmode="decimal" id="wtWeight" class="form-control" placeholder="72,5" min="20" max="300" step="0.1"></div></div>
+            <div class="form-row"><div class="form-group"><label for="wtBodyFat">Grasso corporeo (%)</label><input type="number" inputmode="decimal" id="wtBodyFat" class="form-control" placeholder="18,5" min="3" max="60" step="0.1"></div><div class="form-group"><label for="wtMuscleMass">Massa muscolare (kg)</label><input type="number" inputmode="decimal" id="wtMuscleMass" class="form-control" placeholder="38" min="10" max="120" step="0.1"></div></div>
+            <div class="form-group"><label for="wtNote">Nota</label><input type="text" id="wtNote" class="form-control" maxlength="200" placeholder="mattino, a digiuno"></div>
+            <p class="dm-hint">Bastano i campi che hai. Se quel giorno c’è già una misura si aggiorna, e quello che lasci vuoto resta com’era.</p>
+            <p class="error-message" data-errore role="alert"></p>
+            <div class="modal-actions"><button type="submit" class="btn btn-primary">Salva</button><button type="button" class="btn" data-chiudi>Annulla</button></div>
+        </form>
+    </div>
+</div>
+
+<div id="changePasswordModal" class="modal" role="dialog" aria-modal="true" aria-labelledby="changePasswordModalT">
+    <div class="modal-content">
+        <div class="modal-header"><h2 id="changePasswordModalT">Cambia password</h2><button type="button" class="modal-close" data-chiudi aria-label="Chiudi">×</button></div>
         <form id="changePasswordForm">
-            <div class="modal-body">
-                <div class="form-group">
-                    <label for="newPassword">Nuova password</label>
-                    <input type="password" id="newPassword" class="form-control" placeholder="Minimo 6 caratteri" minlength="6" required>
-                </div>
-                <div class="form-group">
-                    <label for="confirmPassword">Conferma password</label>
-                    <input type="password" id="confirmPassword" class="form-control" placeholder="Ripeti la password" required>
-                </div>
-                <p id="passwordError" class="form-error" style="display:none;color:#dc2626;margin-top:.5rem;"></p>
-            </div>
-            <div class="modal-actions">
-                <button type="button" class="btn btn-secondary" id="cancelPasswordBtn">Annulla</button>
-                <button type="submit" class="btn btn-primary"><i class="fas fa-save"></i> Aggiorna Password</button>
-            </div>
+            <div class="form-group"><label for="newPassword">Nuova password</label><input type="password" id="newPassword" class="form-control" minlength="6" autocomplete="new-password" required><p class="dm-hint">Almeno 6 caratteri.</p></div>
+            <div class="form-group"><label for="confirmPassword">Ripetila</label><input type="password" id="confirmPassword" class="form-control" autocomplete="new-password" required></div>
+            <p class="error-message" data-errore role="alert"></p>
+            <div class="modal-actions"><button type="submit" class="btn btn-primary">Cambia password</button><button type="button" class="btn" data-chiudi>Annulla</button></div>
         </form>
     </div>
 </div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
-<script src="/js/utils.js"></script>
 <script src="/js/supabase-config.js"></script>
-<script src="/js/notifications.js"></script>
+<script src="/js/utils.js"></script>
+<!-- Prima di profile.js, che li usa tutti -->
+<script src="/js/hr-model.js"></script>
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/corpo.js"></script>
+<script src="/js/punti.js"></script>
 <script src="/js/profile.js"></script>
-<script src="/js/weight-tracker.js"></script>
 <script src="/js/danger-zone.js"></script>
-<script src="/js/app-core.js"></script>
 <script src="/js/garmin-sync.js"></script>
-
 </body>
 </html>
