@@ -239,16 +239,9 @@ checkTrue('CACHE_NAME bumpato oltre la v71', ver && Number(ver[1]) > 71,
 
 // ─── I LIMITI DEL DATABASE ────────────────────────────────────────────
 //
-// IL GUASTO DEL 20 DICEMBRE. Dal 14 al 20 la sincronizzazione falliva
-// con 400 e non entrava piu' niente. Causa: una notte con la
-// variabilita' a 0 — Garmin la manda cosi' quando non riesce a
-// misurarla — contro il vincolo daily_metrics_hrv_rmssd >= 1. E siccome
-// le giornate partivano in una POST sola, quella notte ne faceva
-// perdere otto.
-//
-// La FC a riposo era gia' controllata, il sonno pure: la variabilita'
-// era l'unico campo senza difesa. Questi controlli esistono perche' non
-// torni a esserlo, e perche' nessun campo nuovo nasca senza.
+// Un valore fuori scala fa rifiutare la richiesta intera. Questi
+// controlli esistono perche' nessun campo nuovo nasca senza difesa.
+// (Non era questa la causa del blocco del 14-20 dicembre: vedi in fondo.)
 
 console.log('\n— i valori che il database non accetta —');
 check('i limiti sono quelli dei vincoli CHECK veri', srv.GARMIN_LIMITI, {
@@ -288,17 +281,7 @@ check('nessuna riga per quel giorno', Object.keys(soloScarti).length, 0);
 checkTrue('perche sarebbe una riga marcata "garmin" senza un solo dato',
   soloScarti['2026-12-19'] === undefined);
 
-console.log('\n— la scrittura non e piu tutto-o-niente —');
-checkTrue('se il blocco fallisce si riprova giorno per giorno',
-  /for \(const riga of payload\)/.test(ROTTA) && /upsert\(\[riga\]\)/.test(ROTTA),
-  'in blocco una riga rifiutata ne faceva perdere trenta');
-checkTrue('le giornate riuscite si tengono',
-  /if \(!riusciti\)/.test(ROTTA),
-  'si fallisce solo se non ne e entrata NESSUNA');
-checkTrue('e si dice QUALE giornata ha fallito, e perche',
-  /giorniFalliti\.push/.test(ROTTA) && /motivo:/.test(ROTTA));
-checkTrue('il motivo viene dal messaggio di PostgREST, che nomina il vincolo',
-  /JSON\.parse\(t\)\.message/.test(ROTTA));
+console.log('\n— il client mostra il motivo —');
 // Si guarda chi PASSA il dato, non chi lo disegna: rompendo solo
 // l'assegnazione, il codice che stampa resta li' e un controllo sul
 // disegno continuerebbe a passare su una finestra ormai vuota.
@@ -311,7 +294,61 @@ checkTrue('e lo mostra, invece di rimandare ai log',
 checkTrue('i valori scartati arrivano fino allo schermo',
   /r\.scartati/.test(CLI) && /gr-scartati/.test(CLI));
 
-console.log('\n' + (fail === 0
-  ? `  Tutti i ${pass} controlli della sincronizzazione Garmin superati.`
-  : `  ${fail} FALLITI su ${pass + fail}.`));
-process.exit(fail === 0 ? 0 : 1);
+// ─── LA SCRITTURA, CONTRO UN FINTO POSTGREST ──────────────────────────
+//
+// IL GUASTO DEL 14-20 DICEMBRE 2026. Il 20 c'era la sola FC a riposo:
+// una riga con meno campi delle altre. PostgREST rifiuta con 400
+// (PGRST102) un blocco dalle chiavi disomogenee, e l'intera settimana
+// restava fuori. Il finto database qui sotto applica quella regola e i
+// limiti dei vincoli, cosi' si prova il COMPORTAMENTO e non il testo.
+function fintoDb() {
+  const db = { righe: {}, richieste: 0 };
+  db.upsert = async (corpo) => {
+    db.richieste++;
+    const no = (m) => ({ ok: false, status: 400, text: async () => JSON.stringify({ message: m }) });
+    const firma = (r) => Object.keys(r).sort().join(',');
+    if (new Set(corpo.map(firma)).size > 1) return no('All object keys must match');
+    if (corpo.some(r => r.resting_hr > 120)) return no('violates daily_metrics_resting_hr_range');
+    corpo.forEach(r => { db.righe[r.metric_date] = Object.assign({}, db.righe[r.metric_date], r); });
+    return { ok: true, status: 201, text: async () => '' };
+  };
+  return db;
+}
+
+(async function () {
+  const scrivi = new Function(bodyOf(SRC, 'garminGruppiPerCampi') + '\nasync ' +
+    bodyOf(SRC, 'garminScriviGiornate') + '\nreturn garminScriviGiornate;')();
+  const notte = (d, hr) => ({ metric_date: d, sleep_minutes: 450, hrv_rmssd: 47, resting_hr: hr || 54 });
+
+  console.log('\n— una giornata con meno campi non blocca le altre —');
+  let db = fintoDb();
+  const settimana = [notte('2026-12-18'), notte('2026-12-19'),
+                     { metric_date: '2026-12-20', resting_hr: 58 }, notte('2026-12-21')];
+  check('il blocco unico verrebbe rifiutato, come il 20 dicembre',
+        (await fintoDb().upsert(settimana)).status, 400);
+  let e = await scrivi(settimana, db.upsert);
+  check('entrano tutte e quattro', [e.riusciti, e.falliti.length], [4, 0]);
+  check('con due richieste, non una per giorno', db.richieste, 2);
+  check('e senza passare da un errore', e.primoStato, null);
+
+  console.log('\n— quello che c era gia resta —');
+  db = fintoDb();
+  db.righe['2026-12-20'] = { metric_date: '2026-12-20', sleep_minutes: 400 };
+  await scrivi(settimana, db.upsert);
+  check('il sonno scritto a mano non viene azzerato',
+        db.righe['2026-12-20'], { metric_date: '2026-12-20', sleep_minutes: 400, resting_hr: 58 });
+
+  console.log('\n— una giornata rifiutata non ne trascina altre —');
+  db = fintoDb();
+  e = await scrivi([notte('2026-12-18'), notte('2026-12-19', 300), notte('2026-12-21')], db.upsert);
+  check('le due buone entrano', e.riusciti, 2);
+  check('e della terza si dice giorno e motivo', e.falliti,
+        [{ giorno: '2026-12-19', motivo: 'violates daily_metrics_resting_hr_range' }]);
+  checkTrue('la rotta usa davvero questa funzione',
+    /await garminScriviGiornate\(payload, upsert\)/.test(ROTTA) && /if \(!scritte\.riusciti\)/.test(ROTTA));
+
+  console.log('\n' + (fail === 0
+    ? `  Tutti i ${pass} controlli della sincronizzazione Garmin superati.`
+    : `  ${fail} FALLITI su ${pass + fail}.`));
+  process.exit(fail === 0 ? 0 : 1);
+})();

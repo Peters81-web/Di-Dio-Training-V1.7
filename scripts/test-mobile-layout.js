@@ -175,7 +175,7 @@ function servi() {
   // riquadro dei pesi del profilo usciva gia' da vuoto, di 11px, e
   // quello si vede.
   const ALTRE = ['profile.html', 'archivio.html', 'stats.html',
-                 'workout.html', 'planner.html'];
+                 'workout.html', 'planner.html', 'stile.html'];
   console.log('\n— le altre pagine, a 360px (sola impalcatura) —');
   for (const nome of ALTRE) {
     const page = await browser.newPage({ viewport: { width: 360, height: 900 } });
