@@ -1,84 +1,36 @@
 <!DOCTYPE html>
 <html lang="it">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Offline — Vortex Stride</title>
-  <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-    body {
-      font-family: 'Segoe UI', system-ui, sans-serif;
-      background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-      min-height: 100vh;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      color: #fff;
-      text-align: center;
-      padding: 2rem;
-    }
-    .container {
-      max-width: 420px;
-    }
-    .icon {
-      font-size: 5rem;
-      margin-bottom: 1.5rem;
-    }
-    h1 {
-      font-size: 2rem;
-      font-weight: 800;
-      margin-bottom: .75rem;
-    }
-    p {
-      font-size: 1rem;
-      opacity: .85;
-      line-height: 1.6;
-      margin-bottom: 2rem;
-    }
-    .btn {
-      display: inline-block;
-      padding: .8rem 2rem;
-      background: rgba(255,255,255,0.2);
-      border: 2px solid rgba(255,255,255,0.5);
-      border-radius: 50px;
-      color: #fff;
-      font-weight: 700;
-      font-size: .95rem;
-      cursor: pointer;
-      transition: background .2s;
-      text-decoration: none;
-    }
-    .btn:hover { background: rgba(255,255,255,0.3); }
-    .tips {
-      margin-top: 2.5rem;
-      padding: 1.25rem;
-      background: rgba(255,255,255,0.1);
-      border-radius: 12px;
-      font-size: .85rem;
-      text-align: left;
-    }
-    .tips h3 { margin-bottom: .75rem; font-size: .95rem; }
-    .tips ul { padding-left: 1.25rem; }
-    .tips li { margin-bottom: .4rem; opacity: .85; }
-  </style>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Senza connessione - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/accesso.css">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-  <div class="container">
-    <div class="icon">📡</div>
-    <h1>Sei offline</h1>
-    <p>Non c'è connessione a internet. Alcune funzionalità potrebbero non essere disponibili, ma puoi ancora navigare nelle pagine già visitate.</p>
-    <button class="btn" onclick="window.location.reload()">
-      Riprova
-    </button>
-    <div class="tips">
-      <h3>💡 Cosa puoi fare offline:</h3>
-      <ul>
-        <li>Consultare i tuoi allenamenti salvati</li>
-        <li>Usare il timer allenamento</li>
-        <li>Controllare la dashboard</li>
-      </ul>
-    </div>
-  </div>
-  <footer style="margin-top:2rem;font-size:.8rem;opacity:.85;text-align:center">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+<body class="vs2 ac">
+<section class="vs-notte">
+    <div class="vs-fascia ac-testa"><div class="ac-colonna">
+        <svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg>
+        <h1 class="vs-titolo vs-titolo--medio" id="titolo">Sei senza connessione</h1>
+        <div class="vs-sagoma" aria-hidden="true"><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span><span class="vs-sagoma__b" data-z="0" style="--m:1"></span></div>
+    </div></div>
+</section>
+
+<main class="ac-corpo" id="mainContent"><div class="ac-colonna">
+    <p class="vs-testo">Le schede e i numeri arrivano dalla rete, quindi adesso non si possono leggere. Appena torna la connessione questa pagina si ricarica da sola.</p>
+    <button type="button" class="vs-btn ac-invia" id="riprova">Riprova</button>
+</div></main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+<script>
+    // Tutto qui dentro: senza rete non si puo' contare su altri file, a
+    // parte lo stile e i caratteri, che il service worker tiene da parte.
+    var ricarica = function () { location.reload(); };
+    document.getElementById('riprova').addEventListener('click', ricarica);
+    window.addEventListener('online', ricarica);
+</script>
 </body>
 </html>

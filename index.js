@@ -50,6 +50,7 @@ const HTML_DIR = path.join(__dirname, 'public', 'html');
 const HTML_MAP = {
   'index.html':          path.join(__dirname, 'public', 'index.html'),
   'register.html':       path.join(HTML_DIR, 'register.html'),
+  'reset-password.html': path.join(HTML_DIR, 'reset-password.html'),
   'dashboard.html':      path.join(HTML_DIR, 'dashboard.html'),
   'planner.html':        path.join(HTML_DIR, 'planner.html'),
   'ai-trainer.html':     path.join(HTML_DIR, 'ai-trainer.html'),
@@ -536,6 +537,8 @@ app.get('/.well-known/assetlinks.json', (req, res) => {
 // ─── Rotte pagine HTML ────────────────────────────────────────────────────────
 app.get('/',               (req, res) => sendHtmlFile(res, 'index.html'));
 app.get('/register',       (req, res) => sendHtmlFile(res, 'register.html'));
+// Qui porta il link di "Password dimenticata".
+app.get('/reset-password', (req, res) => sendHtmlFile(res, 'reset-password.html'));
 app.get('/dashboard',      (req, res) => sendHtmlFile(res, 'dashboard.html'));
 app.get('/planner',        (req, res) => sendHtmlFile(res, 'planner.html'));
 app.get('/ai-trainer',     (req, res) => sendHtmlFile(res, 'ai-trainer.html'));

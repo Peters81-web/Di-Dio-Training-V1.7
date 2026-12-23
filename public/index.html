@@ -2,70 +2,65 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Accedi - Vortex Stride</title>
-    <!-- Pre-warm connessioni TLS verso CDN esterne (riduce RTT iniziale) -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
+    <script>
+        // Se Supabase non accetta /reset-password come ritorno, il link di
+        // recupero arriva qui: lo si porta alla sua pagina, prima che la
+        // libreria consumi l'indirizzo.
+        if (/type=recovery/.test(location.hash)) location.replace('/reset-password' + location.hash);
+        // Un link scaduto torna con l'errore nell'indirizzo: si legge prima
+        // che la libreria di Supabase lo ripulisca. Lo usa auth.js.
+        window.erroreDelLink = new URLSearchParams(location.hash.slice(1)).get('error_code');
+    </script>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/accesso.css">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#4361ee">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body class="auth-page">
-    <div class="auth-container">
-        <div class="auth-card" role="main" id="mainContent">
-            <h1 class="auth-title">Accedi</h1>
-            <form id="loginForm" class="auth-form">
-                <div class="form-group">
-                    <label for="email">Email</label>
-                    <input type="email" id="email" class="form-control" placeholder="Inserisci la tua email" required>
-                </div>
-                <div class="form-group">
-                    <label for="password">Password</label>
-                    <input type="password" id="password" class="form-control" placeholder="Inserisci la tua password" required>
-                    <a href="#" id="forgotPasswordLink" class="forgot-password">Password dimenticata?</a>
-                </div>
-                <button type="submit" class="btn btn-primary btn-block">Accedi</button>
-            </form>
-            <p class="auth-footer">
-                Non hai un account? <a href="/register">Registrati</a>
-            </p>
-        </div>
-        <div class="copyright">
-            Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026 · Tutti i diritti riservati.
-        </div>
-    </div>
+<body class="vs2 ac">
+<section class="vs-notte">
+    <div class="vs-fascia ac-testa"><div class="ac-colonna">
+        <svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg>
+        <h1 class="vs-titolo" id="titolo">Vortex Stride</h1>
+        <div class="vs-sagoma" aria-hidden="true"><span class="vs-sagoma__b" data-z="2" style="--m:9"></span><span class="vs-sagoma__b" data-z="1" style="--m:3"></span><span class="vs-sagoma__b" data-z="4" style="--m:6"></span><span class="vs-sagoma__b" data-z="1" style="--m:2"></span><span class="vs-sagoma__b" data-z="4" style="--m:6"></span><span class="vs-sagoma__b" data-z="1" style="--m:2"></span><span class="vs-sagoma__b" data-z="5" style="--m:6"></span><span class="vs-sagoma__b" data-z="1" style="--m:3"></span><span class="vs-sagoma__b" data-z="1" style="--m:6"></span></div>
+    </div></div>
+</section>
 
-    <!-- Modal Recupero Password -->
-    <div id="passwordResetModal" class="modal">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h2>Recupero Password</h2>
-                <button class="modal-close" onclick="closeModal('passwordResetModal')" aria-label="Chiudi">
-                    <i class="fas fa-times" aria-hidden="true"></i>
-                </button>
-            </div>
-            <p style="margin-bottom: 1rem;">Inserisci la tua email per ricevere il link di reset della password.</p>
-            <form id="passwordResetForm">
-                <div class="form-group">
-                    <label for="resetEmail">Email</label>
-                    <input type="email" id="resetEmail" class="form-control" required>
-                </div>
-                <div class="modal-actions">
-                    <button type="button" class="btn btn-secondary" onclick="closeModal('passwordResetModal')">Annulla</button>
-                    <button type="submit" class="btn btn-primary">Invia</button>
-                </div>
-            </form>
-        </div>
+<main class="ac-corpo" id="mainContent"><div class="ac-colonna">
+    <!-- Nascosto finche' non si sa se sei gia' entrato: in quel caso si va dritti a Oggi. -->
+    <div id="modulo" hidden>
+        <form id="loginForm" class="ac-modulo">
+            <div class="ac-campo"><label for="email">Email</label><input type="email" id="email" class="form-control" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required></div>
+            <div class="ac-campo"><label for="password">Password</label><div class="ac-password"><input type="password" id="password" class="form-control" autocomplete="current-password" required><button type="button" data-mostra="password" aria-pressed="false">Mostra</button></div></div>
+            <p class="ac-errore" id="errore" role="alert"></p>
+            <button type="button" class="ac-link" id="rimanda" hidden>Rimandami l’email di conferma</button>
+            <button type="submit" class="vs-btn ac-invia">Accedi</button>
+        </form>
+        <button type="button" class="ac-link" id="forgotPasswordLink">Password dimenticata?</button>
+        <p class="ac-altro">Non hai un account? <a class="vs-link" href="/register">Registrati</a></p>
     </div>
+</div></main>
 
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/js/app-core.js"></script>
-    <script src="/js/utils.js"></script>
-    <script src="/js/supabase-config.js"></script>
-    <script src="/js/auth.js"></script>
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<dialog class="vs-foglio" id="recupero" aria-labelledby="recuperoTitolo">
+    <h2 class="vs-sezione" id="recuperoTitolo">Password dimenticata</h2>
+    <form id="passwordResetForm">
+        <p class="vs-testo">Ti mandiamo un link per sceglierne una nuova.</p>
+        <div class="ac-campo"><label for="resetEmail">Email</label><input type="email" id="resetEmail" class="form-control" autocomplete="username" inputmode="email" autocapitalize="none" spellcheck="false" required></div>
+        <p class="vs-testo" id="recuperoEsito" role="status"></p>
+        <p class="ac-errore" role="alert"></p>
+        <button type="submit" class="vs-btn">Mandami il link</button>
+    </form>
+    <button type="button" class="vs-btn vs-btn--linea" data-chiudi>Chiudi</button>
+</dialog>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/auth.js"></script>
 </body>
 </html>
