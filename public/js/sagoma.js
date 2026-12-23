@@ -180,8 +180,28 @@
   }
 
   /**
-   * n colonne uguali. In ciascuna vince la zona piu' alta che ne occupi
-   * almeno un quarto: con la media, tre ripetute dure in mezzo a
+   * Una seduta fatta. Vale il battito, se c'e'; altrimenti la struttura
+   * scritta nella scheda, portata ai minuti veri; altrimenti un blocco
+   * solo alla zona della media. c: completed_workouts, p: la scheda.
+   */
+  function daCompletato(c, p, zona) {
+    var min = Number(c.actual_duration) || Number(p.total_duration) || 0, forza = p.activity_type === 'gym';
+    if (forza) return min ? [b(min, 'forza', 'centrale')] : [];
+    var serie = p.hr_series;
+    if (typeof serie === 'string') { try { serie = JSON.parse(serie); } catch (e) { serie = null; } }
+    var tr = daTracciato(serie, zona, 24).filter(function (x) { return x.zona; });
+    if (tr.length) return tr.map(function (x) { return b((min || 30) / tr.length, x.zona, 'centrale'); });
+    var s = daScheda(p), tot = somma(s.blocchi);
+    if (s.certa && tot) {
+      return min ? s.blocchi.map(function (x) { return b(x.min * min / tot, x.zona, x.fase, x.rip); }) : s.blocchi;
+    }
+    return min ? [b(min, (c.heart_rate_avg > 0 && zona(c.heart_rate_avg)) || 1, 'centrale')] : [];
+  }
+
+  /**
+   * n colonne uguali. In ciascuna vince la zona piu' alta in cui, DA LI' IN
+   * SU, si sia passato almeno un quarto del tempo (un minuto in Z4 e uno
+   * in Z5 fanno due minuti forti, non due episodi trascurabili): con la media, tre ripetute dure in mezzo a
    * mezz'ora facile sparirebbero, e sono la ragione della seduta.
    */
   function compatta(blocchi, n) {
@@ -194,9 +214,12 @@
         if (dentro > 0) peso[x.zona] = (peso[x.zona] || 0) + dentro;
         t += x.min;
       });
-      var scelte = Object.keys(peso).filter(function (z) { return peso[z] >= (a - da) / 4 - 1e-9; });
-      var z = scelte.sort(function (x, y) { return Number(y) - Number(x); })[0];
-      out.push({ min: 1, zona: z === 'forza' ? 'forza' : Number(z) });
+      if (peso.forza >= (a - da) / 2) { out.push({ min: 1, zona: 'forza' }); continue; }
+      for (var z = 5, sopra = 0; z > 0; z--) {
+        sopra += peso[z] || 0;
+        if (sopra >= (a - da) / 4 - 1e-9) break;
+      }
+      out.push({ min: 1, zona: z });
     }
     return out;
   }
@@ -268,7 +291,7 @@
       }).join('') + '</div>';
   }
 
-  var Sagoma = { daScheda: daScheda, daTracciato: daTracciato, compatta: compatta,
+  var Sagoma = { daScheda: daScheda, daTracciato: daTracciato, daCompletato: daCompletato, compatta: compatta,
                  descrivi: descrivi, didascalia: didascalia, html: html };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sagoma;
   else radice.Sagoma = Sagoma;

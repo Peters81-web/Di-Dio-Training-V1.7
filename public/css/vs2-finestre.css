@@ -68,9 +68,9 @@
 .vs2 .xlog-btn--mini, .vs2 .btn-sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
 .vs2 .xlog-btn--danger { color: var(--rosso-testo); }
 /* I comandi che non si usano ogni giorno: in vista, ma senza peso. */
-.vs2 .og-comandi { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 0 20px; }
-.vs2 .og-comandi button { min-height: 44px; border: 0; background: none; color: var(--testo-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
-.vs2 .og-comandi .og-comandi__via { color: var(--rosso-testo); }
+.vs2 .vs-comandi { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 0 20px; }
+.vs2 .vs-comandi button { min-height: 44px; border: 0; background: none; color: var(--testo-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .vs-comandi .vs-comandi__via { color: var(--rosso-testo); }
 
 /* ── Moduli ────────────────────────────────────────────────────── */
 .vs2 :is(.form-group, .dm-field, .xlog-field, .gc-giorno, .gc-note, .tcx-date, .tcx-notes) { display: block; margin: 0 0 16px; padding: 0; border: 0; background: none; }
@@ -101,13 +101,13 @@
 .vs2 .detail-grid { display: flex; flex-wrap: wrap; gap: 14px 28px; padding-bottom: 4px; }
 .vs2 .detail-item { display: flex; flex-direction: column-reverse; min-width: 0; }
 .vs2 .detail-header { font-size: 13px; color: var(--testo-3); }
-.vs2 .detail-header i, .vs2 :is(.detail-section-title, .phase-title, .hrz-head h4, .xlog-head h4) i { display: none; }
+.vs2 .detail-header i, .vs2 :is(.detail-section-title, .phase-title, .xlog-head h4) i { display: none; }
 .vs2 .detail-value { font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--testo); }
 /* L'obiettivo e' un paragrafo, non un numero. */
 .vs2 .detail-item--testo { flex: 1 1 100%; flex-direction: column; }
 .vs2 .detail-item--testo .detail-value { font-size: 15px; line-height: 1.5; font-weight: 400; color: var(--testo-2); }
-.vs2 :is(.detail-section, .phase-section, .hrz-block, .xlog-section) { margin: 22px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--riga); background: none; }
-.vs2 :is(.detail-section-title, .phase-title, .hrz-head h4, .xlog-head h4) { margin: 0 0 8px; font-size: 17px; font-weight: 750; color: var(--testo); }
+.vs2 :is(.detail-section, .phase-section, .xlog-section) { margin: 22px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--riga); background: none; }
+.vs2 :is(.detail-section-title, .phase-title, .xlog-head h4) { margin: 0 0 8px; font-size: 17px; font-weight: 750; color: var(--testo); }
 .vs2 .phase-content { font-size: 15px; line-height: 1.55; color: var(--testo-2); overflow-wrap: anywhere; }
 .vs2 .phase-content :is(p, ul, ol) { margin: 0 0 10px; }
 .vs2 .phase-content :is(ul, ol) { padding-left: 20px; }
@@ -117,15 +117,11 @@
 .vs2 .md-table { width: 100%; border-collapse: collapse; font-size: 14px; }
 .vs2 .md-table :is(th, td) { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--riga); text-align: left; vertical-align: top; }
 .vs2 .md-table th { color: var(--testo); }
-.vs2 :is(.no-details, .detail-nomap, .hrz-note) { font-size: 13px; color: var(--testo-3); }
+.vs2 :is(.no-details, .detail-nomap) { font-size: 13px; color: var(--testo-3); }
 .vs2 .map-wrap { position: relative; }
 .vs2 .arc-map { height: 260px; border-radius: var(--raggio); background: var(--riga); overflow: hidden; }
 .vs2 .map-weather { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; background: var(--piano); font-size: 14px; font-weight: 650; }
 .vs2 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-.vs2 .hrz-load { background: none; color: var(--testo-2); }
-.vs2 .hrz-name, .vs2 .hrz-pct { color: var(--testo-3); }
-.vs2 .hrz-time { color: var(--testo); }
-.vs2 .hrz-bar { background: var(--riga); }
 
 /* ── Garmin e file ─────────────────────────────────────────────── */
 .vs2 .gc-lista { display: flex; flex-direction: column; margin-bottom: 16px; font-size: 15px; }

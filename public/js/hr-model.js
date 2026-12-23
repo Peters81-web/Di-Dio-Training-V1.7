@@ -441,11 +441,11 @@
             var sec = tz.secs[z.n];
             if (!sec) return '';
             return '<div class="hrz-row">' +
-                '<span class="hrz-tag" style="background:' + z.color + '">Z' + z.n + '</span>' +
+                '<span class="hrz-tag">Z' + z.n + '</span>' +
                 '<span class="hrz-name">' + e(z.name) +
-                    ' <span style="color:#94a3b8;font-weight:500;font-size:.85em">' + rangeTxt(z) + '</span></span>' +
-                '<span class="hrz-bar"><span class="hrz-fill" style="width:' + tz.pct[z.n] +
-                    '%;background:' + z.color + '"></span></span>' +
+                    ' <span class="hrz-da">' + rangeTxt(z) + '</span></span>' +
+                '<span class="hrz-bar"><span class="hrz-fill" data-z="' + z.n +
+                    '" style="width:' + tz.pct[z.n] + '%"></span></span>' +
                 '<span class="hrz-time">' + e(fmt(sec)) + '</span>' +
                 '<span class="hrz-pct">' + tz.pct[z.n] + '%</span>' +
             '</div>';
