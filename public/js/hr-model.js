@@ -482,6 +482,7 @@
         bounds: bounds,
         zoneOf: zoneOf,
         isMissingColumnError: isMissingColumnError,
+        isMissingTableError: isMissingTableError,
         timeInZones: timeInZones,
         trimp: trimp,
         loadProfile: loadProfile

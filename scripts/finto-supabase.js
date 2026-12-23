@@ -161,6 +161,7 @@ function libreria(d) {
   return `window.supabase = { createClient: function () {
     var D = ${JSON.stringify(d)};
     window.__scritture = [];
+    window.__D = D;
     // __auth: { fuori: nessuna sessione, signUp: { data, error }, ... } le risposte dell'accesso.
     var A = D.__auth || {};
     function chiama(nome, v) {
@@ -168,14 +169,17 @@ function libreria(d) {
       return Promise.resolve(Object.assign({ data: {}, error: null }, A[nome]));
     }
     function q(tab) {
-      var f = [], uno = false, scrive = null, campi = '', o = {};
-      ['limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
-      ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; campi = JSON.stringify(v || null); window.__scritture.push([tab, m, v || null]); return o; }; });
+      var f = [], uno = false, scrive = null, valore = null, campi = '', o = {};
+      ['limit','is','not','or','neq'].forEach(function (m) { o[m] = function () { return o; }; });
+      ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; valore = v; campi = JSON.stringify(v || null); window.__scritture.push([tab, m, v || null]); return o; }; });
       // __manca: colonne che il database non ha ancora. __limite: quante righe
       // restituisce al massimo, e allora l'ordine chiesto conta davvero.
       var chieste = '', ordine = null;
       o.select = function (c) { chieste = String(c || ''); return o; };
       o.order = function (c, x) { ordine = ordine || [c, !x || x.ascending !== false]; return o; };
+      // Come quello vero: mai piu' di mille righe, e non lo dice.
+      var pagina = [0, 999];
+      o.range = function (a, b) { pagina = [a, Math.min(b, a + 999)]; return o; };
       o.eq = function (c, v) { f.push(function (r) { return r[c] === undefined || r[c] === v; }); return o; };
       o.in = function (c, v) { f.push(function (r) { return v.indexOf(r[c]) !== -1; }); return o; };
       o.gte = function (c, v) { f.push(function (r) { return !r[c] || String(r[c]) >= String(v).slice(0, 10); }); return o; };
@@ -192,6 +196,21 @@ function libreria(d) {
           if (ordine) r.sort(function (a, b) { return String(a[ordine[0]]).localeCompare(String(b[ordine[0]])) * (ordine[1] ? 1 : -1); });
           r = r.slice(0, D.__limite);
         }
+        // __rifiuta: [tabella, n] la n-esima scrittura su quella tabella fallisce.
+        if (scrive && D.__rifiuta && D.__rifiuta[0] === tab && !--D.__rifiuta[1]) return Promise.resolve({ data: null, error: { code: '23514', message: 'scrittura rifiutata' } }).then(ok, ko);
+        // __vivo: le scritture restano, come in un database vero. __base: i
+        // valori che il database mette da se' in una riga nuova, per tabella.
+        if (scrive && D.__vivo) {
+          D[tab] = D[tab] || [];
+          if (scrive === 'insert') {
+            r = [].concat(valore).map(function (x) { return Object.assign({ id: crypto.randomUUID(), created_at: new Date().toISOString() }, (D.__base || {})[tab], x); });
+            D[tab] = D[tab].concat(r);
+          } else if (scrive === 'update') r.forEach(function (x) { Object.assign(x, valore); });
+          else if (scrive === 'delete') D[tab] = D[tab].filter(function (x) { return !f.every(function (g) { return g(x); }); });
+        }
+        // Copie, come dalla rete: chi legge non deve vedere le righe cambiare da sole.
+        if (D.__vivo) r = JSON.parse(JSON.stringify(r));
+        r = r.slice(pagina[0], pagina[1] + 1);
         return Promise.resolve({ data: uno ? (r[0] || null) : r, error: null }).then(ok, ko);
       };
       return o;

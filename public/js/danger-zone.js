@@ -20,7 +20,8 @@
         { table: 'completed_workouts', label: 'allenamenti completati' },
         { table: 'weekly_summaries',   label: 'riepiloghi settimanali' },
         { table: 'body_measurements',  label: 'misure corporee' },
-        { table: 'user_preferences',   label: 'preferenze' }
+        { table: 'user_preferences',   label: 'preferenze' },
+        { table: 'coach_messages',     label: 'messaggi con Alex' }
     ];
 
     // Diceva "tutti i tuoi dati", ma queste cose non le ha mai toccate.
@@ -120,7 +121,8 @@
                     var label = TARGETS[i].label;
                     if (r.status === 'rejected') {
                         failures.push(label + ' (rete: ' + ((r.reason && r.reason.message) || 'errore sconosciuto') + ')');
-                    } else if (r.value && r.value.error) {
+                    } else if (r.value && r.value.error && !(window.HrModel && window.HrModel.isMissingTableError(r.value.error))) {
+                        // Una tabella mai creata non ha niente da cancellare.
                         failures.push(label + ' (' + r.value.error.message + ')');
                     }
                 });

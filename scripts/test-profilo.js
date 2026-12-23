@@ -147,7 +147,7 @@ check('i confini delle zone', ['118, 133 146;159,171', '', '118, 133, 146, 159',
   check('ed Esc annulla senza toccare niente', [await p.locator('#dzModal').count(), await scritto(p)], [0, []]);
   await p.click('#dzOpen'); await p.fill('#dzInput', 'ELIMINA'); await p.click('#dzConfirm'); await p.waitForTimeout(150);
   check('confermando, le tabelle dichiarate e non altre', (await scritto(p)).map(x => x[1] + ' ' + x[0]),
-    ['delete workout_plans', 'delete completed_workouts', 'delete weekly_summaries', 'delete body_measurements', 'delete user_preferences']);
+    ['delete workout_plans', 'delete completed_workouts', 'delete weekly_summaries', 'delete body_measurements', 'delete user_preferences', 'delete coach_messages']);
   check('nessun errore nella pagina', p.errori, []);
 
   console.log('\n— Garmin —');

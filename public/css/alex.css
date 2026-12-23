@@ -1,0 +1,51 @@
+/* ================================================================
+   alex.css — la pagina Coach con Alex, sopra ai-trainer.css
+
+   Niente fumetti: la domanda in grassetto, la risposta sotto, come
+   un'intervista. Le proposte stanno sul blu, perche' li' si decide.
+   ================================================================ */
+.vs2 .al-aiuto { margin-top: 6px; }
+.vs2 .al-errore { margin: 0; padding-left: 14px; border-left: 5px solid var(--rosso-testo); font-size: 15px; }
+.vs2 .al-errore:empty { display: none; }
+.vs2 .al-corpo { gap: 32px; }
+.vs2 #altri[hidden] { display: none; }
+
+/* ── Gli scambi ────────────────────────────────────────────────── */
+.vs2 #messaggi { display: flex; flex-direction: column; }
+.vs2 .al-scambio { display: flex; flex-direction: column; gap: 14px; padding: 26px 0; border-top: 1px solid var(--riga); }
+.vs2 .al-scambio:first-child { padding-top: 0; border-top: 0; }
+.vs2 .al-domanda { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; white-space: pre-line; overflow-wrap: anywhere; }
+.vs2 .al-chi { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.3; }
+.vs2 .al-quando { margin: 0 0 -8px; font-size: 13px; color: var(--testo-3); }
+.vs2 .al-risposta { font-size: 16px; }
+.vs2 .al-risposta > :last-child { margin-bottom: 0; }
+.vs2 .al-guasto { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); font-size: 15px; }
+.vs2 .al-guasto p { margin: 0; }
+
+/* ── La proposta ───────────────────────────────────────────────── */
+.vs2 .al-proposta { display: flex; flex-direction: column; padding: 20px; border-radius: 12px; }
+.vs2 .al-proposta h3 { margin: 0 0 4px; font-size: 17px; font-weight: 750; }
+.vs2 .al-voce { padding: 18px 0; border-bottom: 1px solid var(--riga); }
+.vs2 .al-voce h4 { margin: 0; font-size: 19px; font-weight: 700; line-height: 1.25; overflow-wrap: anywhere; }
+.vs2 .al-voce > p { margin: 8px 0 0; font-size: 15px; }
+/* Prima e dopo: due sagome in proporzione, cosi' "piu' corta" si vede. */
+.vs2 .al-forme { display: flex; align-items: flex-end; gap: 14px; margin-top: 14px; }
+.vs2 .al-forme > div { flex: 0 1 auto; min-width: 34px; }
+.vs2 .al-forme > div > span { display: block; margin-top: 6px; font-size: 13px; color: var(--testo-2); white-space: nowrap; }
+.vs2 .al-forme .vs-sagoma { --alta: 58px; }
+.vs2 .al-forme__prima .vs-sagoma { opacity: .45; }
+.vs2 .al-cambi { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 4px 14px; margin: 12px 0 0; font-size: 15px; }
+.vs2 .al-cambi dt { color: var(--testo-2); }
+.vs2 .al-cambi dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
+.vs2 .al-cambi s { margin-right: 6px; font-weight: 400; color: var(--testo-2); }
+.vs2 .al-voce .al-avviso { padding-left: 12px; border-left: 5px solid var(--z3); }
+.vs2 .al-voce .al-no { padding-left: 12px; border-left: 5px solid var(--rosso-testo); }
+.vs2 .al-voce summary { min-height: 44px; margin-top: 6px; display: flex; align-items: center; font-size: 15px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .al-voce details h5 { margin: 10px 0 4px; font-size: 14px; font-weight: 750; }
+.vs2 .al-azioni { margin-top: 20px; }
+.vs2 .al-azioni > .vs-btn:first-child:not(:only-child) { flex-basis: 100%; }
+.vs2 .al-proposta .al-esito { margin: 16px 0 0; font-size: 15px; font-weight: 650; }
+
+.vs2 .al-bozza { padding-top: 26px; border-top: 1px solid var(--riga); }
+.vs2 .al-bozza .vs-testo { margin: 4px 0 0; }
+.vs2 .al-bozza a { display: inline-flex; align-items: center; min-height: 44px; font-weight: 600; }

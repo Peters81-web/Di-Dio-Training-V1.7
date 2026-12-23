@@ -357,7 +357,12 @@
 //         vecchi. /planner porta a Pianifica, /reports a Statistiche.
 //         Un file mancante qui sotto impedisce TUTTA l'installazione: lo
 //         controlla scripts/test-vs2-base.js.
-const CACHE_NAME  = 'didio-v92';
+//   v93 → Profilo: le sedute in CSV per Excel, e la copia completa.
+//   v94 → Il Coach e' Alex: gli si scrive dall'app e la risposta arriva
+//         nella pagina. Le modifiche alle schede entrano solo dopo la
+//         conferma. Il generatore di piani sta su /bozza. Richiede
+//         migrations/012; senza, il Coach resta il generatore.
+const CACHE_NAME  = 'didio-v94';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -370,6 +375,7 @@ const PRECACHE = [
   '/css/oggi.css',
   '/css/statistiche.css',
   '/css/ai-trainer.css',
+  '/css/alex.css',
   '/css/profile.css',
   '/css/scheda.css',
   '/css/pianifica.css',
@@ -388,6 +394,7 @@ const PRECACHE = [
   '/js/pianifica.js',
   '/js/auth.js',
   '/js/danger-zone.js',
+  '/js/esporta.js',
   '/js/garmin-sync.js',
   '/js/utils.js',
   '/js/app-core.js',
@@ -398,6 +405,8 @@ const PRECACHE = [
   '/js/hr-model.js',
   '/js/ai-context.js',
   '/js/ai-trainer.js',
+  '/js/proposta.js',
+  '/js/alex.js',
   '/js/plan-days.js',
   '/js/md-lite.js',
   '/js/daily-metrics.js',
