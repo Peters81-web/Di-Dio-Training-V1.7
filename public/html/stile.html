@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Stile 2.0 - Vortex Stride</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#12294A">
+<link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/css/vs2.css">
+<style>
+  /* Solo per questa pagina: i campioni di colore. */
+  .prove { padding: 28px var(--bordo) 8px; gap: 44px; }
+  .colori { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; padding-right: 9px; }
+  .colori i { display: block; height: 56px; border-radius: 4px; transform: skewX(var(--scia)); transform-origin: bottom; }
+  .colori span { font-size: 13px; color: var(--testo-3); }
+  .settimana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; text-align: center; }
+</style>
+</head>
+<body class="vs2 vs-con-barra">
+<main>
+  <section class="vs-notte">
+    <div class="vs-pagina vs-fascia vs-pila">
+      <h1 class="vs-titolo">Soglia<br>3 × 6′</h1>
+      <div id="sagomaOggi"></div>
+      <dl class="vs-dati">
+        <div class="vs-dato"><dt>passo al km</dt><dd>5:30–5:35</dd></div>
+        <div class="vs-dato"><dt>in tutto</dt><dd>53′</dd></div>
+        <div class="vs-dato"><dt>sforzo su 10</dt><dd>6–7</dd></div>
+      </dl>
+      <div class="vs-fila">
+        <button type="button" class="vs-btn">Apri la scheda</button>
+        <button type="button" class="vs-btn vs-btn--linea">Prendi da Garmin</button>
+      </div>
+    </div>
+  </section>
+
+  <div class="vs-pagina vs-pila prove">
+    <section class="vs-pila">
+      <h2 class="vs-sezione">La settimana in piccolo</h2>
+      <div class="settimana" id="settimana"></div>
+    </section>
+
+    <section class="vs-pila">
+      <h2 class="vs-sezione">Dal battito vero</h2>
+      <div id="sagomaFatta"></div>
+      <p class="vs-nota">Il 3 × 800 del 9 dicembre.</p>
+    </section>
+
+    <section class="vs-pila">
+      <h2 class="vs-sezione">Colori dell’intensità</h2>
+      <div class="colori">
+        <div><i style="background:var(--z1)"></i><span>Z1</span></div>
+        <div><i style="background:var(--z2)"></i><span>Z2</span></div>
+        <div><i style="background:var(--z3)"></i><span>Z3</span></div>
+        <div><i style="background:var(--z4)"></i><span>Z4</span></div>
+        <div><i style="background:var(--z5)"></i><span>Z5</span></div>
+        <div><i style="background:var(--forza)"></i><span>Forza</span></div>
+      </div>
+    </section>
+
+    <section class="vs-pila">
+      <h2 class="vs-titolo vs-titolo--medio">Gambe ancora cariche</h2>
+      <p class="vs-testo">Testo normale, quindici pixel.</p>
+      <p class="vs-nota">Nota, tredici pixel: è la misura più piccola.</p>
+      <div class="vs-fila">
+        <button type="button" class="vs-btn vs-btn--navy">Azione scura</button>
+        <button type="button" class="vs-btn" disabled>Non disponibile</button>
+      </div>
+    </section>
+  </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/workout" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<script src="/js/sagoma.js"></script>
+<script>
+(function () {
+  var S = window.Sagoma;
+  var soglia = { activity_type: 'running', total_duration: 48, name: "Corsa qualità: soglia 3 x 6'",
+    warmup: "15' di corsa facile in Z2 (FC sotto 145) + 3 allunghi da 20\" + 2' di corsetta.",
+    main_phase: "3 x 6' a soglia, passo 5:30-5:35/km. Recupero 2' di corsetta lenta.",
+    cooldown: "10' di corsa facile Z1 + 5' di stretching." };
+  document.getElementById('sagomaOggi').innerHTML = S.html(S.daScheda(soglia).blocchi);
+
+  var facile = function (min, z) { return { activity_type: 'running', total_duration: min, main_phase: min + "' in " + z }; };
+  document.getElementById('settimana').innerHTML = [
+    ['Lun', { activity_type: 'running', total_duration: 30, main_phase: "22' in Z2. Poi 6 allunghi da 20\", recupero 1'" }],
+    ['Mar', { activity_type: 'gym', total_duration: 45 }], ['Mer', soglia], ['Gio', facile(30, 'Z1')],
+    ['Ven', facile(30, 'Z2')], ['Sab', { status: 'riposo' }], ['Dom', facile(65, 'Z2')]
+  ].map(function (g) {
+    return '<div>' + S.html(S.daScheda(g[1]).blocchi, { mini: 6 }) + '<span class="vs-nota">' + g[0] + '</span></div>';
+  }).join('');
+
+  var bpm = [114,132,145,153,158,160,162,165,168,171,171,171,169,169,162,153,138,132,123,122,119,120,135,153,161,161,162,162,165,166,168,169,170,171,172,170,162,150,138,130,126,127,122,128,142,157,163,167,169,171,171,172,174,174,174,174,172,163,151,140,129,123,122,117];
+  var zona = function (b) { return b < 129 ? 1 : b < 141 ? 2 : b < 154 ? 3 : b < 166 ? 4 : 5; };
+  document.getElementById('sagomaFatta').innerHTML =
+    S.html(S.daTracciato(bpm.map(function (b, i) { return [i * 18, b]; }), zona, 64), { battiti: true });
+})();
+</script>
+</body>
+</html>

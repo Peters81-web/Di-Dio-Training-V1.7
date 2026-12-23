@@ -1,0 +1,174 @@
+/* ================================================================
+   vs2.css — la base grafica di Vortex Stride 2.0
+
+   UN FILE SOLO, e nient'altro sotto. Le pagine attuali caricano fino a
+   quindici fogli che si correggono a vicenda, con 225 colori diversi:
+   una pagina 2.0 carica questo e basta. Tutto vive sotto .vs2 (sul
+   body), quindi una pagina vecchia non cambia nemmeno se lo include.
+
+   I COLORI vengono dal logo: blu navy e rosso corallo. Si usano solo
+   attraverso le variabili; un esadecimale fuori da questo blocco fa
+   fallire scripts/test-vs2-base.js, e lo stesso test ricalcola i
+   contrasti del testo.
+
+   L'INCLINAZIONE viene dalle scie dietro al corridore. Sta in
+   --scia ed e' la stessa per titoli, sagome e barre.
+   ================================================================ */
+
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/archivo.woff2') format('woff2');
+  font-weight: 100 900; font-stretch: 62% 125%; font-style: normal; font-display: swap;
+}
+@font-face {
+  font-family: 'Archivo';
+  src: url('/fonts/archivo-italic.woff2') format('woff2');
+  font-weight: 100 900; font-stretch: 62% 125%; font-style: italic; font-display: swap;
+}
+
+.vs2 {
+  /* Fondi */
+  --fondo:       #F3F6FA;
+  --piano:       #FFFFFF;
+  --riga:        #D8E1EC;
+  /* Testo */
+  --testo:       #12294A;
+  --testo-2:     #41556E;
+  --testo-3:     #52667F;
+  /* Marchio */
+  --navy:        #12294A;
+  --rosso:       #D03B35;  /* fondo dei pulsanti, testo bianco sopra */
+  --rosso-testo: #C73A34;  /* testo rosso su fondo chiaro */
+  --su-colore:   #FFFFFF;
+  /* Intensita', da Z1 a Z5; "forza" e' la palestra, che non ha zone */
+  --z1: #9DB2CC;  --z2: #4F7FB5;  --z3: #EBB184;  --z4: #E0705F;  --z5: #B8231F;
+  --forza: #12294A;
+  /* Forme */
+  --scia:   -9deg;
+  --raggio: 6px;
+  --passo:  8px;
+  --bordo:  24px;          /* margine laterale delle pagine su telefono */
+
+  margin: 0;
+  background: var(--fondo);
+  color: var(--testo);
+  font-family: 'Archivo', Arial, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* La fascia scura. Ridefinisce le variabili invece dei componenti: una
+   sagoma o un dato messi qui dentro si adattano da soli. */
+.vs2 .vs-notte {
+  --testo:       #FFFFFF;
+  --testo-2:     #B4C6DD;
+  --testo-3:     #B4C6DD;
+  --riga:        #7C95B5;
+  --rosso-testo: #F0665F;
+  --z1: #6F8DB3;  --z2: #A9C4E4;  --z3: #F6C9A8;  --z4: #F28E7F;  --z5: #EE4F47;
+  --forza: #A9C4E4;
+  background: var(--navy);
+  color: var(--testo);
+}
+
+.vs2 *, .vs2 *::before, .vs2 *::after { box-sizing: border-box; }
+.vs2 :focus-visible { outline: 3px solid var(--z2); outline-offset: 2px; }
+
+/* ── Impaginazione ─────────────────────────────────────────────── */
+.vs2 .vs-pagina  { max-width: 720px; margin: 0 auto; }
+.vs2 .vs-fascia  { padding: 22px var(--bordo) 24px; }
+.vs2 .vs-pila    { display: flex; flex-direction: column; gap: calc(var(--passo) * 2); }
+.vs2 .vs-fila    { display: flex; flex-wrap: wrap; gap: 10px; }
+
+/* ── Testo ─────────────────────────────────────────────────────── */
+/* Il titolo grande e' il nome della seduta. clamp, perche' una parola
+   lunga ("Ripetute") deve entrare anche a 320px. */
+.vs2 .vs-titolo {
+  margin: 0; color: var(--testo);
+  font-size: clamp(38px, 16vw, 66px); line-height: .92;
+  font-weight: 850; font-style: italic; font-stretch: 116%; letter-spacing: -.03em;
+  overflow-wrap: break-word;
+}
+.vs2 .vs-titolo--medio { font-size: clamp(32px, 11vw, 46px); line-height: .96; }
+.vs2 .vs-sezione { margin: 0; font-size: 17px; font-weight: 750; color: var(--testo); }
+.vs2 .vs-testo   { margin: 0; font-size: 15px; color: var(--testo-2); }
+.vs2 .vs-nota    { margin: 0; font-size: 13px; color: var(--testo-3); }
+.vs2 .vs-link    { color: var(--testo); text-underline-offset: 3px; }
+
+/* ── Pulsanti ──────────────────────────────────────────────────── */
+.vs2 .vs-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+  min-height: 50px; padding: 0 14px;
+  border: 1.5px solid transparent; border-radius: var(--raggio);
+  background: var(--rosso); color: var(--su-colore);
+  font: inherit; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+.vs2 .vs-btn--linea { background: none; border-color: var(--riga); color: var(--testo); font-weight: 600; }
+.vs2 .vs-btn--navy  { background: var(--navy); }
+.vs2 .vs-btn:active { transform: translateY(1px); }
+.vs2 .vs-btn:disabled { opacity: .5; cursor: default; }
+.vs2 .vs-fila > .vs-btn { flex: 1 1 140px; }
+
+/* ── Dati: numero grande, etichetta sotto ──────────────────────── */
+.vs2 .vs-dati { display: flex; flex-wrap: wrap; gap: 14px 28px; margin: 0; }
+.vs2 .vs-dato { display: flex; flex-direction: column-reverse; margin: 0; }
+.vs2 .vs-dato dt { font-size: 13px; color: var(--testo-3); }
+.vs2 .vs-dato dd {
+  margin: 0; font-size: 25px; line-height: 1.15; font-weight: 750;
+  font-stretch: 108%; letter-spacing: -.01em; font-variant-numeric: tabular-nums;
+}
+
+/* ── La sagoma ─────────────────────────────────────────────────────
+   Larghezza = minuti (--m), altezza = intensita' (data-z). Il disegno
+   viene da js/sagoma.js; qui ci sono solo colori e proporzioni. */
+.vs2 .vs-sagoma {
+  display: flex; align-items: flex-end; gap: 3px;
+  height: var(--alta, 168px);
+  /* Inclinandosi, la cima si sposta a destra di altezza x tan(9deg): senza
+     questo margine esce dalla colonna e la pagina scorre di lato. */
+  margin-right: calc(var(--alta, 168px) * .16);
+  transform: skewX(var(--scia)); transform-origin: bottom;
+}
+.vs2 .vs-sagoma__b { flex: var(--m, 1) 1 0; min-width: 1px; border-radius: 2px; }
+.vs2 .vs-sagoma__b[data-z="0"]     { height: 5%;  background: var(--z1); }
+.vs2 .vs-sagoma__b[data-z="1"]     { height: 28%; background: var(--z1); }
+.vs2 .vs-sagoma__b[data-z="2"]     { height: 48%; background: var(--z2); }
+.vs2 .vs-sagoma__b[data-z="3"]     { height: 66%; background: var(--z3); }
+.vs2 .vs-sagoma__b[data-z="4"]     { height: 85%; background: var(--z4); }
+.vs2 .vs-sagoma__b[data-z="5"]     { height: 100%; background: var(--z5); }
+.vs2 .vs-sagoma__b[data-z="forza"] { height: 60%; background: var(--forza); }
+.vs2 .vs-sagoma--mini    { --alta: 46px; gap: 1.5px; }
+.vs2 .vs-sagoma--mini .vs-sagoma__b { border-radius: 1px; }
+/* Dal tracciato cardiaco l'altezza e' il battito, non la zona. */
+.vs2 .vs-sagoma--battiti { gap: 1.5px; }
+.vs2 .vs-sagoma--battiti .vs-sagoma__b { height: var(--h); border-radius: 0; }
+
+/* ── Barra in basso ────────────────────────────────────────────── */
+.vs2.vs-con-barra { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+.vs2 .vs-barra {
+  position: fixed; inset: auto 0 0; z-index: 50;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center;
+  height: calc(72px + env(safe-area-inset-bottom));
+  /* Su schermi larghi le voci restano sopra la colonna, non ai bordi. */
+  padding: 0 max(12px, calc((100% - 720px) / 2)) env(safe-area-inset-bottom);
+  background: var(--piano); border-top: 1px solid var(--riga);
+}
+.vs2 .vs-barra a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+  min-height: 48px; color: var(--testo-3); font-size: 12px; text-decoration: none;
+}
+.vs2 .vs-barra a[aria-current="page"] { color: var(--rosso-testo); font-weight: 700; }
+.vs2 .vs-barra .vs-barra__piu {
+  justify-self: center; width: 52px; min-height: 52px;
+  border-radius: 10px; background: var(--navy); color: var(--su-colore);
+}
+.vs2 .vs-barra svg { width: 24px; height: 24px; }
+
+/* ── La firma: su ogni pagina, senza eccezioni ─────────────────── */
+.vs2 .vs-firma { padding: 28px var(--bordo); text-align: center; font-size: 13px; color: var(--testo-3); }
+.vs2 .vs-firma strong { color: var(--testo); font-weight: 700; }
+
+@media (prefers-reduced-motion: reduce) {
+  .vs2 *, .vs2 *::before, .vs2 *::after { animation: none !important; transition: none !important; }
+}

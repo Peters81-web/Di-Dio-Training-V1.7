@@ -305,7 +305,15 @@
 //         quel che si può, e si dice QUALE giornata non è passata e
 //         perché, invece di rimandare a log che dal telefono non si
 //         aprono.
-const CACHE_NAME  = 'didio-v80';
+//   v81 → La causa scritta qui sopra per la v80 era sbagliata. Non era
+//         la variabilità a 0: quando una giornata ha meno campi delle
+//         altre (il 20 dicembre c'è solo la FC a riposo) il database
+//         rifiuta tutto il blocco, perché le righe di una stessa
+//         richiesta devono avere gli stessi campi. Ora le giornate
+//         partono raggruppate per campi presenti; riempire i mancanti
+//         con null avrebbe cancellato i valori già scritti.
+//         E la pagina offline ora porta la firma, come tutte le altre.
+const CACHE_NAME  = 'didio-v81';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

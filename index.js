@@ -58,6 +58,8 @@ const HTML_MAP = {
   'weekly_summary.html': path.join(HTML_DIR, 'weekly_summary.html'),
   'reports.html':        path.join(HTML_DIR, 'reports.html'),
   'archivio.html':       path.join(HTML_DIR, 'archivio.html'),
+  // Il campionario della grafica 2.0: non e' collegato da nessun menu.
+  'stile.html':          path.join(HTML_DIR, 'stile.html'),
 };
 
 function sendHtmlFile(res, filename) {
@@ -542,6 +544,7 @@ app.get('/stats',          (req, res) => sendHtmlFile(res, 'stats.html'));
 app.get('/weekly_summary', (req, res) => sendHtmlFile(res, 'weekly_summary.html'));
 app.get('/reports',        (req, res) => sendHtmlFile(res, 'reports.html'));
 app.get('/archivio',       (req, res) => sendHtmlFile(res, 'archivio.html'));
+app.get('/stile',          (req, res) => sendHtmlFile(res, 'stile.html'));
 
 // ─── API AI Trainer (Groq) ────────────────────────────────────────────────────
 // requireAuth PRIMA di aiLimiter: il limiter conta per req.userId, che viene
@@ -1795,15 +1798,12 @@ function garminMinuti(secondi) {
 // daily_metrics (letti il 20 dicembre).
 //
 // PERCHE' VANNO CONTROLLATI QUI. Un valore fuori scala non produce un
-// campo strano: fa rifiutare l'INTERA richiesta con 400, e siccome le
-// giornate partono insieme si perdono tutte. E' successo: dal 14 al 20
-// dicembre non e' entrato piu' niente perche' bastava una notte con la
-// variabilita' a 0 — Garmin la manda cosi' quando l'orologio non riesce
-// a misurarla — e il vincolo pretende hrv_rmssd >= 1.
+// campo strano: fa rifiutare l'INTERA richiesta con 400, e le giornate
+// che viaggiano insieme si perdono insieme.
 //
-// La FC a riposo era gia' controllata (v > 0), il sonno pure (le fasi
-// non possono superare il totale): la variabilita' era l'unico campo
-// senza difesa, ed e' esattamente quello che e' saltato.
+// Questo controllo era nato come spiegazione del blocco del 14-20
+// dicembre. Resta giusto, ma quella non era la causa: vedi
+// garminGruppiPerCampi.
 const GARMIN_LIMITI = {
   hrv_rmssd:          [1, 300],
   resting_hr:         [30, 120],
@@ -1818,6 +1818,64 @@ function garminNelLimite(campo, v) {
   const l = GARMIN_LIMITI[campo];
   if (!l) return v;
   return (v >= l[0] && v <= l[1]) ? v : null;
+}
+
+/**
+ * Le righe divise per INSIEME DI CAMPI, in ordine di comparsa.
+ *
+ * PostgREST rifiuta con 400 (PGRST102, "All object keys must match") un
+ * blocco le cui righe non hanno tutte le stesse chiavi. Le nostre non le
+ * hanno: una notte senza orologio porta la sola FC a riposo. E' quello
+ * che e' successo il 20 dicembre 2026, e ha tenuto fuori tutta la
+ * settimana.
+ *
+ * NON SI RIEMPIONO i campi mancanti con null: in un upsert null e' un
+ * valore, e cancellerebbe il sonno o la variabilita' gia' presenti,
+ * compresi quelli scritti a mano. Stesso motivo per non usare ?columns=.
+ */
+function garminGruppiPerCampi(righe) {
+  const gruppi = new Map();
+  righe.forEach(r => {
+    const firma = Object.keys(r).sort().join(',');
+    if (!gruppi.has(firma)) gruppi.set(firma, []);
+    gruppi.get(firma).push(r);
+  });
+  return Array.from(gruppi.values());
+}
+
+/**
+ * Scrive le giornate, un gruppo per volta. Se un gruppo viene rifiutato
+ * si riprova GIORNO PER GIORNO: si tiene quello che si puo' tenere e si
+ * scopre quale giornata e' il problema, col motivo che da' il database.
+ *
+ * `upsert` arriva da fuori perche' questa logica si possa provare
+ * contro un finto PostgREST, invece che cercandola nel testo.
+ */
+async function garminScriviGiornate(righe, upsert) {
+  const esito = { riusciti: 0, falliti: [], primoStato: null, primoErrore: '' };
+  const motivo = (t) => {
+    try { return String(JSON.parse(t).message || t).slice(0, 160); }
+    catch (e) { return String(t).slice(0, 160); }
+  };
+  for (const gruppo of garminGruppiPerCampi(righe)) {
+    const r = await upsert(gruppo);
+    if (r.ok) { esito.riusciti += gruppo.length; continue; }
+    const testo = await r.text();
+    if (esito.primoStato === null) {
+      esito.primoStato = r.status;
+      esito.primoErrore = testo.slice(0, 300);
+    }
+    if (gruppo.length === 1) {
+      esito.falliti.push({ giorno: gruppo[0].metric_date, motivo: motivo(testo) });
+      continue;
+    }
+    for (const riga of gruppo) {
+      const g = await upsert([riga]);
+      if (g.ok) esito.riusciti++;
+      else esito.falliti.push({ giorno: riga.metric_date, motivo: motivo(await g.text()) });
+    }
+  }
+  return esito;
 }
 
 function garminRaccogliRecupero(sonno, hrv, fcPerGiorno, scartati) {
@@ -2031,51 +2089,22 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
         headers: Object.assign({ 'Prefer': 'resolution=merge-duplicates' }, intestazioni),
         body: JSON.stringify(corpo) });
 
-    // Prima tutte insieme: e' una richiesta sola e quasi sempre basta.
-    let scrivi = await upsert(payload);
-    const giorniFalliti = [];
-
-    if (!scrivi.ok) {
-      // RIPIEGO GIORNO PER GIORNO.
-      //
-      // In blocco il database e' tutto-o-niente: una riga rifiutata ne
-      // fa perdere trenta. E' il guasto del 14-20 dicembre, dove una
-      // sola notte ha bloccato l'intera settimana. Riprovando una per
-      // una si tiene quello che si puo' tenere, e soprattutto si scopre
-      // QUALE giornata e' il problema, invece di sapere solo che "la
-      // scrittura non e' riuscita".
-      //
-      // Stesso principio dei tronconi da 31 giorni piu' in alto: un
-      // fallimento isolato non deve costare il lavoro riuscito.
-      const primoErrore = (await scrivi.text()).slice(0, 300);
-      logErr('Garmin sync: scrittura in blocco non riuscita', scrivi.status, primoErrore);
-
-      let riusciti = 0;
-      for (const riga of payload) {
-        const r = await upsert([riga]);
-        if (r.ok) { riusciti++; continue; }
-        const t = await r.text();
-        giorniFalliti.push({
-          giorno: riga.metric_date,
-          // Il messaggio di PostgREST nomina il vincolo violato: e' la
-          // cosa piu' utile che ci sia, e va mostrata invece di essere
-          // sepolta in un log che l'utente non puo' aprire.
-          motivo: (() => { try { return (JSON.parse(t).message || t).slice(0, 160); }
-                           catch (e) { return t.slice(0, 160); } })()
-        });
-      }
-
-      if (!riusciti) {
-        return res.status(502).json({
-          error: 'Lettura da Garmin riuscita, ma la scrittura nel database no.',
-          comeSiRisolve: scrivi.status === 400 && /source/.test(primoErrore)
-            ? 'Sembra mancare la migrazione 009: senza, la colonna source non ' +
-              'accetta il valore "garmin". Eseguila nel SQL Editor di Supabase.'
-            : 'Nessuna delle giornate e stata accettata. Il motivo e qui sotto.',
-          giorniFalliti: giorniFalliti,
-          dettaglio: primoErrore.slice(0, 200)
-        });
-      }
+    const scritte = await garminScriviGiornate(payload, upsert);
+    const giorniFalliti = scritte.falliti;
+    if (scritte.primoErrore) {
+      logErr('Garmin sync: scrittura in blocco non riuscita',
+             scritte.primoStato, scritte.primoErrore);
+    }
+    if (!scritte.riusciti) {
+      return res.status(502).json({
+        error: 'Lettura da Garmin riuscita, ma la scrittura nel database no.',
+        comeSiRisolve: scritte.primoStato === 400 && /source/.test(scritte.primoErrore)
+          ? 'Sembra mancare la migrazione 009: senza, la colonna source non ' +
+            'accetta il valore "garmin". Eseguila nel SQL Editor di Supabase.'
+          : 'Nessuna delle giornate e stata accettata. Il motivo e qui sotto.',
+        giorniFalliti: giorniFalliti,
+        dettaglio: scritte.primoErrore.slice(0, 200)
+      });
     }
 
     const zone = (zoneRes.ok && Array.isArray(zoneRes._dati))
