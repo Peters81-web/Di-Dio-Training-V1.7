@@ -344,7 +344,10 @@
 //         il grafico comune a Statistiche e Profilo.
 //   v88 → Profilo: il girovita, con l'obiettivo giudicato sulla media di
 //         due settimane. Richiede migrations/011.
-const CACHE_NAME  = 'didio-v88';
+//   v89 → Versione 2.0: Nuovo allenamento. "Modifica" apriva il modulo
+//         vuoto e salvando riscriveva la scheda; la data non si poteva
+//         scegliere. La sagoma si disegna mentre si scrive.
+const CACHE_NAME  = 'didio-v89';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -362,6 +365,7 @@ const PRECACHE = [
   '/css/statistiche.css',
   '/css/ai-trainer.css',
   '/css/profile.css',
+  '/css/scheda.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
@@ -371,6 +375,7 @@ const PRECACHE = [
   '/js/punti.js',
   '/js/corpo.js',
   '/js/profile.js',
+  '/js/scheda.js',
   '/js/danger-zone.js',
   '/js/garmin-sync.js',
   '/js/utils.js',

@@ -1863,65 +1863,6 @@ textarea:focus {
   opacity: 0.85;
 }
 
-/* Pulsante di appoggio, accanto a uno principale.
-   Prima qui si usava .btn-secondary, che su questo tema e' un grigio
-   ferro pieno: accanto al blu di "Nuovo Allenamento" diventava una
-   seconda macchia scura, pesante quanto l'azione principale e per di
-   piu' spenta. Questo dice "c'e' anche questa strada" senza gridare.
-
-   La doppia classe .btn.btn-ghost non e' un vezzo: la regola di base
-   .btn arriva da workout.css e rich-text.css, caricati DOPO styles.css,
-   e una di quelle dichiara "border: none". A parita' di specificita'
-   vincerebbe l'ultima e il bordo sparirebbe. */
-.btn.btn-ghost {
-  background: #ffffff;
-  border: 1.5px solid #d7dcf5;
-  color: var(--primary-color, #4361ee);
-  font-weight: 600;
-  box-shadow: none;
-}
-
-.btn.btn-ghost:hover {
-  background: #eef1fe;
-  border-color: var(--primary-color, #4361ee);
-  color: var(--primary-color, #4361ee);
-}
-
-.btn.btn-ghost i {
-  color: inherit;
-}
-
-/* La scorciatoia "Importa da file" in cima al modulo di /workout.
-   Deve leggersi come un suggerimento, non come un passaggio obbligato:
-   chi non ha il file deve poterla ignorare e scendere al modulo. */
-.import-hint {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  padding: 0.85rem 1rem;
-  margin-bottom: 1.5rem;
-  border: 1px dashed var(--border-color, #d1d5db);
-  border-radius: 10px;
-  background: var(--bg-secondary, #f9fafb);
-  font-size: 0.875rem;
-  line-height: 1.45;
-}
-
-.import-hint > i {
-  color: var(--primary-color, #4f46e5);
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-
-.import-hint > span {
-  flex: 1 1 12rem;
-}
-
-.import-hint .btn {
-  flex-shrink: 0;
-}
-
 .toast-close {
   margin-left: 0.75rem;
   cursor: pointer;

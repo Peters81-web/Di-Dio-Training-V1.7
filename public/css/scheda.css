@@ -1,0 +1,28 @@
+/* ==================================================================
+   scheda.css — "Nuovo allenamento" e la sua modifica
+   ================================================================== */
+.vs2 .sc-testa { display: flex; flex-direction: column; gap: 18px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.vs2 .sc-dove { font-size: 15px; font-weight: 650; }
+
+/* Due righe di posto anche per un nome corto: vedi sotto. */
+.vs2 #titolo { min-height: calc(clamp(38px, 16vw, 66px) * 1.84); }
+
+/* Alta sempre uguale: mentre si scrive il modulo sotto non deve saltare. */
+.vs2 #forma { --alta: 104px; display: flex; flex-direction: column; justify-content: flex-end; gap: 10px; min-height: 134px; }
+.vs2 .sc-didascalia { display: flex; justify-content: space-between; gap: 10px; min-height: 18px; font-size: 13px; line-height: 18px; color: var(--testo-2); }
+.vs2 .sc-didascalia strong { font-weight: 650; color: var(--testo); }
+
+.vs2 .sc-modulo { display: flex; flex-direction: column; gap: 26px; padding: 26px var(--bordo) 0; }
+.vs2 .sc-modulo[hidden], .vs2 .sc-modulo [hidden] { display: none; }
+.vs2 .sc-gruppo { display: flex; flex-direction: column; gap: 8px; }
+.vs2 .sc-gruppo > label { font-size: 17px; font-weight: 750; }
+.vs2 .sc-gruppo textarea { min-height: 72px; max-height: 60vh; resize: vertical; field-sizing: content; }
+.vs2 .sc-gruppo #mainPhase { min-height: 132px; }
+.vs2 .sc-corto { max-width: 190px; }
+.vs2 #altro summary { display: flex; align-items: center; min-height: 44px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 #altro .sc-gruppo { margin-top: 14px; }
+.vs2 .sc-importa { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 8px; font-size: 15px; color: var(--testo-2); }
+.vs2 .sc-importa button { min-height: 44px; border: 0; background: none; color: var(--testo); font-size: 15px; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 #errore { padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); font-size: 15px; }
+.vs2 #errore:empty { margin-top: -26px; padding: 0; border: 0; }
+.vs2 .sc-salva { width: 100%; min-height: 56px; font-size: 17px; }

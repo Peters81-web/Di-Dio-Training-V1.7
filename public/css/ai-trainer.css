@@ -23,10 +23,6 @@
 }
 .vs2 .co-spunti button[aria-pressed="true"] { background: var(--testo); color: var(--scritta-scelta); }
 
-/* Sei attivita' non stanno in una riga: tre colonne, coi fili in mezzo. */
-.vs2 .co-attivita { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5px; background: var(--riga); }
-.vs2 .co-attivita button { background: var(--fondo); }
-.vs2 .co-attivita button + button { border-left: 0; }
 
 .vs2 .co-extra summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .vs2 .co-extra label { display: block; margin: 4px 0 10px; }
