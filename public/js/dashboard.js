@@ -68,6 +68,19 @@ document.addEventListener('DOMContentLoaded', async function() {
                           { label: 'Vai all\'Archivio', href: '/archivio' });
             }
 
+            // File condiviso da Android: il service worker l'ha messo da parte e
+            // ha portato qui. Fino a dicembre 2026 succedeva su /stats.
+            if (new URLSearchParams(location.search).get('shared') === '1') {
+                history.replaceState({}, '', '/dashboard');
+                if (window.openTcxImportFromShare) {
+                    window.openTcxImportFromShare(function () {
+                        loadDashboardData();
+                        showToast('Attività importata: la trovi in Archivio.', 'success', 8000,
+                                  { label: 'Vai all\'Archivio', href: '/archivio' });
+                    });
+                }
+            }
+
             console.log('Dashboard inizializzata con successo');
             
         } catch (error) {

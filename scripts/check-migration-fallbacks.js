@@ -40,7 +40,8 @@ const MIGRATION_COLUMNS = [
   'temperature', 'weather',           // 003
   'source',                           // 004
   'humidity',                         // 005
-  'hr_series'                         // 008
+  'hr_series',                        // 008
+  'garmin_zone_seconds'               // 010
 ];
 
 // ─── Tabelle introdotte dalle migrazioni ─────────────────────────────

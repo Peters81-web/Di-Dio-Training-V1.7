@@ -42,6 +42,7 @@
   --rosso:       #D03B35;  /* fondo dei pulsanti, testo bianco sopra */
   --rosso-testo: #C73A34;  /* testo rosso su fondo chiaro */
   --su-colore:   #FFFFFF;
+  --scritta-scelta: #FFFFFF;  /* sopra un fondo color testo */
   /* Intensita', da Z1 a Z5; "forza" e' la palestra, che non ha zone */
   --z1: #9DB2CC;  --z2: #4F7FB5;  --z3: #EBB184;  --z4: #E0705F;  --z5: #B8231F;
   --forza: #12294A;
@@ -64,6 +65,7 @@
    sagoma o un dato messi qui dentro si adattano da soli. */
 .vs2 .vs-notte {
   --testo:       #FFFFFF;
+  --scritta-scelta: #12294A;
   --testo-2:     #B4C6DD;
   --testo-3:     #B4C6DD;
   --riga:        #7C95B5;
@@ -162,6 +164,14 @@
 .vs2 .vs-scheda__quando { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-2); }
 .vs2 .vs-scheda .workout-title { font-size: 17px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
 .vs2 .vs-scheda__sotto { font-size: 13px; color: var(--testo-3); }
+/* ── Una scelta fra poche: ne vale una alla volta ──────────────── */
+.vs2 .vs-scelta { display: flex; border: 1.5px solid var(--riga); border-radius: var(--raggio); overflow: hidden; }
+.vs2 .vs-scelta button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border: 0; background: none; color: var(--testo-2); font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+.vs2 .vs-scelta button + button { border-left: 1.5px solid var(--riga); }
+.vs2 .vs-scelta button[aria-pressed="true"] { background: var(--testo); color: var(--scritta-scelta); }
+.vs2 .vs-scelta--piccola { flex: none; }
+.vs2 .vs-scelta--piccola button { padding: 0 11px; }
+
 /* ── Barra in basso ────────────────────────────────────────────── */
 .vs2.vs-con-barra { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 .vs2 .vs-barra {
