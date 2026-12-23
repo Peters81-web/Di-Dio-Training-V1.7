@@ -73,7 +73,7 @@ function checkTrue(name, cond, detail) {
     });
     return { pagina: d.scrollWidth, viewport: limite, fuori: fuori.slice(0, 4),
              giorni: document.querySelectorAll('.og-giorno').length,
-             schede: document.querySelectorAll('.og-scheda').length };
+             schede: document.querySelectorAll('.vs-scheda').length };
   };
 
   await Promise.all(LARGHEZZE.map(async w => {
@@ -85,6 +85,26 @@ function checkTrue(name, cond, detail) {
               m.giorni + ' giorni, ' + m.schede + ' schede ' + page.errori.join('; '));
     checkTrue(q + 'non scorre di lato', m.pagina <= m.viewport, 'pagina ' + m.pagina);
     checkTrue(q + 'niente sporge a destra', m.fuori.length === 0, m.fuori.join(', '));
+    await page.close();
+  }));
+
+  await Promise.all(LARGHEZZE.map(async w => {
+    const page = await Finto.apri(browser, porta, 'archivio.html',
+      { cambia: Finto.archivioPieno, pagina: { viewport: { width: w, height: 900 } } });
+    const q = 'Archivio a ' + w + 'px: ', m = await page.evaluate(misura);
+    checkTrue(q + 'si e disegnato', !page.errori.length &&
+      await page.evaluate(() => document.querySelectorAll('.ar-giorno').length) === 31, page.errori.join('; '));
+    checkTrue(q + 'non scorre di lato', m.pagina <= m.viewport, 'pagina ' + m.pagina);
+    checkTrue(q + 'niente sporge a destra', m.fuori.length === 0, m.fuori.join(', '));
+    // Il mese dal nome piu' lungo, e la finestra del giorno.
+    for (let i = 0; i < 3; i++) await page.click('#arcPrev');
+    const t = await page.evaluate(() => { const r = document.createRange();
+      r.selectNodeContents(document.getElementById('arcMonthLabel')); return r.getBoundingClientRect().right; });
+    checkTrue(q + '"Settembre" sta sulla riga', t <= w, Math.round(t) + 'px');
+    await page.click('#arcToday');
+    await page.evaluate(() => window.arcOpenDay('2026-12-09'));
+    const d = await page.evaluate(() => { const c = document.querySelector('#arcDetailCard .modal-content'); return c.scrollWidth - c.clientWidth; });
+    checkTrue(q + 'il giorno non scorre di lato', d <= 0, d + 'px di troppo');
     await page.close();
   }));
 

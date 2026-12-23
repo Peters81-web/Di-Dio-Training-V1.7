@@ -86,7 +86,7 @@ check('dopo la gara la riga sparisce', O.garaAParole(O.gara(gare, '2027-02-15'))
     ['Soglia 3 × 6′', 'Mercoledì 23 dicembre', 'Mezza Maratona di Oristano fra 53 giorni']);
   check('la sagoma ha tutti i blocchi', await p.locator('#todayBody .vs-sagoma__b').count(), 14);
   check('la seduta di oggi non e ripetuta sotto', await p.locator('#workout-list [data-id="a23"]').count(), 0);
-  check('la prima da fare e domani', await testo(p, '#workout-list .og-scheda__quando'), 'Domani');
+  check('la prima da fare e domani', await testo(p, '#workout-list .vs-scheda__quando'), 'Domani');
   check('variabilita e sonno in cima', await p.locator('#metricheOggi .dm-chip').count() >= 3, true);
   check('la firma c e', /Realizzato da Di Dio Pietro/.test(await testo(p, '.vs-firma')), true);
   await p.evaluate(() => window.scrollTo(0, document.body.scrollHeight));

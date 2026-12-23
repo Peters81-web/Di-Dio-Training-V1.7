@@ -2,147 +2,134 @@
 <html lang="it">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
     <title>Archivio - Vortex Stride</title>
     <link rel="preconnect" href="https://cdnjs.cloudflare.com" crossorigin>
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="/css/styles.css">
-    <link rel="stylesheet" href="/css/app-nav.css">
-    <link rel="stylesheet" href="/css/archivio.css">
-    <link rel="stylesheet" href="/css/hr-zones.css">
-    <!-- Leaflet per la mappa dei percorsi. Versione pinnata; cdnjs è già
-         consentito dalla CSP, e i tile OpenStreetMap passano da img-src https: -->
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <!-- Icone per le finestre di conferma; Leaflet per i percorsi. cdnjs è
+         già consentito dalla CSP, i tile passano da img-src https: -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-    <script src="/js/app-nav.js" defer></script>
-    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-    <script src="/js/supabase-config.js"></script>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/hr-zones.css">
+    <link rel="stylesheet" href="/css/archivio.css">
     <link rel="manifest" href="/manifest.json">
-    <meta name="theme-color" content="#4361ee">
+    <meta name="theme-color" content="#12294A">
 </head>
-<body>
-<a class="skip-link" href="#mainContent">Salta al contenuto principale</a>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
 
-<!-- NAVBAR -->
-<nav class="app-nav">
-    <div class="app-nav-inner">
-        <a href="/dashboard" class="app-nav-brand">
-            <i class="fas fa-box-archive"></i>
-            <span>Archivio</span>
-        </a>
-        <button class="app-nav-toggle" id="appNavToggle" aria-controls="appNavMenu" aria-expanded="false" aria-label="Apri menu">
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-            <span class="app-nav-toggle-line"></span>
-        </button>
-        <div class="app-nav-menu" id="appNavMenu">
-            <a href="/dashboard" class="app-nav-link"><i class="fas fa-home"></i><span>Dashboard</span></a>
-            <a href="/stats" class="app-nav-link"><i class="fas fa-chart-line"></i><span>Statistiche</span></a>
-            <a href="/ai-trainer" class="app-nav-link"><i class="fas fa-robot"></i><span>AI Trainer</span></a>
-            <button id="logoutBtn" class="app-nav-link app-nav-link--danger"><i class="fas fa-sign-out-alt"></i><span>Logout</span></button>
+<main id="mainContent">
+
+    <!-- ── Il mese ─────────────────────────────────────────────── -->
+    <section class="vs-notte" aria-label="Mese">
+        <div class="vs-pagina vs-fascia ar-mese">
+            <div class="vs-testata">
+                <div class="vs-testata__dove">
+                    <svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg>
+                    <div>
+                        <div class="ar-dove">Archivio <span id="arcAnno"></span></div>
+                        <button type="button" class="ar-corrente" id="arcToday" hidden>Torna al mese corrente</button>
+                    </div>
+                </div>
+                <div class="ar-frecce">
+                    <button type="button" id="arcPrev" aria-label="Mese precedente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button>
+                    <button type="button" id="arcNext" aria-label="Mese successivo"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button>
+                </div>
+            </div>
+            <h1 class="vs-titolo ar-titolo" id="arcMonthLabel" aria-live="polite">Archivio</h1>
+            <div id="arcMonthSummary"></div>
         </div>
+    </section>
+
+    <div class="vs-pagina ar-corpo">
+        <!-- ── Il calendario: ogni giorno con la sua sagoma ────── -->
+        <section aria-label="Calendario">
+            <div class="ar-settimana" aria-hidden="true"><span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span></div>
+            <div class="ar-griglia" id="arcGrid"><p class="ar-attesa vs-nota">Leggo gli allenamenti…</p></div>
+            <p class="vs-nota ar-legenda">Più è largo più dura, più è alto più è intenso. <span class="ar-tratto"></span> riposo <span class="ar-tratto ar-tratto--saltato"></span> saltato</p>
+        </section>
+
+        <!-- Compare solo se manca qualcosa. -->
+        <section class="ar-recupero" id="arcRecupero" hidden>
+            <p class="vs-testo" aria-live="polite"></p>
+            <button type="button" class="vs-btn vs-btn--navy" id="arcRecuperaBtn">Recupera da Garmin</button>
+        </section>
+
+        <!-- ── Le sedute, una per riga ──────────────────────────── -->
+        <section class="vs-pila">
+            <h2 class="vs-sezione">Le sedute del mese</h2>
+            <div class="vs-schede" id="arcElenco"></div>
+        </section>
     </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
 </nav>
 
-<main id="mainContent" class="arc-page">
-
-    <div class="arc-header">
-        <h1><i class="fas fa-box-archive"></i> Archivio Allenamenti</h1>
-        <p>Naviga tra i mesi e clicca un giorno per vedere cosa hai fatto.</p>
-    </div>
-
-    <!-- KPI mese corrente -->
-    <div class="arc-month-summary" id="arcMonthSummary"></div>
-
-    <!-- Calendario -->
-    <div class="arc-calendar-card">
-        <div class="arc-cal-nav">
-            <button class="arc-cal-arrow" id="arcPrev" aria-label="Mese precedente"><i class="fas fa-chevron-left"></i></button>
-            <div class="arc-cal-title" id="arcMonthLabel">—</div>
-            <button class="arc-cal-arrow" id="arcNext" aria-label="Mese successivo"><i class="fas fa-chevron-right"></i></button>
-        </div>
-        <button class="arc-today-btn" id="arcToday"><i class="fas fa-calendar-day"></i> Oggi</button>
-
-        <div class="arc-weekdays">
-            <span>Lun</span><span>Mar</span><span>Mer</span><span>Gio</span><span>Ven</span><span>Sab</span><span>Dom</span>
-        </div>
-        <div class="arc-grid" id="arcGrid">
-            <div class="arc-loading"><i class="fas fa-spinner fa-spin"></i> Caricamento...</div>
-        </div>
-
-        <div class="arc-legend">
-            <span class="arc-legend-item"><span class="arc-dot arc-dot--done"></span> Giorno con allenamenti</span>
-            <span class="arc-legend-item"><span class="arc-dot arc-dot--today"></span> Oggi</span>
-        </div>
-    </div>
-
-    <!-- Dettaglio giorno selezionato -->
-    <div class="arc-detail-card" id="arcDetailCard" style="display:none;">
-        <div class="arc-detail-header">
-            <h2 id="arcDetailDate">—</h2>
-            <button class="arc-detail-close" id="arcDetailClose" aria-label="Chiudi"><i class="fas fa-times"></i></button>
+<!-- Il giorno scelto -->
+<div class="modal" id="arcDetailCard">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="arcDetailDate">
+        <div class="modal-header">
+            <h2 id="arcDetailDate"></h2>
+            <button type="button" class="modal-close" id="arcDetailClose" aria-label="Chiudi"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
         <div id="arcDetailBody"></div>
     </div>
+</div>
 
-</main>
-
-<!-- Modal modifica completamento (riusa pattern .ecm- di /stats) -->
-<div id="editCompletionModal" class="ecm-modal" role="dialog" aria-modal="true" aria-labelledby="ecmTitle">
-    <div class="ecm-backdrop" onclick="arcCloseEditModal()"></div>
-    <div class="ecm-dialog">
-        <div class="ecm-header">
-            <div class="ecm-header-title">
-                <i class="fas fa-pen-to-square"></i>
-                <div>
-                    <div class="ecm-header-sub">Modifica completamento</div>
-                    <h3 id="ecmTitle">—</h3>
-                </div>
-            </div>
-            <button class="ecm-close" onclick="arcCloseEditModal()" aria-label="Chiudi"><i class="fas fa-times"></i></button>
+<!-- Modifica di un completamento. DOPO il giorno: si apre da lì, e a
+     parità di livello sta sopra chi viene dopo. -->
+<div class="modal" id="editCompletionModal">
+    <div class="modal-content" role="dialog" aria-modal="true" aria-labelledby="ecmTitle">
+        <div class="modal-header">
+            <h2 id="ecmTitle"></h2>
+            <button type="button" class="modal-close" onclick="arcCloseEditModal()" aria-label="Chiudi"><i class="fas fa-times" aria-hidden="true"></i></button>
         </div>
-        <div class="ecm-body">
-            <div class="ecm-form-row">
-                <div class="ecm-field">
-                    <label for="ecmDate">Data e ora svolgimento *</label>
-                    <input type="datetime-local" id="ecmDate" required>
+        <form id="ecmForm">
+                <div class="form-group">
+                    <label for="ecmDate">Data e ora</label>
+                    <input type="datetime-local" id="ecmDate" class="form-control" required>
                 </div>
-                <div class="ecm-field">
-                    <label for="ecmDuration">Durata effettiva (min) *</label>
-                    <input type="number" id="ecmDuration" min="1" max="600" step="1" placeholder="Es. 45" required>
+            <div class="form-row">
+                <div class="form-group">
+                    <label for="ecmDuration">Durata (minuti)</label>
+                    <input type="number" id="ecmDuration" class="form-control" min="1" max="600" step="1" placeholder="Es. 45" required>
                 </div>
-            </div>
-            <div class="ecm-form-row">
-                <div class="ecm-field">
-                    <label for="ecmCalories">Calorie bruciate</label>
-                    <input type="number" id="ecmCalories" min="0" max="5000" step="1" placeholder="Es. 300">
-                </div>
-                <div class="ecm-field">
+                <div class="form-group">
                     <label for="ecmDistance">Distanza (km)</label>
-                    <input type="number" id="ecmDistance" min="0" max="500" step="0.1" placeholder="Es. 5.2">
+                    <input type="number" id="ecmDistance" class="form-control" min="0" max="500" step="0.01" placeholder="Es. 5.2">
                 </div>
             </div>
-            <div class="ecm-form-row">
-                <div class="ecm-field">
+            <div class="form-row">
+                <div class="form-group">
                     <label for="ecmHeartRate">FC media (bpm)</label>
-                    <input type="number" id="ecmHeartRate" min="30" max="240" step="1" placeholder="Es. 145">
+                    <input type="number" id="ecmHeartRate" class="form-control" min="30" max="240" step="1" placeholder="Es. 145">
                 </div>
-                <div class="ecm-field">
-                    <label for="ecmNotes">Note</label>
-                    <input type="text" id="ecmNotes" placeholder="Es. ottima forma">
+                <div class="form-group">
+                    <label for="ecmCalories">Calorie</label>
+                    <input type="number" id="ecmCalories" class="form-control" min="0" max="5000" step="1" placeholder="Es. 300">
                 </div>
             </div>
-            <!-- Meteo: unico punto in cui si possono aggiungere a un'attività
-                 GIÀ importata. I campi nel modal "Completa allenamento" non
-                 servono, perché un import è già completato e quel modal non
-                 lo si apre mai. -->
-            <div class="ecm-form-row">
-                <div class="ecm-field">
+            <!-- Meteo: unico punto in cui si può aggiungere a un'attività
+                 GIÀ importata, che non passa mai da "Completa a mano". -->
+            <div class="form-row">
+                <div class="form-group">
                     <label for="ecmTemperature">Temperatura (°C)</label>
-                    <input type="number" id="ecmTemperature" min="-60" max="60" step="0.1" placeholder="Es. 18">
+                    <input type="number" id="ecmTemperature" class="form-control" min="-60" max="60" step="0.1" placeholder="Es. 18">
                 </div>
-                <div class="ecm-field">
+                <div class="form-group">
                     <label for="ecmWeather">Condizioni</label>
-                    <select id="ecmWeather">
+                    <select id="ecmWeather" class="form-control">
                         <option value="">Non indicate</option>
                         <option value="sereno">Sereno</option>
                         <option value="nuvoloso">Nuvoloso</option>
@@ -154,22 +141,30 @@
                     </select>
                 </div>
             </div>
-        </div>
-        <div class="ecm-footer">
-            <button class="ecm-btn ecm-btn--secondary" onclick="arcCloseEditModal()">Annulla</button>
-            <button class="ecm-btn ecm-btn--primary" id="ecmSaveBtn" onclick="arcSaveEditCompletion()">
-                <i class="fas fa-save"></i> Salva modifiche
-            </button>
-        </div>
+            <div class="form-group">
+                <label for="ecmNotes">Note</label>
+                <textarea id="ecmNotes" class="form-control" rows="4" placeholder="Come è andata, sensazioni, ritmi"></textarea>
+            </div>
+            <div class="modal-actions">
+                <button type="button" class="btn btn-secondary" onclick="arcCloseEditModal()">Annulla</button>
+                <button type="submit" class="btn btn-primary" id="ecmSaveBtn">Salva modifiche</button>
+            </div>
+        </form>
     </div>
 </div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
 <script src="/js/utils.js"></script>
 <!-- Leaflet e route-map.js PRIMA di archivio.js: quest'ultimo chiama
      window.routeMapRenderAll appena disegna il dettaglio del giorno -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script src="/js/route-map.js"></script>
 <script src="/js/hr-model.js"></script>
+<!-- plan-days.js PRIMA di oggi.js, che ne usa la pulizia dei titoli -->
+<script src="/js/plan-days.js"></script>
+<script src="/js/sagoma.js"></script>
+<script src="/js/oggi.js"></script>
 <script src="/js/archivio.js"></script>
 
 </body>

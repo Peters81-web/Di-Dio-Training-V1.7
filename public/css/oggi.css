@@ -5,9 +5,6 @@
 /* ── Testata scura ─────────────────────────────────────────────── */
 .vs2 .og-eroe, .vs2 .og-oggi { display: flex; flex-direction: column; gap: 20px; }
 .vs2 .og-eroe { padding-top: calc(18px + env(safe-area-inset-top)); }
-.vs2 .og-testata, .vs2 .og-capo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.vs2 .og-testata__dove { display: flex; align-items: center; gap: 12px; }
-.vs2 .og-segno { flex: none; width: 34px; height: 18px; fill: var(--rosso-testo); }
 .vs2 .og-data { font-size: 15px; font-weight: 650; }
 .vs2 .og-gara { font-size: 13px; color: var(--testo-2); }
 
@@ -84,17 +81,7 @@
 .vs2 #weekly-stats .vs-dati { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; }
 .vs2 #weekly-stats dd { font-size: 21px; }
 
-/* ── Schede da fare ────────────────────────────────────────────── */
-.vs2 .og-schede { display: flex; flex-direction: column; }
-.vs2 .og-scheda {
-  display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 16px; align-items: center;
-  width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--riga);
-  background: none; color: var(--testo); font: inherit; text-align: left; cursor: pointer;
-}
-.vs2 .og-scheda__testo { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.vs2 .og-scheda__quando { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-2); }
-.vs2 .og-scheda .workout-title { font-size: 17px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
-.vs2 .og-scheda__sotto { font-size: 13px; color: var(--testo-3); }
+/* ── Schede da fare: le righe stanno in vs2.css ─────────────────── */
 .vs2 .overdue-badge { color: var(--rosso-testo); font-weight: 650; }
 
 .vs2 .og-filtri { display: flex; flex-wrap: wrap; gap: 8px; }
@@ -122,7 +109,7 @@
 .vs2 .og-piega__breve { margin-left: auto; font-size: 14px; color: var(--testo-2); text-align: right; }
 .vs2 .og-piega__dentro { padding: 4px 0 24px; font-size: 14px; color: var(--testo-2); }
 .vs2 .og-piega--elenco > summary { font-weight: 650; }
-.vs2 .og-piega--elenco .og-scheda:last-child { border-bottom: 0; }
+.vs2 .og-piega--elenco .vs-scheda:last-child { border-bottom: 0; }
 
 /* ── Recupero muscolare (markup di fase3-features.js) ──────────── */
 .vs2 .recovery-estimate-banner { margin-bottom: 14px; }

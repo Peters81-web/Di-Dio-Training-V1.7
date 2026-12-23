@@ -146,6 +146,22 @@
 .vs2 .vs-sagoma--battiti { gap: 1.5px; }
 .vs2 .vs-sagoma--battiti .vs-sagoma__b { height: var(--h); border-radius: 0; }
 
+/* ── Testata della pagina e capo di una sezione ────────────────── */
+.vs2 .vs-testata, .vs2 .vs-capo { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.vs2 .vs-testata__dove { display: flex; align-items: center; gap: 12px; }
+.vs2 .vs-segno { flex: none; width: 34px; height: 18px; fill: var(--rosso-testo); }
+
+/* ── Righe di allenamenti: forma, giorno, titolo, dettagli ─────── */
+.vs2 .vs-schede { display: flex; flex-direction: column; }
+.vs2 .vs-scheda {
+  display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 16px; align-items: center;
+  width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--riga);
+  background: none; color: var(--testo); font: inherit; text-align: left; cursor: pointer;
+}
+.vs2 .vs-scheda__testo { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.vs2 .vs-scheda__quando { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--testo-2); }
+.vs2 .vs-scheda .workout-title { font-size: 17px; line-height: 1.25; font-weight: 700; overflow-wrap: anywhere; }
+.vs2 .vs-scheda__sotto { font-size: 13px; color: var(--testo-3); }
 /* ── Barra in basso ────────────────────────────────────────────── */
 .vs2.vs-con-barra { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
 .vs2 .vs-barra {

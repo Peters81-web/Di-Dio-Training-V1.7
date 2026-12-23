@@ -1,76 +1,26 @@
-/* =============================================
-   TEMPO IN ZONA — riquadro condiviso
-   Stava in dashboard-enhanced.css, ma da quando le schede completate
-   lasciano la dashboard e si consultano dall'Archivio, il riquadro serve
-   in due pagine. Il markup lo genera hr-model.js: se questi stili non
-   fossero caricati, l'Archivio mostrerebbe le zone come testo nudo.
-   ============================================= */
+/* ==================================================================
+   hr-zones.css — "Tempo in zona", condiviso fra Oggi e Archivio
 
-.hrz-block {
-    margin-top: 1.25rem;
-    padding-top: 1rem;
-    border-top: 1px solid #e5e7eb;
-}
-.hrz-head {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: .75rem;
-    margin-bottom: .75rem;
-    flex-wrap: wrap;
-}
-.hrz-head h4 {
-    margin: 0;
-    font-size: .95rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-}
-.hrz-head h4 i { color: #ef4444; font-size: .85rem; }
-.hrz-load {
-    font-size: .75rem;
-    font-weight: 700;
-    color: #4361ee;
-    background: #eef2ff;
-    border-radius: 6px;
-    padding: .2rem .5rem;
-    cursor: help;
-}
-.hrz-row {
-    display: grid;
-    grid-template-columns: 2rem 4.4rem 1fr 3.2rem 2.4rem;
-    align-items: center;
-    gap: .5rem;
-    padding: .22rem 0;
-    font-size: .78rem;
-}
-.hrz-tag {
-    color: #fff;
-    font-weight: 700;
-    font-size: .68rem;
-    text-align: center;
-    border-radius: 4px;
-    padding: .12rem 0;
-}
-.hrz-name { color: #6b7280; }
-.hrz-bar {
-    background: #f3f4f6;
-    border-radius: 4px;
-    height: .5rem;
-    overflow: hidden;
-}
-.hrz-fill { display: block; height: 100%; border-radius: 4px; }
-.hrz-time { color: #1a1a2e; font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; }
-.hrz-pct  { color: #9ca3af; text-align: right; font-variant-numeric: tabular-nums; }
-.hrz-note {
-    font-size: .72rem;
-    color: #9ca3af;
-    line-height: 1.45;
-    margin: .6rem 0 0;
-}
-
-@media (max-width: 480px) {
-    .hrz-row { grid-template-columns: 1.8rem 3.6rem 1fr 2.9rem 2.2rem; font-size: .73rem; gap: .35rem; }
-}
+   Il markup lo genera hr-model.js. I colori sono quelli della sagoma,
+   cosi' lo stesso rosso vuol dire la stessa zona in tutta la pagina.
+   ================================================================== */
+.vs2 .hrz-block { margin: 22px 0 0; padding: 18px 0 0; border-top: 1px solid var(--riga); }
+.vs2 .hrz-head { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin-bottom: 8px; }
+.vs2 .hrz-head h4 { font-size: 17px; font-weight: 750; color: var(--testo); }
+.vs2 .hrz-head h4 i { display: none; }
+.vs2 .hrz-load { font-size: 14px; font-weight: 650; color: var(--testo-2); }
+.vs2 .hrz-row { display: grid; grid-template-columns: 24px 76px minmax(0, 1fr) 62px 36px; align-items: center; gap: 10px; padding: 6px 0; font-size: 14px; }
+.vs2 .hrz-tag { font-weight: 750; color: var(--testo); }
+.vs2 .hrz-name { line-height: 1.2; color: var(--testo-2); }
+.vs2 .hrz-da { display: block; font-size: 13px; color: var(--testo-3); }
+.vs2 .hrz-bar { height: 12px; margin-right: 2px; background: var(--riga); transform: skewX(var(--scia)); overflow: hidden; }
+.vs2 .hrz-fill { display: block; height: 100%; }
+.vs2 .hrz-fill[data-z="1"] { background: var(--z1); }
+.vs2 .hrz-fill[data-z="2"] { background: var(--z2); }
+.vs2 .hrz-fill[data-z="3"] { background: var(--z3); }
+.vs2 .hrz-fill[data-z="4"] { background: var(--z4); }
+.vs2 .hrz-fill[data-z="5"] { background: var(--z5); }
+.vs2 :is(.hrz-time, .hrz-pct) { text-align: right; font-variant-numeric: tabular-nums; }
+.vs2 .hrz-time { font-weight: 650; color: var(--testo); }
+.vs2 .hrz-pct { color: var(--testo-3); }
+.vs2 .hrz-note { margin-top: 8px; font-size: 13px; color: var(--testo-3); }

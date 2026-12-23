@@ -1,415 +1,50 @@
-/* =============================================================
- * Archivio Allenamenti — calendario mensile + dettaglio giorno
- * ============================================================= */
+/* ==================================================================
+   archivio.css — la pagina Archivio. I pezzi comuni stanno in vs2.css.
+   ================================================================== */
+.vs2 .ar-mese { display: flex; flex-direction: column; gap: 18px; padding-top: calc(18px + env(safe-area-inset-top)); }
+.vs2 .ar-dove { font-size: 15px; font-weight: 650; }
+.vs2 .ar-corrente { min-height: 24px; border: 0; background: none; color: var(--testo-2); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .ar-frecce { display: flex; gap: 4px; margin-right: -10px; }
+.vs2 .ar-frecce button { display: grid; place-items: center; width: 44px; height: 44px; border: 0; background: none; color: var(--testo); cursor: pointer; }
+.vs2 .ar-frecce svg { width: 26px; height: 26px; }
+/* "Settembre" deve stare su una riga anche a 320px. */
+.vs2 .ar-titolo { font-size: clamp(38px, 14vw, 66px); white-space: nowrap; }
+.vs2 #arcMonthSummary { display: flex; flex-direction: column; gap: 14px; min-height: 84px; }
+.vs2 #arcMonthSummary .vs-dati { display: grid; grid-template-columns: repeat(4, auto); justify-content: space-between; gap: 10px; max-width: 420px; }
+.vs2 #arcMonthSummary dd { font-size: clamp(20px, 6.2vw, 25px); }
 
-.arc-page {
-  max-width: 920px;
-  margin: 0 auto;
-  padding: 28px 16px 56px;
-}
+.vs2 .ar-corpo { display: flex; flex-direction: column; gap: 32px; padding: 22px var(--bordo) 0; }
 
-/* ── Header ─────────────────────────────────────────────── */
-.arc-header { margin-bottom: 20px; }
-.arc-header h1 {
-  font-size: 1.7rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin: 0 0 4px 0;
-  display: flex;
-  align-items: center;
-  gap: 10px;
+/* ── Calendario ────────────────────────────────────────────────── */
+.vs2 .ar-settimana, .vs2 .ar-griglia { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px 6px; }
+.vs2 .ar-settimana { margin-bottom: 6px; font-size: 13px; text-align: center; color: var(--testo-3); }
+.vs2 .ar-attesa { grid-column: 1 / -1; padding: 40px 0; text-align: center; }
+.vs2 .ar-giorno {
+  display: flex; flex-direction: column; justify-content: space-between; min-width: 0; height: 66px; padding: 4px 0 7px;
+  border: 0; border-bottom: 1px solid var(--riga); background: none; color: var(--testo-3); font-size: 14px; line-height: 1.4; text-align: center;
 }
-.arc-header h1 i { color: #4361ee; }
-.arc-header p { color: #6c757d; font-size: 0.95rem; margin: 0; }
+.vs2 button.ar-giorno { color: var(--testo); font-weight: 650; cursor: pointer; }
+.vs2 .ar-giorno__n { align-self: center; min-width: 28px; padding: 1px 4px; border-radius: 5px; }
+.vs2 .ar-giorno--oggi .ar-giorno__n { background: var(--navy); color: var(--su-colore); font-weight: 700; }
+/* La larghezza e' il tempo: 75 minuti riempiono la casella. */
+.vs2 .ar-giorno__forma { display: block; width: var(--largo, 60%); margin: 0 auto; }
+.vs2 .ar-giorno .vs-sagoma { --alta: 32px; gap: 1px; }
+.vs2 .ar-giorno--saltato .vs-sagoma__b { background: var(--rosso); }
+.vs2 .ar-legenda { margin-top: 12px; }
+.vs2 .ar-tratto { display: inline-block; width: 18px; height: 3px; margin: 0 2px 3px 6px; background: var(--z1); transform: skewX(var(--scia)); }
+.vs2 .ar-tratto--saltato { background: var(--rosso); }
+@media (min-width: 600px) { .vs2 .ar-giorno { height: 92px; } .vs2 .ar-giorno .vs-sagoma { --alta: 52px; } }
 
-/* ── Riepilogo mese ─────────────────────────────────────── */
-.arc-month-summary {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
-  gap: 12px;
-  margin-bottom: 20px;
-}
-.arc-kpi {
-  background: #fff;
-  border-radius: 14px;
-  padding: 16px 18px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-  display: flex;
-  align-items: center;
-  gap: 12px;
-}
-.arc-kpi-icon {
-  width: 42px; height: 42px;
-  border-radius: 11px;
-  display: flex; align-items: center; justify-content: center;
-  font-size: 1.1rem;
-  flex-shrink: 0;
-}
-.arc-kpi-icon.blue   { background: #e8eaff; color: #4361ee; }
-.arc-kpi-icon.green  { background: #e6f9f0; color: #28a745; }
-.arc-kpi-icon.orange { background: #fff3e0; color: #f57c00; }
-.arc-kpi-val { font-size: 1.35rem; font-weight: 800; color: #1a1a2e; line-height: 1; }
-.arc-kpi-lbl { font-size: 0.74rem; color: #6c757d; margin-top: 3px; }
+/* ── Battito e mappe mancanti ──────────────────────────────────── */
+.vs2 .ar-recupero { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 16px; padding: 16px 0; border-block: 1px solid var(--riga); }
+.vs2 .ar-recupero[hidden] { display: none; }
+.vs2 .ar-recupero p { flex: 1 1 200px; }
 
-/* ── Card calendario ────────────────────────────────────── */
-.arc-calendar-card {
-  background: #fff;
-  border-radius: 16px;
-  padding: 20px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-  position: relative;
-}
-.arc-cal-nav {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 18px;
-  margin-bottom: 6px;
-}
-.arc-cal-title {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  min-width: 180px;
-  text-align: center;
-  text-transform: capitalize;
-}
-.arc-cal-arrow {
-  width: 40px; height: 40px;
-  border-radius: 10px;
-  border: 1.5px solid #e5e7eb;
-  background: #fff;
-  color: #4361ee;
-  cursor: pointer;
-  font-size: 1rem;
-  transition: background .15s, border-color .15s, transform .12s;
-}
-.arc-cal-arrow:hover { background: #eef1ff; border-color: #c7d0ff; }
-.arc-cal-arrow:active { transform: scale(0.94); }
-
-.arc-today-btn {
-  display: block;
-  margin: 0 auto 16px;
-  padding: 6px 14px;
-  border: none;
-  border-radius: 20px;
-  background: #eef1ff;
-  color: #4361ee;
-  font-size: 0.8rem;
-  font-weight: 600;
-  cursor: pointer;
-  transition: background .15s;
-}
-.arc-today-btn:hover { background: #dde3ff; }
-
-/* ── Griglia ────────────────────────────────────────────── */
-.arc-weekdays {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-  margin-bottom: 8px;
-}
-.arc-weekdays span {
-  text-align: center;
-  font-size: 0.72rem;
-  font-weight: 700;
-  color: #9ca3af;
-  text-transform: uppercase;
-  letter-spacing: 0.03em;
-}
-.arc-grid {
-  display: grid;
-  grid-template-columns: repeat(7, 1fr);
-  gap: 6px;
-}
-.arc-loading {
-  grid-column: 1 / -1;
-  text-align: center;
-  padding: 30px;
-  color: #9ca3af;
-}
-.arc-loading i { margin-right: 8px; }
-
-.arc-day {
-  aspect-ratio: 1 / 1;
-  border-radius: 10px;
-  border: 1.5px solid #eef0f4;
-  background: #fafbfc;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  cursor: default;
-  position: relative;
-  transition: transform .12s, box-shadow .15s, border-color .15s;
-  padding: 2px;
-}
-.arc-day--empty {
-  border: none;
-  background: transparent;
-}
-.arc-day--other {
-  opacity: 0.35;
-}
-.arc-day-num {
-  font-size: 0.95rem;
-  font-weight: 600;
-  color: #374151;
-}
-.arc-day--today {
-  border-color: #4361ee;
-  background: #eef1ff;
-}
-.arc-day--today .arc-day-num { color: #4361ee; font-weight: 800; }
-
-/* Giorno con allenamenti → cliccabile */
-.arc-day--done {
-  border-color: #16a34a;
-  background: #dcfce7;
-  cursor: pointer;
-}
-.arc-day--done:hover {
-  transform: translateY(-2px);
-  box-shadow: 0 6px 16px rgba(22,163,74,0.22);
-}
-.arc-day--done.arc-day--today {
-  border-color: #4361ee;
-  background: linear-gradient(135deg, #dcfce7 0%, #eef1ff 100%);
-}
-.arc-day-kcal {
-  font-size: 0.62rem;
-  font-weight: 700;
-  color: #15803d;
-  line-height: 1;
-}
-.arc-day-count {
-  position: absolute;
-  top: 4px;
-  right: 4px;
-  min-width: 16px; height: 16px;
-  border-radius: 8px;
-  background: #16a34a;
-  color: #fff;
-  font-size: 0.6rem;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0 4px;
-}
-.arc-day--selected {
-  outline: 3px solid rgba(67,97,238,0.45);
-  outline-offset: 1px;
-}
-
-/* ── Legenda ────────────────────────────────────────────── */
-.arc-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 16px;
-  justify-content: center;
-  margin-top: 16px;
-  padding-top: 14px;
-  border-top: 1px solid #f0f0f0;
-}
-.arc-legend-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 0.76rem;
-  color: #6b7280;
-}
-.arc-dot { width: 12px; height: 12px; border-radius: 4px; display: inline-block; }
-.arc-dot--done  { background: #dcfce7; border: 1.5px solid #16a34a; }
-.arc-dot--today { background: #eef1ff; border: 1.5px solid #4361ee; }
-
-/* ── Card dettaglio giorno ──────────────────────────────── */
-.arc-detail-card {
-  background: #fff;
-  border-radius: 16px;
-  padding: 20px 22px;
-  box-shadow: 0 2px 12px rgba(0,0,0,0.07);
-  margin-top: 20px;
-  animation: arcSlide .25s ease-out;
-}
-@keyframes arcSlide { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-.arc-detail-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  margin-bottom: 14px;
-}
-.arc-detail-header h2 {
-  font-size: 1.15rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  margin: 0;
-  text-transform: capitalize;
-}
-.arc-detail-close {
-  width: 32px; height: 32px;
-  border-radius: 8px;
-  border: none;
-  background: #f3f4f6;
-  color: #6b7280;
-  cursor: pointer;
-  transition: background .15s;
-}
-.arc-detail-close:hover { background: #e5e7eb; }
-
-/* Singolo allenamento nel dettaglio */
-.arc-entry {
-  border: 1.5px solid #eef0f4;
-  border-radius: 12px;
-  padding: 14px 16px;
-  margin-bottom: 10px;
-}
-.arc-entry:last-child { margin-bottom: 0; }
-.arc-entry-top {
-  display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: 12px;
-  margin-bottom: 10px;
-}
-.arc-entry-name {
-  font-size: 1rem;
-  font-weight: 700;
-  color: #1a1a2e;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-.arc-entry-name i { color: #4361ee; }
-.arc-entry-time { font-size: 0.78rem; color: #9ca3af; margin-top: 2px; }
-.arc-entry-actions { display: flex; gap: 6px; flex-shrink: 0; }
-.arc-act {
-  width: 32px; height: 32px;
-  border: none;
-  border-radius: 8px;
-  background: transparent;
-  color: #6b7280;
-  cursor: pointer;
-  font-size: 0.85rem;
-  transition: background .15s, color .15s, transform .12s;
-}
-.arc-act:hover { transform: translateY(-1px); }
-.arc-act--edit:hover   { background: #eef1ff; color: #4361ee; }
-.arc-act--cancel:hover { background: #fee2e2; color: #dc2626; }
-
-.arc-entry-metrics {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-.arc-metric {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  background: #f7f8fa;
-  border-radius: 8px;
-  font-size: 0.8rem;
-  color: #374151;
-}
-.arc-metric i { color: #9ca3af; font-size: 0.78rem; }
-.arc-metric strong { font-weight: 700; color: #1a1a2e; }
-.arc-entry-note {
-  margin-top: 10px;
-  padding: 8px 12px;
-  background: #fffbeb;
-  border-left: 3px solid #f59e0b;
-  border-radius: 6px;
-  font-size: 0.82rem;
-  color: #78550c;
-  font-style: italic;
-}
-
-/* ── Empty state ────────────────────────────────────────── */
-.arc-empty {
-  text-align: center;
-  padding: 30px 20px;
-  color: #9ca3af;
-}
-.arc-empty i { font-size: 2rem; margin-bottom: 10px; display: block; }
-
-/* ── Responsive ─────────────────────────────────────────── */
-@media (max-width: 560px) {
-  .arc-day-num  { font-size: 0.82rem; }
-  .arc-day-kcal { font-size: 0.55rem; }
-  .arc-cal-title { min-width: 130px; font-size: 1rem; }
-  .arc-entry-top { flex-direction: column; }
-  .arc-entry-actions { align-self: flex-end; }
-}
-
-/* =============================================================
- * MODAL modifica (.ecm-) — duplicato isolato da stats.html.
- * TODO futuro: estrarre in completion-actions condiviso.
- * ============================================================= */
-.ecm-modal {
-  position: fixed; inset: 0; z-index: 1000;
-  display: none; align-items: flex-start; justify-content: center;
-  padding: 20px; overflow-y: auto;
-}
-.ecm-modal.is-open { display: flex; animation: ecmFadeIn .18s ease-out; }
-.ecm-backdrop {
-  position: absolute; inset: 0;
-  background: rgba(15,23,42,0.55);
-  backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px);
-}
-.ecm-dialog {
-  position: relative; width: 100%; max-width: 560px;
-  background: #fff; border-radius: 16px;
-  box-shadow: 0 24px 60px rgba(15,23,42,0.35);
-  margin: auto; overflow: hidden;
-  animation: ecmSlideIn .25s cubic-bezier(0.16,1,0.3,1);
-}
-@keyframes ecmFadeIn  { from { opacity: 0; } to { opacity: 1; } }
-@keyframes ecmSlideIn { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
-.ecm-header {
-  display: flex; align-items: flex-start; justify-content: space-between;
-  padding: 18px 22px;
-  background: linear-gradient(135deg, #4361ee 0%, #7c3aed 100%);
-  color: #fff;
-}
-.ecm-header-title { display: flex; align-items: center; gap: 12px; }
-.ecm-header-title > i {
-  width: 38px; height: 38px; border-radius: 10px;
-  background: rgba(255,255,255,0.15);
-  display: inline-flex; align-items: center; justify-content: center;
-}
-.ecm-header-sub { font-size: .72rem; text-transform: uppercase; letter-spacing: .08em; opacity: .85; font-weight: 600; }
-.ecm-header h3 { margin: 2px 0 0 0; font-size: 1.05rem; font-weight: 700; line-height: 1.2; }
-.ecm-close {
-  background: rgba(255,255,255,0.15); border: none; color: #fff;
-  width: 32px; height: 32px; border-radius: 8px; cursor: pointer; transition: background .15s;
-}
-.ecm-close:hover { background: rgba(255,255,255,0.28); }
-.ecm-body { padding: 22px; display: flex; flex-direction: column; gap: 14px; }
-.ecm-form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-@media (max-width: 540px) { .ecm-form-row { grid-template-columns: 1fr; } }
-.ecm-field { display: flex; flex-direction: column; gap: 6px; }
-.ecm-field label { font-size: .72rem; font-weight: 700; color: #6b7280; text-transform: uppercase; letter-spacing: .05em; }
-.ecm-field input {
-  padding: 10px 12px; border: 1.5px solid #e5e7eb; border-radius: 8px;
-  font-size: .92rem; color: #1a1a2e; background: #f9fafb;
-  transition: border-color .15s, background .15s; width: 100%; font-family: inherit;
-}
-.ecm-field input:focus { outline: none; border-color: #4361ee; background: #fff; box-shadow: 0 0 0 3px rgba(67,97,238,0.12); }
-.ecm-footer {
-  display: flex; justify-content: flex-end; gap: 10px;
-  padding: 16px 22px; background: #f9fafb; border-top: 1px solid #e5e7eb;
-}
-.ecm-btn {
-  display: inline-flex; align-items: center; gap: 6px;
-  padding: 10px 18px; border-radius: 8px; font-size: .9rem; font-weight: 600;
-  cursor: pointer; border: 1.5px solid transparent;
-  transition: background .15s, border-color .15s, transform .12s; font-family: inherit;
-}
-.ecm-btn:active { transform: scale(0.98); }
-.ecm-btn--secondary { background: #fff; border-color: #e5e7eb; color: #4b5563; }
-.ecm-btn--secondary:hover { background: #f3f4f6; }
-.ecm-btn--primary { background: linear-gradient(135deg, #4361ee, #7c3aed); color: #fff; }
-.ecm-btn--primary:hover { opacity: .92; }
-.ecm-btn--primary:disabled { opacity: .6; cursor: not-allowed; }
+/* ── Il giorno ─────────────────────────────────────────────────── */
+.vs2 .ar-seduta { display: flex; flex-direction: column; gap: 14px; scroll-margin-top: 76px; }
+.vs2 .ar-seduta + .ar-seduta { margin-top: 28px; padding-top: 24px; border-top: 1px solid var(--riga); }
+.vs2 .ar-seduta h3 { font-size: 26px; line-height: 1.05; font-weight: 850; font-style: italic; font-stretch: 112%; letter-spacing: -.02em; color: var(--testo); }
+.vs2 .ar-seduta .vs-sagoma { --alta: 120px; }
+.vs2 .ar-seduta .arc-map { margin: 0; }
+.vs2 .ar-seduta .hrz-block { margin-top: 4px; }
+.vs2 .ar-note { padding-top: 14px; border-top: 1px solid var(--riga); font-size: 15px; line-height: 1.55; color: var(--testo-2); white-space: pre-line; overflow-wrap: anywhere; }

@@ -1,7 +1,11 @@
 /**
  * archivio.js
- * Pagina Archivio: calendario mensile navigabile + dettaglio per giorno
- * degli allenamenti completati. Riusa il pattern modifica/annulla di /stats.
+ * Pagina Archivio: un mese alla volta. Ogni giorno del calendario porta la
+ * sagoma di cio' che si e' fatto; sotto, le sedute in elenco. Toccando si
+ * apre il giorno, da cui si modifica o si elimina.
+ *
+ * Le forme vengono da sagoma.js, titoli e numeri da oggi.js: gli stessi
+ * della pagina Oggi, cosi' una seduta si riconosce in entrambe.
  *
  * Dati: completed_workouts (join workout_plans per nome + activity_type).
  */
@@ -10,7 +14,8 @@
 document.addEventListener('DOMContentLoaded', function () {
   var sc = window.supabaseClient;
   var currentUser = null;
-  var hrProfile   = null;   // { maxHr, restHr } per il riquadro delle zone
+  var hrProfile   = null;   // { maxHr, restHr, zoneLowers }
+  var profilo     = Promise.resolve();
 
   // Stato vista
   var viewYear, viewMonth;            // mese mostrato (0-11)
@@ -20,32 +25,14 @@ document.addEventListener('DOMContentLoaded', function () {
   var statusByDay = {};               // 'YYYY-MM-DD' → [plan, ...]
   var selectedDay = null;             // giorno aperto nel dettaglio
 
-  var STATUS_META = {
-    riposo:  { label: 'Riposo',  icon: 'fa-bed',     color: '#3b82f6' },
-    saltato: { label: 'Saltato', icon: 'fa-forward', color: '#ef4444' }
-  };
-
   var MONTHS = ['Gennaio','Febbraio','Marzo','Aprile','Maggio','Giugno',
                 'Luglio','Agosto','Settembre','Ottobre','Novembre','Dicembre'];
 
-  var WEATHER = {
-    sereno:   { icon: 'fa-sun',              label: 'Sereno'    },
-    nuvoloso: { icon: 'fa-cloud',            label: 'Nuvoloso'  },
-    pioggia:  { icon: 'fa-cloud-rain',       label: 'Pioggia'   },
-    vento:    { icon: 'fa-wind',             label: 'Vento'     },
-    neve:     { icon: 'fa-snowflake',        label: 'Neve'      },
-    afoso:    { icon: 'fa-temperature-high', label: 'Afoso'     },
-    indoor:   { icon: 'fa-house',            label: 'Al chiuso' }
-  };
+  var WEATHER = { sereno: 'Sereno', nuvoloso: 'Nuvoloso', pioggia: 'Pioggia', vento: 'Vento',
+                  neve: 'Neve', afoso: 'Afoso', indoor: 'Al chiuso' };
 
-  var ACT = {
-    running:  { label: 'Corsa',     icon: 'fa-person-running' },
-    gym:      { label: 'Palestra',  icon: 'fa-dumbbell' },
-    yoga:     { label: 'Yoga',      icon: 'fa-spa' },
-    cycling:  { label: 'Ciclismo',  icon: 'fa-person-biking' },
-    mobility: { label: 'Mobilità',  icon: 'fa-child-reaching' },
-    walking:  { label: 'Camminata', icon: 'fa-person-walking' }
-  };
+  var ACT = { running: 'Corsa', gym: 'Palestra', yoga: 'Yoga', cycling: 'Ciclismo',
+              mobility: 'Mobilità', walking: 'Camminata' };
 
   // ── Init ──────────────────────────────────────────────────────
   sc.auth.getSession().then(function (res) {
@@ -58,14 +45,14 @@ document.addEventListener('DOMContentLoaded', function () {
 
     bindUI();
 
-    // Il profilo cardiaco serve al riquadro "Tempo in zona": senza FC
-    // massima non ci sono zone da calcolare. Si carica una volta sola, in
-    // parallelo ai completamenti, e se non arriva il riquadro
-    // semplicemente non compare — il resto dell'archivio non dipende da
-    // lui, quindi un errore qui non deve fermare la pagina.
+    // Il profilo cardiaco dice a che zona appartiene un battito: serve ai
+    // colori del calendario e al "Tempo in zona". Si aspetta prima di
+    // disegnare, altrimenti il mese comparirebbe tutto in Z1 per poi
+    // cambiare colore. Se non arriva si va avanti lo stesso: il resto
+    // dell'archivio non dipende da lui.
     if (window.HrModel) {
-      window.HrModel.loadProfile(sc, currentUser.id)
-        .then(function (p) { hrProfile = p; render(); })
+      profilo = window.HrModel.loadProfile(sc, currentUser.id)
+        .then(function (p) { hrProfile = p; })
         .catch(function (e) { console.warn('Archivio: profilo cardiaco non disponibile', e); });
     }
 
@@ -82,9 +69,18 @@ document.addEventListener('DOMContentLoaded', function () {
       render();
     });
     document.getElementById('arcDetailClose').addEventListener('click', closeDetail);
-    var logout = document.getElementById('logoutBtn');
-    if (logout) logout.addEventListener('click', function () {
-      sc.auth.signOut().then(function () { window.location.href = '/'; });
+    document.getElementById('arcRecuperaBtn').addEventListener('click', recupera);
+    document.getElementById('ecmForm').addEventListener('submit', function (e) {
+      e.preventDefault();
+      saveEditCompletion();
+    });
+    // Un tocco sul velo chiude, come nelle altre finestre.
+    ['arcDetailCard', 'editCompletionModal'].forEach(function (id) {
+      var m = document.getElementById(id);
+      m.addEventListener('click', function (e) {
+        if (e.target !== m) return;
+        if (id === 'arcDetailCard') closeDetail(); else closeEditModal();
+      });
     });
   }
 
@@ -112,10 +108,11 @@ document.addEventListener('DOMContentLoaded', function () {
   // si vedeva di là. Da quando la dashboard tiene solo il da fare, senza
   // questa colonna le zone reali e il carico TRIMP non sarebbero
   // consultabili da nessuna parte.
-  var PLAN_COLS = ['name', 'activity_type', 'gps_track', 'max_heart_rate',
+  var PLAN_COLS = ['name', 'activity_type', 'total_duration', 'warmup', 'main_phase', 'cooldown',
+                   'gps_track', 'max_heart_rate',
                    'temperature', 'weather', 'humidity', 'hr_series', 'cadence_avg',
                    // 010: dalle schede completate via Personal API
-                   'garmin_zone_seconds', 'garmin_training_load'];
+                   'garmin_zone_seconds', 'garmin_training_load', 'garmin_activity_id'];
 
   function isMissingColumnError(err) {
     if (!err) return false;
@@ -191,21 +188,20 @@ document.addEventListener('DOMContentLoaded', function () {
     if (res.error) {
       console.error('Archivio: errore caricamento', res.error);
       document.getElementById('arcGrid').innerHTML =
-        '<div class="arc-loading" style="color:#dc2626;">Errore nel caricamento. Riprova.</div>';
+        '<p class="ar-attesa vs-testo">Non sono riuscito a leggere gli allenamenti. Ricarica la pagina.</p>';
       return;
     }
     allCompleted = res.data || [];
     // Carica anche le schede riposo/saltato per mostrarle sul calendario.
-    ensureArcStatusStyles();
     sc.from('workout_plans')
       .select('id,name,activity_type,status,skip_reason,scheduled_date,created_at')
       .eq('user_id', currentUser.id)
       .in('status', ['riposo', 'saltato'])
       .then(function (r2) {
         statusPlans = (r2 && !r2.error) ? (r2.data || []) : [];
-        indexByDay();
-        render();
-      });
+        return profilo;
+      })
+      .then(function () { indexByDay(); render(); });
   }
 
   function indexByDay() {
@@ -228,255 +224,300 @@ document.addEventListener('DOMContentLoaded', function () {
     });
   }
 
-  // Voce di dettaglio per una scheda riposo/saltato
-  function renderStatusEntry(p) {
-    var m = STATUS_META[p.status] || { label: p.status, icon: 'fa-circle', color: '#94a3b8' };
-    var reason = (p.status === 'saltato' && p.skip_reason)
-      ? '<div class="arc-entry-note">Motivo: ' + esc(p.skip_reason) + '</div>' : '';
-    return '<div class="arc-entry arc-entry--status" style="border-left:4px solid ' + m.color + '">' +
-      '<div class="arc-entry-top"><div>' +
-        '<div class="arc-entry-name"><i class="fas ' + m.icon + '" style="color:' + m.color + '"></i>' + esc(p.name || 'Scheda') + '</div>' +
-        '<div class="arc-entry-time"><span style="color:' + m.color + ';font-weight:700">' + m.label + '</span></div>' +
-      '</div></div>' + reason +
-      '</div>';
-  }
-
-  // CSS puntini/voci stato (iniettato una volta)
-  function ensureArcStatusStyles() {
-    if (document.getElementById('arc-status-styles')) return;
-    var s = document.createElement('style');
-    s.id = 'arc-status-styles';
-    s.textContent =
-      '.arc-day-dots{position:absolute;bottom:3px;left:50%;transform:translateX(-50%);display:flex;gap:3px}' +
-      '.arc-dot{width:6px;height:6px;border-radius:50%;display:inline-block}' +
-      '.arc-day{position:relative}' +
-      '.arc-entry--status{background:#fafbfc}';
-    document.head.appendChild(s);
-  }
-
   // ── Render completo ───────────────────────────────────────────
   function render() {
     renderMonthLabel();
     renderMonthSummary();
     renderGrid();
-    // se un giorno selezionato è in questo mese, riaprilo aggiornato
-    if (selectedDay && selectedDay.indexOf(monthPrefix()) === 0) {
-      openDetail(selectedDay);
+    renderElenco();
+    renderRecupero();
+    // Il giorno aperto si aggiorna; se l'ultima seduta è stata eliminata
+    // si chiude, invece di restare aperto su niente.
+    if (selectedDay) {
+      if (byDay[selectedDay] || statusByDay[selectedDay]) openDetail(selectedDay);
+      else closeDetail();
     }
   }
 
   function renderMonthLabel() {
-    document.getElementById('arcMonthLabel').textContent = MONTHS[viewMonth] + ' ' + viewYear;
+    var ora = new Date();
+    document.getElementById('arcMonthLabel').textContent = MONTHS[viewMonth];
+    document.getElementById('arcAnno').textContent = viewYear;
+    document.getElementById('arcToday').hidden =
+      viewYear === ora.getFullYear() && viewMonth === ora.getMonth();
   }
 
   function monthPrefix() {
     return viewYear + '-' + pad(viewMonth + 1);
   }
 
-  function renderMonthSummary() {
-    var prefix = monthPrefix();
-    var monthEntries = allCompleted.filter(function (c) {
-      return c.completed_at && toLocalDayKey(c.completed_at).indexOf(prefix) === 0;
-    });
-    var days = {};
-    var kcal = 0, mins = 0;
-    monthEntries.forEach(function (c) {
-      days[toLocalDayKey(c.completed_at)] = true;
-      kcal += (c.calories_burned || 0);
-      mins += (c.actual_duration || 0);
-    });
-    // Riposi/saltati del mese
-    var rest = 0, skip = 0;
-    statusPlans.forEach(function (p) {
-      var key = p.scheduled_date ? String(p.scheduled_date).slice(0, 10) : (p.created_at ? toLocalDayKey(p.created_at) : '');
-      if (key.indexOf(prefix) !== 0) return;
-      if (p.status === 'riposo') rest++;
-      else if (p.status === 'saltato') skip++;
-    });
-
-    var el = document.getElementById('arcMonthSummary');
-    el.innerHTML =
-      kpi('blue',   'fa-calendar-check', Object.keys(days).length, 'Giorni attivi') +
-      kpi('green',  'fa-dumbbell',       monthEntries.length,      'Allenamenti') +
-      kpi('orange', 'fa-fire',           kcal,                     'Calorie') +
-      kpi('blue',   'fa-clock',          mins + ' min',            'Tempo totale') +
-      kpi('blue',   'fa-bed',            rest,                     'Riposi') +
-      kpi('orange', 'fa-forward',        skip,                     'Saltati');
+  // I giorni del mese mostrato che hanno una voce in un indice per giorno.
+  function delMese(indice) {
+    var prefisso = monthPrefix();
+    return Object.keys(indice).filter(function (k) { return k.indexOf(prefisso) === 0; }).sort();
   }
 
-  function kpi(color, icon, val, lbl) {
-    return '<div class="arc-kpi">' +
-      '<div class="arc-kpi-icon ' + color + '"><i class="fas ' + icon + '"></i></div>' +
-      '<div><div class="arc-kpi-val">' + val + '</div><div class="arc-kpi-lbl">' + lbl + '</div></div>' +
-      '</div>';
+  function somma(v, campo) {
+    return v.reduce(function (s, c) { return s + (Number(c[campo]) || 0); }, 0);
+  }
+
+  function dati(voci) {
+    return voci.length ? '<dl class="vs-dati">' + voci.map(function (d) {
+      return '<div class="vs-dato"><dt>' + esc(d.etichetta) + '</dt><dd>' + esc(d.valore) + '</dd></div>';
+    }).join('') + '</dl>' : '';
+  }
+
+  function quanti(n, uno, tanti) { return n + ' ' + (n === 1 ? uno : tanti); }
+
+  function ore(min) {
+    return min < 60 ? min + '′' : Math.floor(min / 60) + 'h ' + pad(min % 60) + '′';
+  }
+
+  function renderMonthSummary() {
+    var attivi = delMese(byDay), sedute = [], riposi = 0, saltati = 0;
+    attivi.forEach(function (k) { sedute = sedute.concat(byDay[k]); });
+    delMese(statusByDay).forEach(function (k) {
+      statusByDay[k].forEach(function (p) { if (p.status === 'riposo') riposi++; else saltati++; });
+    });
+    var km = somma(sedute, 'distance'), kcal = somma(sedute, 'calories_burned');
+    var voci = [];
+    if (sedute.length) {
+      voci.push({ valore: String(sedute.length), etichetta: sedute.length === 1 ? 'seduta' : 'sedute' });
+      voci.push({ valore: ore(somma(sedute, 'actual_duration')), etichetta: 'di lavoro' });
+      if (km)   voci.push({ valore: km.toFixed(1).replace('.', ','), etichetta: 'chilometri' });
+      if (kcal) voci.push({ valore: String(kcal), etichetta: 'kcal' });
+    }
+    var righe = [];
+    if (attivi.length) righe.push(quanti(attivi.length, 'giorno attivo', 'giorni attivi'));
+    if (riposi)  righe.push(quanti(riposi, 'riposo', 'riposi'));
+    if (saltati) righe.push(quanti(saltati, 'saltato', 'saltati'));
+    document.getElementById('arcMonthSummary').innerHTML = dati(voci) +
+      '<p class="vs-nota">' + (righe.join(', ') || 'Niente in questo mese.') + '</p>';
+  }
+
+  function zonaDi(bpm) {
+    return (window.HrModel && hrProfile &&
+            window.HrModel.zoneOf(bpm, hrProfile.maxHr, hrProfile.restHr, hrProfile.zoneLowers)) || 1;
+  }
+
+  function perOra(a, b) { return new Date(a.completed_at) - new Date(b.completed_at); }
+
+  function forma(sedute) {
+    return sedute.slice().sort(perOra).reduce(function (v, c) {
+      return v.concat(Sagoma.daCompletato(c, c.workout_plans || {}, zonaDi));
+    }, []);
   }
 
   function renderGrid() {
-    var grid = document.getElementById('arcGrid');
-    var todayKey = toLocalDayKey(new Date().toISOString());
-
-    // primo giorno del mese e offset (lun=0)
-    var first = new Date(viewYear, viewMonth, 1);
-    var startOffset = (first.getDay() + 6) % 7; // lun=0 ... dom=6
-    var daysInMonth = new Date(viewYear, viewMonth + 1, 0).getDate();
-
+    var oggi = Oggi.iso(new Date());
+    var primo = (new Date(viewYear, viewMonth, 1).getDay() + 6) % 7;   // lun=0 ... dom=6
+    var giorni = new Date(viewYear, viewMonth + 1, 0).getDate();
     var html = '';
-    // celle vuote iniziali
-    for (var i = 0; i < startOffset; i++) {
-      html += '<div class="arc-day arc-day--empty"></div>';
-    }
-    // giorni del mese
-    for (var d = 1; d <= daysInMonth; d++) {
-      var key = viewYear + '-' + pad(viewMonth + 1) + '-' + pad(d);
-      var entries = byDay[key] || [];
-      var stEntries = statusByDay[key] || [];
-      var hasWork = entries.length > 0;
-      var hasStatus = stEntries.length > 0;
-      var kcal = entries.reduce(function (s, c) { return s + (c.calories_burned || 0); }, 0);
+    for (var i = 0; i < primo; i++) html += '<span></span>';
 
-      var cls = 'arc-day';
-      if (hasWork) cls += ' arc-day--done';
-      if (key === todayKey) cls += ' arc-day--today';
-      if (key === selectedDay) cls += ' arc-day--selected';
+    for (var d = 1; d <= giorni; d++) {
+      var key = monthPrefix() + '-' + pad(d);
+      var sedute = byDay[key] || [], stati = statusByDay[key] || [];
+      var numero = '<span class="ar-giorno__n">' + d + '</span>';
+      var classe = 'ar-giorno' + (key === oggi ? ' ar-giorno--oggi' : '');
 
-      // Puntini stato (riposo blu / saltato rosso)
-      var dots = '';
-      if (hasStatus) {
-        var seen = {};
-        stEntries.forEach(function (p) {
-          if (seen[p.status]) return; seen[p.status] = true;
-          var m = STATUS_META[p.status];
-          if (m) dots += '<span class="arc-dot" title="' + m.label + '" style="background:' + m.color + '"></span>';
-        });
+      if (!sedute.length && !stati.length) {
+        html += '<div class="' + classe + '">' + numero + '</div>';
+        continue;
       }
-
-      var clickable = hasWork || hasStatus;
-      var attr = clickable ? ' onclick="arcOpenDay(\'' + key + '\')" role="button" tabindex="0"' : '';
-      html += '<div class="' + cls + '"' + attr + '>' +
-        (hasWork ? '<span class="arc-day-count">' + entries.length + '</span>' : '') +
-        '<span class="arc-day-num">' + d + '</span>' +
-        (hasWork && kcal > 0 ? '<span class="arc-day-kcal">' + kcal + ' kcal</span>' : '') +
-        (dots ? '<span class="arc-day-dots">' + dots + '</span>' : '') +
-        '</div>';
+      var min = somma(sedute, 'actual_duration'), kcal = somma(sedute, 'calories_burned');
+      var largo = Math.min(100, Math.max(24, Math.round(min / 75 * 100)));
+      var saltato = !sedute.length && stati.every(function (p) { return p.status === 'saltato'; });
+      if (saltato) classe += ' ar-giorno--saltato';
+      var voce = Oggi.dataLunga(key) + ': ' + (sedute.length
+        ? quanti(sedute.length, 'seduta', 'sedute') + ', ' + min + ' minuti' + (kcal ? ', ' + kcal + ' kcal' : '')
+        : saltato ? 'saltato' : 'riposo');
+      html += '<button type="button" class="' + classe + '" aria-label="' + esc(voce) + '" title="' + esc(voce) +
+        '" onclick="arcOpenDay(\'' + key + '\')">' + numero +
+        '<span class="ar-giorno__forma" aria-hidden="true"' + (sedute.length ? ' style="--largo:' + largo + '%"' : '') + '>' +
+          Sagoma.html(sedute.length ? forma(sedute) : [], { mini: Math.max(3, Math.round(largo / 10)) }) +
+        '</span></button>';
     }
-    grid.innerHTML = html;
+    document.getElementById('arcGrid').innerHTML = html;
+  }
+
+  /** Le sedute del mese dalla più recente. I riposi si vedono già sul calendario. */
+  function renderElenco() {
+    var oggi = Oggi.iso(new Date()), html = '';
+    delMese(byDay).reverse().forEach(function (key) {
+      byDay[key].slice().sort(perOra).reverse().forEach(function (c) {
+        var plan = c.workout_plans || {};
+        var sotto = [c.actual_duration ? c.actual_duration + ' min' : '',
+                     c.distance > 0 ? virgola(c.distance) + ' km' : '',
+                     c.heart_rate_avg > 0 ? c.heart_rate_avg + ' bpm' : ''].filter(Boolean).join(' · ');
+        html += '<button type="button" class="vs-scheda" onclick="arcOpenDay(\'' + key + '\',\'' + esc(c.id) + '\')">' +
+          '<span class="vs-scheda__forma" aria-hidden="true">' + Sagoma.html(forma([c]), { mini: 6 }) + '</span>' +
+          '<span class="vs-scheda__testo">' +
+            '<span class="vs-scheda__quando">' + esc(Oggi.aParole(key, oggi)) + '</span>' +
+            '<span class="workout-title">' + esc(Oggi.titolo(plan).titolo) + '</span>' +
+            '<span class="vs-scheda__sotto">' + esc(sotto) + '</span>' +
+          '</span></button>';
+      });
+    });
+    document.getElementById('arcElenco').innerHTML =
+      html || '<p class="vs-testo">Nessuna seduta registrata in questo mese.</p>';
+  }
+
+  // ── Battito e mappe mancanti ──────────────────────────────────
+  // Le sedute prese da Garmin che hanno la frequenza media ma non il
+  // tracciato: il dato c'è, non è arrivato. Contano tutti i mesi.
+  function daRecuperare() {
+    return allCompleted.filter(function (c) {
+      var p = c.workout_plans || {};
+      return c.workout_id && p.garmin_activity_id && c.heart_rate_avg > 0 && !p.hr_series;
+    }).map(function (c) { return c.workout_id; });
+  }
+
+  var recuperoInCorso = false;
+
+  function renderRecupero() {
+    var box = document.getElementById('arcRecupero'), n = daRecuperare().length;
+    if (recuperoInCorso) return;
+    box.hidden = !n;
+    box.querySelector('p').textContent = n === 1
+      ? 'A una seduta presa da Garmin mancano battito e mappa.'
+      : 'A ' + n + ' sedute prese da Garmin mancano battito e mappa.';
+  }
+
+  async function recupera() {
+    var box = document.getElementById('arcRecupero'), testo = box.querySelector('p');
+    var btn = document.getElementById('arcRecuperaBtn');
+    var coda = daRecuperare(), totale = coda.length, fatte = 0, fallite = [];
+    if (!totale || recuperoInCorso) return;
+    recuperoInCorso = true;
+    btn.disabled = true;
+    try {
+      while (coda.length) {
+        testo.textContent = 'Recupero da Garmin: ' + (fatte + fallite.length) + ' di ' + totale + '…';
+        var s = await sc.auth.getSession();
+        var gruppo = coda.splice(0, 4);
+        var r = await fetch('/api/garmin/recupera', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json',
+                     'Authorization': 'Bearer ' + s.data.session.access_token },
+          body: JSON.stringify({ planIds: gruppo })
+        });
+        var d = await r.json().catch(function () { return {}; });
+        if (!r.ok) throw new Error([d.error || 'HTTP ' + r.status, d.comeSiRisolve].filter(Boolean).join(' '));
+        fatte += d.fatte.length;
+        fallite = fallite.concat(d.fallite);
+        // Un giro in cui non avanza niente si ripeterebbe all'infinito.
+        if (d.fermato || (d.restano.length && !d.fatte.length && !d.fallite.length)) break;
+        coda = d.restano.concat(coda);
+      }
+      if (fallite.length) {
+        toast((fatte ? 'Recuperate ' + fatte + ' su ' + totale + '. ' : '') + 'Garmin non ha dato i dati: ' +
+              fallite[0].motivo + '.', fatte ? 'warning' : 'error', 12000);
+      } else {
+        toast(fatte === 1 ? 'Recuperata una seduta.' : 'Recuperate ' + fatte + ' sedute.', 'success', 5000);
+      }
+    } catch (e) {
+      toast(e.message, 'error', 12000);
+    }
+    recuperoInCorso = false;
+    btn.disabled = false;
+    if (fatte) fetchData(); else renderRecupero();
   }
 
   // ── Dettaglio giorno ──────────────────────────────────────────
-  function openDetail(dayKey) {
+  // idSeduta: arrivando dall'elenco si scende alla seduta toccata.
+  function openDetail(dayKey, idSeduta) {
+    var nuovo = selectedDay !== dayKey;
     selectedDay = dayKey;
-    var entries = (byDay[dayKey] || []).slice().sort(function (a, b) {
-      return new Date(a.completed_at) - new Date(b.completed_at);
-    });
-    var stEntries = statusByDay[dayKey] || [];
-
+    var sedute = (byDay[dayKey] || []).slice().sort(perOra);
     var card = document.getElementById('arcDetailCard');
-    var dateEl = document.getElementById('arcDetailDate');
     var body = document.getElementById('arcDetailBody');
 
-    dateEl.textContent = formatLongDate(dayKey);
+    document.getElementById('arcDetailDate').textContent =
+      Oggi.dataLunga(dayKey) + (dayKey.slice(0, 4) === String(new Date().getFullYear()) ? '' : ' ' + dayKey.slice(0, 4));
+    body.innerHTML = (statusByDay[dayKey] || []).map(renderStatusEntry).join('') + sedute.map(renderEntry).join('');
 
-    if (!entries.length && !stEntries.length) {
-      body.innerHTML = '<div class="arc-empty"><i class="fas fa-inbox"></i><p>Nessun allenamento questo giorno</p></div>';
-    } else {
-      body.innerHTML = stEntries.map(renderStatusEntry).join('') + entries.map(renderEntry).join('');
-    }
+    card.style.display = 'flex';
+    document.body.style.overflow = 'hidden';
+    if (nuovo) card.querySelector('.modal-content').scrollTop = 0;
 
-    card.style.display = 'block';
-
-    // Le mappe si disegnano DOPO aver reso visibile la card: finché era
+    // Le mappe si disegnano DOPO aver reso visibile la finestra: finché era
     // display:none i contenitori misuravano 0x0 e Leaflet non poteva
     // calcolare lo zoom, quindi la mappa restava vuota.
-    if (entries.length && window.routeMapRenderAll) {
-      window.routeMapRenderAll(body);
-    }
+    if (sedute.length && window.routeMapRenderAll) window.routeMapRenderAll(body);
 
-    // evidenzia la cella
-    renderGrid();
-    card.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    if (idSeduta && sedute.length > 1 && sedute[0].id !== idSeduta) {
+      var el = document.getElementById('seduta-' + idSeduta);
+      if (el) el.scrollIntoView({ block: 'start' });
+    }
   }
   window.arcOpenDay = openDetail;
 
   function closeDetail() {
     selectedDay = null;
-    var card = document.getElementById('arcDetailCard');
-    if (card) card.style.display = 'none';
-    renderGrid();
+    document.getElementById('arcDetailCard').style.display = 'none';
+    document.body.style.overflow = '';
   }
 
+  /** Una scheda di riposo, o saltata. */
+  function renderStatusEntry(p) {
+    var t = Oggi.titolo(p).titolo, riposo = p.status === 'riposo';
+    return '<article class="ar-seduta"><h3>' + esc(t) + '</h3>' +
+      '<p class="vs-testo">' + (riposo ? (/^riposo/i.test(t) ? 'Giorno di recupero.' : 'Segnato come riposo.')
+        : 'Saltato' + (p.skip_reason ? ': ' + esc(p.skip_reason) : '') + '.') + '</p></article>';
+  }
+
+  function virgola(n) { return String(Math.round(Number(n) * 100) / 100).replace('.', ','); }
+
   function renderEntry(c) {
-    var plan = c.workout_plans || {};
-    var act = ACT[(plan.activity_type || '').toLowerCase()] || { label: plan.activity_type || 'Allenamento', icon: 'fa-dumbbell' };
-    var time = c.completed_at ? new Date(c.completed_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
+    var plan = c.workout_plans || {}, t = Oggi.titolo(plan);
+    var tipo = ACT[(plan.activity_type || '').toLowerCase()] || 'Allenamento';
+    var ora = c.completed_at ? new Date(c.completed_at).toLocaleTimeString('it-IT', { hour: '2-digit', minute: '2-digit' }) : '';
 
-    var metrics = [];
-    if (c.actual_duration) metrics.push(metric('fa-clock', c.actual_duration + ' min', 'durata'));
-    if (c.calories_burned) metrics.push(metric('fa-fire', c.calories_burned + ' kcal', 'calorie'));
-    if (c.distance)        metrics.push(metric('fa-route', c.distance + ' km', 'distanza'));
-    if (c.heart_rate_avg)  metrics.push(metric('fa-heart-pulse', c.heart_rate_avg + ' bpm', 'FC media'));
-    if (plan.max_heart_rate) metrics.push(metric('fa-arrow-up', plan.max_heart_rate + ' bpm', 'FC max'));
-    if (plan.cadence_avg)  metrics.push(metric('fa-shoe-prints', plan.cadence_avg + (plan.activity_type === 'cycling' ? ' rpm' : ' spm'), 'cadenza'));
-    if (c.rating)          metrics.push(metric('fa-star', c.rating + '/5', 'voto'));
-    // Temperatura: dagli import Garmin viene dal sensore al polso, che
-    // legge anche il calore corporeo e segna qualche grado in più.
-    if (plan.temperature !== null && plan.temperature !== undefined) {
-      metrics.push(metric('fa-temperature-half', plan.temperature + ' °C', 'temperatura'));
-    }
-    if (plan.humidity !== null && plan.humidity !== undefined) {
-      metrics.push(metric('fa-droplet', plan.humidity + '%', 'umidità'));
-    }
-    var wx = WEATHER[plan.weather];
-    if (wx) metrics.push(metric(wx.icon, wx.label, 'condizioni'));
+    // I dati di contorno. Temperatura: dagli import Garmin viene dal
+    // sensore al polso, che segna qualche grado in più dell'aria.
+    var altri = [];
+    var altro = function (v, l) { if (v !== null && v !== undefined && v !== '') altri.push({ valore: String(v), etichetta: l }); };
+    altro(c.calories_burned || null, 'kcal');
+    altro(plan.max_heart_rate || null, 'battiti, massimo');
+    altro(plan.cadence_avg ? plan.cadence_avg + (plan.activity_type === 'cycling' ? ' rpm' : ' spm') : null, 'cadenza');
+    altro(plan.temperature === null || plan.temperature === undefined ? null : plan.temperature + ' °C', 'temperatura');
+    altro(plan.humidity === null || plan.humidity === undefined ? null : plan.humidity + '%', 'umidità');
+    altro(WEATHER[plan.weather], 'condizioni');
+    altro(c.rating ? c.rating + ' su 5' : null, 'voto');
 
-    // Mappa del percorso: solo se l'attività ha una traccia GPS registrata
-    // (le attività indoor non ne hanno). Il contenitore viene riempito da
-    // route-map.js dopo l'inserimento nel DOM: Leaflet ha bisogno che
-    // l'elemento sia già misurabile per calcolare lo zoom.
-    // jsonb normalmente arriva già come array da supabase-js, ma non do per
-    // scontato il tipo: se fosse una stringa la interpretiamo lo stesso.
-    var track = plan.gps_track;
-    if (typeof track === 'string') {
-      try { track = JSON.parse(track); } catch (e) { track = null; }
-    }
-    var mapHtml = '';
-    if (Array.isArray(track) && track.length > 1) {
-      var mapId = 'arcMap_' + String(c.id).replace(/[^a-zA-Z0-9]/g, '');
-      mapHtml = '<div class="arc-map" id="' + mapId + '" data-track="' +
-                esc(JSON.stringify(track)) + '"></div>';
-    }
+    // jsonb di norma arriva già come array, ma non si dà per scontato.
+    var leggi = function (v) {
+      if (typeof v !== 'string') return v;
+      try { return JSON.parse(v); } catch (e) { return null; }
+    };
+    var track = leggi(plan.gps_track), battito = Sagoma.daTracciato(leggi(plan.hr_series), zonaDi, 56);
 
-    return '<div class="arc-entry">' +
-      '<div class="arc-entry-top">' +
-        '<div>' +
-          '<div class="arc-entry-name"><i class="fas ' + act.icon + '"></i>' + esc(plan.name || 'Allenamento') + '</div>' +
-          '<div class="arc-entry-time">' + esc(act.label) + (time ? ' · ore ' + time : '') + '</div>' +
-        '</div>' +
-        '<div class="arc-entry-actions">' +
-          '<button class="arc-act arc-act--edit" onclick="arcEdit(\'' + esc(c.id) + '\')" title="Modifica"><i class="fas fa-pen"></i></button>' +
-          '<button class="arc-act arc-act--cancel" onclick="arcCancel(\'' + esc(c.id) + '\')" title="Elimina"><i class="fas fa-trash"></i></button>' +
-        '</div>' +
-      '</div>' +
-      (metrics.length ? '<div class="arc-entry-metrics">' + metrics.join('') + '</div>' : '') +
-      mapHtml +
-      // Tempo in zona e carico TRIMP, dal tracciato cardiaco della
-      // sessione. Il markup lo genera hr-model.js, così dashboard e
-      // archivio non hanno due copie della formula di Karvonen.
-      // Restituisce stringa vuota se manca il profilo o il tracciato:
-      // le attività senza cardio non mostrano un riquadro vuoto.
+    return '<article class="ar-seduta" id="seduta-' + esc(c.id) + '">' +
+      '<div><h3>' + esc(t.titolo) + '</h3>' +
+        '<p class="vs-nota">' + esc(tipo) + (ora ? ', ore ' + ora : '') + '</p></div>' +
+      (battito.length ? Sagoma.html(battito, { battiti: true }) : '') +
+      dati(Oggi.datiFatti(plan, c)) +
+      (altri.length ? '<div class="detail-grid">' + altri.map(function (d) {
+        return '<div class="detail-item"><div class="detail-header">' + esc(d.etichetta) + '</div>' +
+               '<div class="detail-value">' + esc(d.valore) + '</div></div>';
+      }).join('') + '</div>' : '') +
+      // Il contenitore lo riempie route-map.js dopo l'inserimento nel DOM.
+      (Array.isArray(track) && track.length > 1
+        ? '<div class="arc-map" data-track="' + esc(JSON.stringify(track)) + '"></div>' : '') +
+      // Tempo in zona e carico. Il tracciato ha la precedenza; dove non
+      // c'è si usano i secondi per zona già contati da Garmin. Stringa
+      // vuota se manca tutto: niente riquadri vuoti.
       (window.HrModel
-        // Il tracciato ha la precedenza; dove non c'è (scheda completata
-        // da Garmin, non da file) si usano i secondi per zona che Garmin
-        // ha già contato.
         ? (window.HrModel.zoneBreakdownHtml(plan.hr_series, hrProfile, esc) ||
            window.HrModel.zoneBreakdownFromSeconds(plan.garmin_zone_seconds,
              hrProfile, esc, plan.garmin_training_load))
         : '') +
-      (c.notes ? '<div class="arc-entry-note">' + esc(c.notes) + '</div>' : '') +
-      '</div>';
-  }
-
-  function metric(icon, val, lbl) {
-    return '<span class="arc-metric"><i class="fas ' + icon + '"></i><strong>' + esc(String(val)) + '</strong> ' + esc(lbl) + '</span>';
+      (c.notes ? '<p class="ar-note">' + esc(c.notes) + '</p>' : '') +
+      '<div class="vs-comandi">' +
+        '<button type="button" onclick="arcEdit(\'' + esc(c.id) + '\')">Modifica</button>' +
+        '<button type="button" class="vs-comandi__via" onclick="arcCancel(\'' + esc(c.id) + '\')">Elimina</button>' +
+      '</div></article>';
   }
 
   // ── AZIONI: Annulla + Modifica (pattern condiviso con /stats) ──
@@ -500,7 +541,9 @@ document.addEventListener('DOMContentLoaded', function () {
     Promise.all([
       sc.from('completed_workouts').delete().eq('id', completionId),
       c.workout_id
-        ? sc.from('workout_plans').update({ completed: false, completed_at: null, average_heart_rate: null })
+        // status insieme a completed: restava 'completato', e la pagina
+        // Oggi avrebbe continuato a darla per fatta.
+        ? sc.from('workout_plans').update({ completed: false, status: 'da_fare', completed_at: null, average_heart_rate: null })
             .eq('id', c.workout_id).eq('user_id', currentUser.id)
         : Promise.resolve({ error: null })
     ]).then(function (results) {
@@ -522,7 +565,7 @@ document.addEventListener('DOMContentLoaded', function () {
   function openEditModal(c) {
     var modal = document.getElementById('editCompletionModal');
     var plan = c.workout_plans || {};
-    document.getElementById('ecmTitle').textContent = plan.name || 'Allenamento';
+    document.getElementById('ecmTitle').textContent = 'Modifica: ' + Oggi.titolo(plan).titolo;
 
     var d = c.completed_at ? new Date(c.completed_at) : new Date();
     var local = new Date(d.getTime() - d.getTimezoneOffset() * 60000);
@@ -541,13 +584,15 @@ document.addEventListener('DOMContentLoaded', function () {
 
     modal.dataset.completionId = c.id;
     modal.dataset.workoutId = c.workout_id || '';
-    modal.classList.add('is-open');
+    modal.style.display = 'flex';
     document.body.style.overflow = 'hidden';
   }
 
   function closeEditModal() {
     var modal = document.getElementById('editCompletionModal');
-    if (modal) { modal.classList.remove('is-open'); document.body.style.overflow = ''; }
+    modal.style.display = 'none';
+    // Sotto può esserci ancora il giorno aperto: la pagina resta ferma.
+    if (!selectedDay) document.body.style.overflow = '';
   }
   window.arcCloseEditModal = closeEditModal;
 
@@ -591,7 +636,7 @@ document.addEventListener('DOMContentLoaded', function () {
         ? updatePlan(workoutId, completedAtIso, payload.heart_rate_avg, temperature, weather)
         : Promise.resolve({ error: null })
     ]).then(function (results) {
-      if (btn) { btn.disabled = false; btn.innerHTML = '<i class="fas fa-save"></i> Salva modifiche'; }
+      if (btn) { btn.disabled = false; btn.textContent = 'Salva modifiche'; }
       var errs = results.filter(function (r) { return r.error; });
       if (errs.length) { toast('Errore salvataggio: ' + (errs[0].error.message || 'riprova'), 'error'); return; }
       closeEditModal();
@@ -616,7 +661,6 @@ document.addEventListener('DOMContentLoaded', function () {
       });
   }
 
-  window.arcSaveEditCompletion = saveEditCompletion;
 
   // ── Utilità ───────────────────────────────────────────────────
   // completed_at è timestamptz; ricavo la data nel fuso LOCALE dell'utente
@@ -625,25 +669,19 @@ document.addEventListener('DOMContentLoaded', function () {
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
   function pad(n) { return n < 10 ? '0' + n : '' + n; }
-  function formatLongDate(dayKey) {
-    var parts = dayKey.split('-');
-    var d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]), 12);
-    return d.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
-  }
   function esc(s) {
     if (window.escapeHtml) return window.escapeHtml(s);
     return String(s == null ? '' : s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
   }
-  function toast(msg, type) {
-    if (window.showToast) { window.showToast(msg, type); return; }
+  function toast(msg, type, ms) {
+    if (window.showToast) { window.showToast(msg, type, ms); return; }
     alert(msg);
   }
 
-  // ESC chiude il modal
+  // ESC chiude una finestra alla volta, quella sopra.
   document.addEventListener('keydown', function (e) {
-    if (e.key === 'Escape') {
-      var m = document.getElementById('editCompletionModal');
-      if (m && m.classList.contains('is-open')) closeEditModal();
-    }
+    if (e.key !== 'Escape' || document.querySelector('.app-confirm-overlay')) return;
+    if (document.getElementById('editCompletionModal').style.display === 'flex') closeEditModal();
+    else if (selectedDay) closeDetail();
   });
 });

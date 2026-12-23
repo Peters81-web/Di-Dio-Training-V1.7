@@ -130,7 +130,7 @@ check('nessun esadecimale fuori dalle variabili', resto.match(/#[0-9a-f]{3,8}\b/
 const selettori = [...css.replace(/@font-face\s*{[^}]*}/g, '').replace(/@media[^{]*{/g, '').matchAll(/([^{}]+){/g)]
   .flatMap(m => m[1].split(',')).map(x => x.trim()).filter(Boolean);
 check('nessuna regola esce da .vs2', selettori.filter(x => !x.startsWith('.vs2')), []);
-['vs2-finestre.css', 'oggi.css'].forEach(f => {
+['vs2-finestre.css', 'oggi.css', 'archivio.css', 'hr-zones.css'].forEach(f => {
   const t = fs.readFileSync(p('css', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
   check(f + ': nessun esadecimale', t.match(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])/gi), null);
   let s = t.replace(/@media[^{]*{/g, '');
@@ -138,7 +138,7 @@ check('nessuna regola esce da .vs2', selettori.filter(x => !x.startsWith('.vs2')
   check(f + ': nessuna regola esce da .vs2',
     [...s.matchAll(/([^{}]+){/g)].flatMap(m => m[1].split(',')).map(x => x.trim()).filter(Boolean)
       .filter(x => !/^(\.vs2|:where\s+\.vs2)/.test(x)), []);
-  const usate = [...new Set([...t.matchAll(/var\(--([\w-]+)/g)].map(m => m[1]))];
+  const usate = [...new Set([...t.matchAll(/var\(--([\w-]+)\)/g)   /* con un ripiego dopo la virgola va bene */].map(m => m[1]))];
   check(f + ': ogni variabile esiste', usate.filter(v => !new RegExp('--' + v + ':').test(css + t)), []);
 });
 check('i font sono nel progetto', ['archivo.woff2', 'archivo-italic.woff2', 'OFL.txt'].every(f => fs.existsSync(p('fonts', f))), true);

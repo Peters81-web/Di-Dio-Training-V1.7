@@ -65,6 +65,58 @@ function dati(cambia) {
   return d;
 }
 
+/**
+ * Dicembre fino al 20, com'e' andato davvero: giorno e ora, tipo, minuti,
+ * km, kcal, battito medio, battito massimo, tracciato si'/no, nome.
+ */
+const DICEMBRE = [
+  ['01T18:35', 'gym', 42, null, 256, 100, 142, 1, '1 Dicembre – Forza in casa: parte alta, core e progressione'],
+  ['02T18:24', 'running', 41, 6.2, 425, 131, 146, 1, "2 Dicembre – Corsa facile Z2 con 4 allunghi (35', post-gara)"],
+  ['03T17:12', 'running', 38, 3.9, 287, 111, 138, 1, "3 Dicembre – Corsa facile Z1 su tapis roulant (25') + polpacci ed equilibrio"],
+  ['04T18:55', 'running', 37, 5.7, 382, 128, 146, 1, "4 Dicembre – Corsa facile Z1-Z2 (35')"],
+  ['06T18:00', 'running', 55, 8.2, 630, 135, 148, 1, "6 Dicembre – Corsa lunga Z1-Z2 (50', post-gara)"],
+  ['07T18:07', 'running', 25, 4, 270, 129, 146, 0, "7 Dicembre – Corsa facile Z2 con 4 allunghi (25')"],
+  ['07T18:42', 'gym', 45, null, 326, 109, 140, 0, '8 Dicembre – Forza in casa: parte alta, core e trazioni (si ripete la scheda)'],
+  ['09T15:35', 'running', 15, 2.2, 178, 137, 151, 1, 'Oristano - Z1/Z2'],
+  ['09T15:52', 'running', 20, 3, 258, 153, 175, 1, '9 Dicembre – Corsa qualità: 3 x 800 m VO2max (5:05-5:10/km, su strada)'],
+  ['09T16:19', 'running', 10, 1.4, 118, 142, 155, 1, 'Oristano Corsa'],
+  ['10T18:30', 'running', 35, 5.6, 356, 126, 136, 1, "10 Dicembre – Corsa facile Z1 su tapis roulant (30') + polpacci"],
+  ['10T19:06', 'gym', 17, null, 138, 111, 131, 1, 'Pesi'],
+  ['11T18:22', 'running', 30, 5.3, 352, 134, 151, 1, "11 Dicembre – Corsa facile Z1-Z2 (30')"],
+  ['13T08:39', 'running', 60, 8.2, 675, 139, 153, 1, "13 Dicembre – Corsa lunga Z1-Z2 su strada (60')"],
+  ['14T18:29', 'running', 30, 5.3, 363, 137, 153, 0, "14 Dicembre – Corsa facile Z2 con 4 allunghi (30')"],
+  ['15T18:30', 'gym', 51, null, 267, 95, 130, 0, '15 Dicembre – Forza in casa: parte alta, core e trazioni'],
+  ['16T16:06', 'running', 35, 5.3, 444, 150, 170, 0, '16 Dicembre – Corsa qualità: 30/30 di Billat 2 x 8 (5:00-5:10/km, su strada)'],
+  ['17T17:34', 'running', 35, 5.6, 352, 126, 135, 0, "17 Dicembre – Corsa facile Z1 su tapis roulant (30') + polpacci"],
+  ['18T18:41', 'running', 30, 4.3, 263, 118, 137, 0, "18 Dicembre – Corsa facile Z1-Z2 (30')"],
+  ['20T08:44', 'running', 70, 11.6, 807, 137, 152, 0, "20 Dicembre – Corsa lunga Z1-Z2 su strada (65')"]
+];
+
+/** Da passare a "cambia": riempie l'archivio di dicembre. */
+function archivioPieno(d) {
+  // Le tre salite del 3 x 800, il resto intorno alla media.
+  const batt = (fc, max, tre) => Array.from({ length: 200 }, (_, i) => [i * 6, tre
+    ? Math.round(120 + (max - 122) * Math.max(0, Math.sin(i / 200 * Math.PI * 6)) ** .6)
+    : Math.round(fc - 14 + Math.min(14, i / 4) + 7 * Math.sin(i / 14))]);
+  const giro = Array.from({ length: 80 }, (_, i) => [39.9 + Math.sin(i / 12.7) * .006, 8.59 + Math.cos(i / 12.7) * .01]);
+  d.completed_workouts = DICEMBRE.map((r, i) => {
+    const tre = /3 x 800/.test(r[8]), bill = /Billat/.test(r[8]);
+    return { id: 'c' + i, user_id: 'u1', workout_id: 'p' + i, completed_at: '2026-12-' + r[0] + ':00+01:00',
+      actual_duration: r[2], distance: r[3], calories_burned: r[4], heart_rate_avg: r[5], rating: null,
+      notes: tre ? 'Prima ripetuta prudente, le altre due in controllo.\nVento contro nel ritorno.' : null,
+      workout_plans: { name: r[8], activity_type: r[1], total_duration: r[2], max_heart_rate: r[6],
+        warmup: bill ? "15' facili in Z1-Z2" : null, cooldown: bill ? "4' di corsa facile in Z1" : null,
+        main_phase: bill ? '2 serie da 8 x (30" veloce + 30" di corsetta lentissima). 4\' di corsetta tra le serie.' : 'corsa',
+        hr_series: r[7] ? batt(r[5], r[6], tre) : null, gps_track: tre ? giro : null,
+        temperature: tre ? 14 : null, weather: tre ? 'vento' : null, cadence_avg: r[3] ? 164 : null,
+        garmin_zone_seconds: r[7] ? null : [null, 300, 1200, 400, 60, 0], garmin_training_load: r[7] ? null : 71 } };
+  });
+  d.workout_plans.push(
+    p('r5', '2026-12-05', { name: '5 Dicembre – Riposo (mobilità leggera facoltativa)', activity_type: 'mobility', status: 'riposo' }),
+    p('r12', '2026-12-12', { name: '12 Dicembre – Riposo completo', activity_type: 'mobility', status: 'riposo' }),
+    p('s19', '2026-12-19', { name: '19 Dicembre – Corsa facile Z1-Z2', status: 'saltato', skip_reason: 'Maltempo' }));
+}
+
 /** Il sostituto della libreria: abbastanza PostgREST per queste pagine. */
 function libreria(d) {
   return `window.supabase = { createClient: function () {
@@ -72,9 +124,10 @@ function libreria(d) {
     window.__scritture = [];
     function q(tab) {
       var f = [], uno = false, scrive = null, o = {};
-      ['select','order','limit','is','not','or','in','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
+      ['select','order','limit','is','not','or','range','neq'].forEach(function (m) { o[m] = function () { return o; }; });
       ['insert','update','upsert','delete'].forEach(function (m) { o[m] = function (v) { scrive = m; window.__scritture.push([tab, m, v || null]); return o; }; });
       o.eq = function (c, v) { f.push(function (r) { return r[c] === undefined || r[c] === v; }); return o; };
+      o.in = function (c, v) { f.push(function (r) { return v.indexOf(r[c]) !== -1; }); return o; };
       o.gte = function (c, v) { f.push(function (r) { return !r[c] || String(r[c]) >= String(v).slice(0, 10); }); return o; };
       o.lte = function (c, v) { f.push(function (r) { return !r[c] || String(r[c]).slice(0, 10) <= String(v).slice(0, 10); }); return o; };
       o.gt = o.gte; o.lt = o.lte;
@@ -132,4 +185,4 @@ async function apri(browser, porta, nome, opz) {
   return page;
 }
 
-module.exports = { ADESSO, dati, servi, apri };
+module.exports = { ADESSO, dati, archivioPieno, servi, apri };

@@ -320,7 +320,14 @@
 //         "Vai all'Archivio" dopo un import non era mai comparso; fra
 //         mezzanotte e l'una "oggi" era ancora ieri; "Completa a mano"
 //         dal dettaglio si apriva dietro al dettaglio.
-const CACHE_NAME  = 'didio-v82';
+//   v83 → Versione 2.0: l'Archivio. Ogni giorno del calendario porta la
+//         sagoma di ciò che si è fatto, sotto c'è l'elenco del mese, il
+//         giorno si apre in una finestra. Eliminando una seduta la
+//         scheda tornava "da fare" a metà: status restava 'completato'.
+//         Zone cardio coi colori della sagoma, anche su Oggi.
+//         "Recupera da Garmin": battito e mappe delle sedute arrivate
+//         senza, dal file originale invece che dal dettaglio.
+const CACHE_NAME  = 'didio-v83';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

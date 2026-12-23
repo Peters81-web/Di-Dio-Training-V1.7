@@ -760,7 +760,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         // organizzarsi, le altre si aprono.
         elements.workoutList.innerHTML =
             (prossime.length
-                ? `<div class="og-schede">${prossime.slice(0, PRIME).map(w => buildWorkoutCard(w, oggi)).join('')}</div>`
+                ? `<div class="vs-schede">${prossime.slice(0, PRIME).map(w => buildWorkoutCard(w, oggi)).join('')}</div>`
                 : '<p class="vs-testo">Nessuna scheda nei prossimi giorni.</p>') +
             gruppoChiuso('Più avanti', prossime.slice(PRIME), oggi) +
             gruppoChiuso('Rimaste indietro', gruppi.indietro, oggi);
@@ -772,7 +772,7 @@ document.addEventListener('DOMContentLoaded', async function() {
         if (!schede.length) return '';
         return `<details class="og-piega og-piega--elenco">
                 <summary><span>${nome}</span><span class="og-piega__breve">${schede.length}</span></summary>
-                <div class="og-schede">${schede.map(w => buildWorkoutCard(w, oggi)).join('')}</div>
+                <div class="vs-schede">${schede.map(w => buildWorkoutCard(w, oggi)).join('')}</div>
             </details>`;
     }
 
@@ -789,12 +789,12 @@ document.addEventListener('DOMContentLoaded', async function() {
                        escapeHtml(workout.difficulty || ''),
                        sourceBadge(workout)].filter(Boolean).join(' · ');
         return `
-            <button type="button" class="og-scheda" data-id="${escapeHtml(workout.id)}" onclick="viewWorkout('${escapeHtml(workout.id)}')">
-                <span class="og-scheda__forma" aria-hidden="true">${Sagoma.html(blocchiPiccoli(workout), { mini: 6 })}</span>
-                <span class="og-scheda__testo">
-                    <span class="og-scheda__quando">${escapeHtml(quando)}${overdueBadge(workout)}</span>
+            <button type="button" class="vs-scheda" data-id="${escapeHtml(workout.id)}" onclick="viewWorkout('${escapeHtml(workout.id)}')">
+                <span class="vs-scheda__forma" aria-hidden="true">${Sagoma.html(blocchiPiccoli(workout), { mini: 6 })}</span>
+                <span class="vs-scheda__testo">
+                    <span class="vs-scheda__quando">${escapeHtml(quando)}${overdueBadge(workout)}</span>
                     <span class="workout-title">${escapeHtml(t.titolo)}</span>
-                    <span class="og-scheda__sotto">${sotto}</span>
+                    <span class="vs-scheda__sotto">${sotto}</span>
                 </span>
             </button>`;
     }
@@ -1034,12 +1034,12 @@ document.addEventListener('DOMContentLoaded', async function() {
                     <button class="btn btn-primary" onclick="closeModal('workoutDetailsModal');completeFromGarmin('${workout.id}')">Prendi da Garmin</button>
                     <button class="btn btn-secondary" onclick="completeFromFile('${workout.id}')">Completa da file</button>
                     <button class="btn btn-secondary" onclick="completeWorkout('${workout.id}')">Completa a mano</button>`}
-                    <div class="og-comandi">
+                    <div class="vs-comandi">
                         ${isImported(workout) ? '' : `<button onclick="editWorkout('${workout.id}')">Modifica</button>`}
                         ${isImported(workout) || workout.completed ? '' : `
                         <button onclick="markWorkoutRest('${workout.id}')">Riposo</button>
                         <button onclick="markWorkoutSkipped('${workout.id}')">Salta</button>`}
-                        <button class="og-comandi__via" onclick="confirmDeleteWorkout('${workout.id}')">Elimina</button>
+                        <button class="vs-comandi__via" onclick="confirmDeleteWorkout('${workout.id}')">Elimina</button>
                         <button id="closeDetailsModalBtnFooter">Chiudi</button>
                     </div>
                 </div>
@@ -1854,6 +1854,12 @@ document.addEventListener('DOMContentLoaded', async function() {
         const foglio = document.getElementById('aggiungi');
         if (!btn || !foglio || typeof foglio.showModal !== 'function') return;
         btn.addEventListener('click', e => { e.preventDefault(); foglio.showModal(); });
+        // Il "+" delle altre pagine porta qui: l'import da file ha bisogno
+        // di script che solo questa pagina carica.
+        if (new URLSearchParams(location.search).get('aggiungi') === '1') {
+            history.replaceState({}, '', '/dashboard');
+            foglio.showModal();
+        }
         foglio.addEventListener('click', e => {
             // Fuori dal foglio, "Chiudi" o una voce scelta: si chiude comunque.
             if (e.target === foglio || e.target.closest('button')) foglio.close();

@@ -333,16 +333,14 @@ checkTrue('i tentativi del ripiego bastano per TUTTE le opzionali',
   /Object\.keys\(opzionali\)\.length \+ 1/.test(COMPLETA),
   'con un numero fisso, l ultima colonna scartata porterebbe via tutto');
 checkTrue('il dettaglio si chiede con la risoluzione piena',
-  /maxChartSize=1000&maxPolylineSize=1000/.test(COMPLETA),
+  /maxChartSize=1000&maxPolylineSize=1000/.test(bodyOf(SRC, 'garminTracciati')),
   'col default tornavano 166 campioni sui 608 misurati');
-checkTrue('e in parallelo con l elenco, non in fila',
-  /Promise\.all\(\[/.test(COMPLETA));
-checkTrue('se il dettaglio non arriva, la scheda si completa comunque',
-  /dettRes && dettRes\.ok \? dettRes\._dati : null/.test(COMPLETA),
-  'fallire il completamento per la mappa sarebbe un peggioramento');
-checkTrue('non si avvisa per una seduta di pesi senza traccia',
-  /!traccia && att\.distanzaKm/.test(COMPLETA),
-  'avvisare sempre insegna a ignorare gli avvisi');
+// Cosa succede quando il dettaglio non arriva lo prova test-garmin-file.js,
+// facendo girare il server.
+checkTrue('mappa e battito li cerca garminTracciati', /await garminTracciati\(activityId, att, token, garminCall\)/.test(COMPLETA));
+checkTrue('non si avvisa per una mappa che non puo esserci',
+  !/avvisi\.push\('Garmin non ha dato la traccia/.test(COMPLETA),
+  'su tapis roulant manca sempre: avvisare ogni volta insegna a ignorare gli avvisi');
 checkTrue('ma si avvisa se la frequenza c era e il tracciato no',
   /!serieFc && att\.fcMedia !== null/.test(COMPLETA));
 
