@@ -25,9 +25,17 @@ const MISURE = [m('2026-12-21', 86.4, { notes: 'a digiuno <b>x</b>' }), m('2026-
 console.log('\n— i conti —');
 check('ogni misura si cerca per conto suo', [C.ultimo(MISURE, 'weight'), C.ultimo(MISURE, 'height'), C.ultimo(MISURE, 'body_fat')],
   [{ valore: 86.4, giorno: '2026-12-21' }, { valore: 182, giorno: '2026-07-06' }, null]);
-check('si confronta con almeno una settimana prima, e si dice quando', C.variazione(MISURE), { kg: -1.5, da: '2026-11-30' });
-check('se non c e, con la piu vecchia che c e', C.variazione(MISURE.slice(0, 2)), { kg: -0.5, da: '2026-12-20' });
-check('con una sola misura nessuna variazione', C.variazione(MISURE.slice(0, 1)), null);
+check('si confronta con almeno una settimana prima, e si dice quando', C.variazione(MISURE, 'weight'), { di: -1.5, da: '2026-11-30' });
+check('se non c e, con la piu vecchia che c e', C.variazione(MISURE.slice(0, 2), 'weight'), { di: -0.5, da: '2026-12-20' });
+check('con una sola misura nessuna variazione', C.variazione(MISURE.slice(0, 1), 'weight'), null);
+const vita = (...v) => v.map(([g, cm]) => m(g, null, { waist: cm }));
+const LUNEDI = vita(['2026-12-15', 101.5], ['2026-12-28', 100.4], ['2027-01-04', 99.8], ['2027-01-11', 99.2]);
+check('girovita: la media e delle ultime due settimane, non di tutto', C.media2Settimane(LUNEDI, 'waist'), 99.5);
+check('una misura sola non fa media', [C.media2Settimane(LUNEDI.slice(0, 2), 'waist') === 101, C.media2Settimane(vita(['2026-12-15', 101.5], ['2026-12-29', 100]), 'waist')], [true, null]);
+const OB = 'Circonferenza vita sotto 97 cm (partenza 101,5 cm il 15/12/2026, all\'ombelico). Misura ogni lunedì.';
+check('l obiettivo si legge da come e scritto', C.obiettivoVita([{ description: 'Mezza Maratona, vita di squadra 21 km' }, { description: OB, target_date: '2027-02-14T00:00:00+00:00' }]), { cm: 97, entro: '2027-02-14' });
+check('anche detto in altro modo, e senza data', C.obiettivoVita([{ description: 'Girovita: 96,5 cm' }]), { cm: 96.5, entro: null });
+check('raggiunto o senza numero, niente', C.obiettivoVita([{ description: OB, completed: true }, { description: 'Ridurre il girovita' }]), null);
 check('gli anni si compiono il giorno giusto', ['2026-05-09', '2026-05-10', '2027-05-09'].map(o => C.eta('1981-05-10', o)), [44, 45, 45]);
 check('senza data di nascita niente eta', C.eta(null, '2026-05-10'), null);
 check('BMI', [C.bmi(89, 182), C.bmi(89, null)], [26.9, null]);
@@ -103,6 +111,29 @@ check('i confini delle zone', ['118, 133 146;159,171', '', '118, 133, 146, 159',
   check('annullando non si elimina', await scritto(p), []);
   await p.locator('[data-elimina]').first().click(); await p.click('.app-confirm-ok'); await p.waitForTimeout(250);
   check('confermando si', (await scritto(p)).map(x => x.slice(0, 2)), [['body_measurements', 'delete']]);
+
+  console.log('\n— il girovita —');
+  const conVita = righe => d => { d.body_measurements = righe.concat(MISURE.map(x => Object.assign({}, x, { waist: null }))); d.specific_goals = [{ user_id: 'u1', description: OB, target_date: '2027-02-14T00:00:00Z', completed: false }]; };
+  const gen = { adesso: '2027-01-11T08:00:00+01:00' };
+  const [c1, c0, sotto, pari, senza] = await Promise.all([apri(conVita(LUNEDI), gen), apri(conVita([])), apri(conVita(vita(['2027-01-04', 97.2], ['2027-01-11', 96.4])), gen),
+    apri(conVita(vita(['2027-01-11', 97])), gen), apri(d => { conVita([])(d); d.body_measurements.forEach(x => { delete x.waist; }); d.__manca = ['waist']; })]);
+  check('ultima misura, confronto, media e quanto manca', await testo(c1, '#vitaOra'),
+    '99,2 cm oggi, 0,6 cm in meno del 4 gennaio Media di 2 settimane: 99,5 cm. Mancano 2,5 cm all’obiettivo di 97, entro il 14 febbraio.');
+  check('il grafico, con la linea dei 97', [await c1.locator('#graficoGirovita .st-punto').count(), await testo(c1, '#graficoGirovita .st-traguardo')], [4, 'obiettivo 97']);
+  check('il peso non si mescola', await c1.locator('#graficoPeso .st-punto').count(), 4);
+  check('prima della prima misura si dice dove si va', await testo(c0, '#vitaOra'), 'Nessuna misura. L’obiettivo è scendere sotto 97 cm entro il 14 febbraio 2027.');
+  check('conta la media: 96,8 e sotto', /Media di 2 settimane: 96,8 cm\. Sei sotto i 97 cm/.test(await testo(sotto, '#vitaOra')), true);
+  check('a 97 tondi non ci si e ancora', /scendere sotto 97/.test(await testo(pari, '#vitaOra')), true);
+  await c0.click('#nuovaVita');
+  check('il pulsante porta al suo campo', await c0.evaluate(() => document.activeElement.id), 'wtWaist');
+  await c0.fill('#wtWaist', '101.5'); await c0.fill('#wtDate', '2026-12-15'); await salva(c0, '#misuraForm');
+  check('si salva da solo, col suo giorno', await scritto(c0), [['body_measurements', 'upsert', { user_id: 'u1', date: '2026-12-15', waist: 101.5 }]]);
+  await c1.click('#storico summary');
+  check('e sta nell elenco', await c1.locator('#wtHistoryList strong').first().innerText().then(x => /^Girovita \d/.test(x)) || (await c1.locator('#wtHistoryList').innerText()).includes('Girovita 99,2 cm'), true);
+  check('senza la migrazione il resto funziona e lo si dice', [/migrazione 011/.test(await testo(senza, '#vitaOra')), await senza.locator('#nuovaVita').isVisible(), /^86,4 kg/.test(await testo(senza, '#pesoOra'))], [true, false, true]);
+  await senza.click('#nuovaMisura');
+  check('e il campo non promette niente', await senza.locator('#wtWaist').isVisible(), false);
+  check('nessun errore', [c1, c0, sotto, pari, senza].flatMap(x => x.errori), []);
 
   console.log('\n— account —');
   await p.click('#changePasswordBtn'); await p.fill('#newPassword', 'abcdef'); await p.fill('#confirmPassword', 'abcdeg'); await salva(p, '#changePasswordForm');

@@ -25,17 +25,48 @@
   }
 
   /**
-   * Quanto e' cambiato il peso, e rispetto a QUANDO. Il confronto e' con la
+   * Quanto e' cambiata una misura, e rispetto a QUANDO. Il confronto e' con la
    * misura di almeno una settimana prima: da un giorno all'altro cambia
    * l'acqua. Il giorno si dice sempre: "variazione in 7 giorni" era
    * scritto anche quando le due misure erano lontane mesi.
    */
-  function variazione(righe) {
-    var v = con(righe, 'weight');
+  function variazione(righe, campo) {
+    var v = con(righe, campo);
     if (v.length < 2) return null;
     var ora = v[v.length - 1], limite = new Date(giorno(ora) + 'T12:00:00Z').getTime() - 7 * 86400000;
     var prima = v.slice(0, -1).filter(function (r) { return new Date(giorno(r) + 'T12:00:00Z').getTime() <= limite; }).pop() || v[0];
-    return { kg: Math.round((Number(ora.weight) - Number(prima.weight)) * 10) / 10, da: giorno(prima) };
+    return { di: Math.round((Number(ora[campo]) - Number(prima[campo])) * 10) / 10, da: giorno(prima) };
+  }
+
+  /**
+   * La media delle due settimane che finiscono con l'ultima misura: sul
+   * girovita una misura sola balla di un centimetro. null se in quelle due
+   * settimane ce n'e' una sola, perche' non sarebbe una media.
+   */
+  function media2Settimane(righe, campo) {
+    var v = con(righe, campo);
+    if (!v.length) return null;
+    var da = new Date(giorno(v[v.length - 1]) + 'T12:00:00Z').getTime() - 14 * 86400000;
+    v = v.filter(function (r) { return new Date(giorno(r) + 'T12:00:00Z').getTime() > da; });
+    return v.length < 2 ? null : Math.round(v.reduce(function (s, r) { return s + Number(r[campo]); }, 0) / v.length * 10) / 10;
+  }
+
+  /**
+   * Il traguardo del girovita, dagli obiettivi scritti a parole:
+   * "Circonferenza vita sotto 97 cm (partenza 101,5 cm...)" -> 97.
+   * Vale il primo numero in centimetri dopo la parola.
+   */
+  function obiettivoVita(obiettivi) {
+    var out = null;
+    (obiettivi || []).some(function (o) {
+      if (o.completed) return false;
+      var m = /(?:giro\s?vita|circonferenza\s+(?:della\s+)?vita)\D{0,40}?(\d{2,3}(?:[.,]\d)?)\s*cm/i.exec(String(o.description || ''));
+      if (!m) return false;
+      var g = String(o.target_date || '').slice(0, 10);
+      out = { cm: Number(m[1].replace(',', '.')), entro: /^\d{4}-\d{2}-\d{2}$/.test(g) ? g : null };
+      return true;
+    });
+    return out;
   }
 
   /** Gli anni compiuti. Dividendo i giorni per 365,25 il compleanno arrivava un giorno dopo o prima. */
@@ -58,7 +89,8 @@
     return { ok: ok, valori: ok ? v : null };
   }
 
-  var Corpo = { giorno: giorno, ordina: ordina, con: con, ultimo: ultimo, variazione: variazione, eta: eta, bmi: bmi, confini: confini };
+  var Corpo = { giorno: giorno, ordina: ordina, con: con, ultimo: ultimo, variazione: variazione,
+                media2Settimane: media2Settimane, obiettivoVita: obiettivoVita, eta: eta, bmi: bmi, confini: confini };
   if (typeof module !== 'undefined' && module.exports) module.exports = Corpo;
   radice.Corpo = Corpo;
 })(typeof window !== 'undefined' ? window : globalThis);
