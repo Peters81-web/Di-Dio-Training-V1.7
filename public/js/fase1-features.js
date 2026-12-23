@@ -1,6 +1,6 @@
 /**
  * fase1-features.js
- * Streak, Weekly Calendar, Workout Timer
+ * Striscia di giorni e timer dell'allenamento
  */
 
 (function() {
@@ -28,7 +28,6 @@ async function initStreak() {
 
         const streak = calcStreak(completed || []);
         renderStreak(streak);
-        renderWeeklyCalendar(completed || []);
     } catch (err) {
         console.warn('Streak init error:', err);
     }
@@ -60,128 +59,14 @@ function calcStreak(completedWorkouts) {
     return streak;
 }
 
-function streakBadge(streak) {
-    if (streak >= 30) return '🏆';
-    if (streak >= 21) return '💎';
-    if (streak >= 14) return '🔥';
-    if (streak >= 7)  return '⭐';
-    if (streak >= 3)  return '💪';
-    return '';
-}
-
-// La striscia non è più un banner a tutta larghezza in cima: occupava spazio
-// prezioso sopra la piega per dire "Inizia oggi!" a chi non si è ancora
-// allenato. Ora è un indicatore compatto nell'intestazione "Oggi".
+// Una riga sotto la settimana. Con un giorno solo non è una striscia, e
+// dire "0 giorni di fila" a chi riposa è un rimprovero: compare da due.
 function renderStreak(streak) {
-    const chip  = document.getElementById('todayStreak');
+    const riga  = document.getElementById('todayStreak');
     const count = document.getElementById('streakCount');
-    if (!chip || !count) return;
-
+    if (!riga || !count) return;
     count.textContent = streak;
-
-    const badge = streakBadge(streak);
-    chip.classList.toggle('is-active', streak > 0);
-    chip.setAttribute('title',
-        streak === 0 ? 'Nessuna striscia attiva — completa un allenamento per avviarla'
-      : streak === 1 ? 'Primo giorno di striscia'
-      : streak + ' giorni consecutivi di allenamento'
-    );
-
-    // Il badge compare solo quando c'è un traguardo, così non è rumore
-    let badgeEl = chip.querySelector('.today-streak-badge');
-    if (badge) {
-        if (!badgeEl) {
-            badgeEl = document.createElement('span');
-            badgeEl.className = 'today-streak-badge';
-            chip.appendChild(badgeEl);
-        }
-        badgeEl.textContent = badge;
-    } else if (badgeEl) {
-        badgeEl.remove();
-    }
-}
-
-// ─── WEEKLY CALENDAR ──────────────────────────────────────────────────────────
-
-function renderWeeklyCalendar(completedWorkouts) {
-    const container = document.getElementById('weekly-calendar');
-    if (!container) return;
-
-    // Aggrega per giorno: kcal sommate + flag completato
-    const dayMap = new Map(); // 'YYYY-MM-DD' → { completed: true, kcal: 0 }
-    completedWorkouts.forEach(w => {
-        if (!w.completed_at) return;
-        const k = w.completed_at.slice(0, 10);
-        const cur = dayMap.get(k) || { completed: true, kcal: 0 };
-        cur.kcal += (w.calories_burned || 0);
-        dayMap.set(k, cur);
-    });
-
-    const dayNames = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
-    const today = new Date();
-    const todayKey = today.toISOString().slice(0, 10);
-
-    // Build Monday-starting week
-    const startOfWeek = new Date(today);
-    const dow = today.getDay(); // 0=Sun
-    const diff = dow === 0 ? -6 : 1 - dow;
-    startOfWeek.setDate(today.getDate() + diff);
-
-    let daysHtml = '';
-    for (let i = 0; i < 7; i++) {
-        const d = new Date(startOfWeek);
-        d.setDate(startOfWeek.getDate() + i);
-        const key = d.toISOString().slice(0, 10);
-        const name = dayNames[d.getDay()];
-        const num  = d.getDate();
-        const dayData = dayMap.get(key);
-
-        let cls = 'wc-day';
-        let icon = '';
-        let kcalLine = '';
-
-        if (key === todayKey) cls += ' today';
-        if (dayData) {
-            cls += ' completed';
-            icon = '<i class="fas fa-check"></i>';
-            if (dayData.kcal > 0) {
-                // L'unita' in un elemento suo, perche' sotto i 420px di
-                // larghezza sparisce: in una colonna da trentasette pixel
-                // "554 kcal" non entra, "554" si'. Non si perde niente —
-                // la legenda qui sotto dice gia' che quel numero sono le
-                // calorie bruciate, e il title lo ripete per esteso.
-                kcalLine = `<span class="wc-day-kcal">${dayData.kcal}` +
-                           `<span class="wc-day-kcal-u"> kcal</span></span>`;
-            }
-        } else if (d > today) {
-            // future day — plain
-        } else if (key !== todayKey) {
-            cls += ' rest';
-        }
-
-        daysHtml += `
-            <div class="${cls}" title="${key}${dayData ? ` — ${dayData.kcal} kcal bruciate` : ''}">
-                <span class="wc-day-name">${name}</span>
-                <span class="wc-day-num">${num}</span>
-                <span class="wc-day-icon">${icon}</span>
-                ${kcalLine}
-            </div>`;
-    }
-
-    container.innerHTML = `
-        ${daysHtml}
-        <div class="wc-legend" style="grid-column:1/-1;margin-top:.25rem;">
-            <div class="wc-legend-item">
-                <div class="wc-dot completed"></div><span>Completato</span>
-            </div>
-            <div class="wc-legend-item">
-                <div class="wc-dot today"></div><span>Oggi</span>
-            </div>
-            <div class="wc-legend-item" style="opacity:.75;">
-                <i class="fas fa-bolt" style="color:#f59e0b;font-size:.7rem;"></i>
-                <span>Calorie bruciate quel giorno</span>
-            </div>
-        </div>`;
+    riga.hidden = streak < 2;
 }
 
 // ─── WORKOUT TIMER ────────────────────────────────────────────────────────────

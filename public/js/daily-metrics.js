@@ -463,12 +463,10 @@
                'Aggiungi variabilità cardiaca, sonno e FC a riposo dal tuo orologio ' +
                'per una stima meno cieca.</p>';
       } else {
-        var when = (latest.metric_date === today)
-          ? 'oggi'
-          : 'del ' + esc(latest.metric_date.split('-').reverse().join('/'));
-        head = '<div class="dm-strip">' + parts.join('') +
-               '<span class="dm-chip-l" style="margin-left:2px">' + when + '</span>' +
-               '</div>';
+        // La data si dice solo quando NON e' oggi: e' allora che conta.
+        var when = (latest.metric_date === today) ? ''
+          : '<p class="dm-quando">Dati del ' + esc(latest.metric_date.split('-').reverse().join('/')) + '</p>';
+        head = '<div class="dm-strip">' + parts.join('') + '</div>' + when;
       }
 
       host.innerHTML = head +

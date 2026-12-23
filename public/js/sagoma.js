@@ -203,10 +203,14 @@
 
   function parola(n, una, tante) { return n + ' ' + (n === 1 ? una : tante); }
 
-  /** La sagoma detta a parole, per chi non la vede. */
-  function descrivi(blocchi) {
+  /**
+   * La sagoma detta a parole, per chi non la vede. durata: quella scritta
+   * nella scheda, che i blocchi possono superare di qualche minuto; due
+   * totali diversi nella stessa pagina sembrerebbero un errore.
+   */
+  function descrivi(blocchi, durata) {
     if (!blocchi.length) return 'Riposo';
-    var tot = Math.round(somma(blocchi));
+    var tot = Number(durata) || Math.round(somma(blocchi));
     var rip = blocchi.filter(function (x) { return x.fase === 'ripetuta'; });
     var all = blocchi.filter(function (x) { return x.fase === 'allungo'; });
     var pezzi = [parola(tot, 'minuto', 'minuti')];
@@ -223,6 +227,27 @@
       pezzi.push('zona ' + blocchi.reduce(function (a, x) { return x.min > a.min ? x : a; }).zona);
     }
     return pezzi.join(', ');
+  }
+
+  function primi(min) {
+    var m = Math.floor(min + 1e-9), s = Math.round((min - m) * 60);
+    if (s === 60) { m++; s = 0; }
+    return (m ? m + '\u2032' : '') + (s ? (m ? ' ' : '') + s + '\u2033' : '');
+  }
+
+  /** Le tre scritte sotto la sagoma: prima, ripetute, dopo. null se non ce ne sono. */
+  function didascalia(blocchi) {
+    var rip = blocchi.filter(function (x) { return x.fase === 'ripetuta'; });
+    if (!rip.length) return null;
+    var i = blocchi.indexOf(rip[0]), f = blocchi.lastIndexOf(rip[rip.length - 1]);
+    var rec = blocchi.slice(i, f).filter(function (x) { return x.fase === 'recupero'; })[0];
+    var fuori = function (v) {
+      var m = Math.round(somma(v));
+      return m ? m + '\u2032 facili' : '';
+    };
+    return { prima: fuori(blocchi.slice(0, i)),
+             centro: rip.length + ' \u00D7 ' + primi(rip[0].min) + (rec ? ', recupero ' + primi(rec.min) : ''),
+             dopo: fuori(blocchi.slice(f + 1)) };
   }
 
   function attr(s) {
@@ -244,7 +269,7 @@
   }
 
   var Sagoma = { daScheda: daScheda, daTracciato: daTracciato, compatta: compatta,
-                 descrivi: descrivi, html: html };
+                 descrivi: descrivi, didascalia: didascalia, html: html };
   if (typeof module !== 'undefined' && module.exports) module.exports = Sagoma;
   else radice.Sagoma = Sagoma;
 })(typeof window !== 'undefined' ? window : this);

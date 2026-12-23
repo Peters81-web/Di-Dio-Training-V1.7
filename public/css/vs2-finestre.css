@@ -1,0 +1,236 @@
+/* ==================================================================
+   vs2-finestre.css — l'aspetto 2.0 delle finestre
+
+   Dettaglio, completamento, import da file, Garmin, registro palestra,
+   conferme, avvisi: il loro markup lo scrivono script condivisi con le
+   pagine non ancora rifatte, e alcuni si portano dietro uno stile
+   proprio. Qui li si veste senza toccarli: ogni regola parte da .vs2,
+   che pesa piu' della classe singola usata da quegli script.
+
+   Le finestre sono cinque ma il disegno e' UNO: velo, foglio, testa,
+   corpo, piede. Percio' i selettori vanno a gruppi.
+   ================================================================== */
+
+/* Peso zero di proposito: azzera i margini del browser, che questo
+   markup da' per assenti, senza vincere su nessuna regola vera. */
+:where(.vs2) * { margin: 0; padding: 0; }
+.vs2 :is(button, input, select, textarea) { font-family: inherit; }
+
+/* ── Velo e foglio ─────────────────────────────────────────────── */
+.vs2 .modal { display: none; position: fixed; inset: 0; z-index: 1000; padding: 20px; background: var(--velo); align-items: center; justify-content: center; }
+.vs2 :is(.dm-ov, .tcx-ov, .gc-ov, .xlog-ov, .app-confirm-overlay) {
+  position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; padding: 20px;
+  background: var(--velo); backdrop-filter: none; -webkit-backdrop-filter: none; opacity: 0; transition: opacity .2s;
+}
+.vs2 .gc-ov { z-index: 3300; }
+.vs2 :is(.dm-ov, .tcx-ov, .gc-ov, .xlog-ov, .app-confirm-overlay).is-open { opacity: 1; }
+.vs2 :is(.modal-content, .dm-dlg, .tcx-dlg, .gc-dlg, .xlog-dlg, .app-confirm) {
+  width: 100%; max-width: 560px; max-height: calc(100dvh - 40px);
+  border-radius: 12px; background: var(--piano); color: var(--testo); box-shadow: 0 20px 50px var(--velo);
+}
+.vs2 :is(.dm-dlg, .tcx-dlg, .gc-dlg, .xlog-dlg) { display: flex; flex-direction: column; overflow: hidden; }
+.vs2 .modal-content { padding: 0 24px 24px; overflow-y: auto; }
+.vs2 .app-confirm { max-width: 400px; padding: 24px; text-align: left; }
+
+/* ── Testa ─────────────────────────────────────────────────────── */
+.vs2 .modal-header {
+  position: sticky; top: 0; z-index: 5; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px;
+  padding: 20px 0 14px; background: var(--piano);
+}
+.vs2 .modal-header h2 { font-size: 21px; line-height: 1.2; font-weight: 750; color: var(--testo); }
+.vs2 .modal-close { flex: none; width: 44px; height: 44px; margin: -10px -12px 0 0; border: 0; background: none; color: var(--testo-2); font-size: 20px; cursor: pointer; }
+.vs2 :is(.dm-head, .tcx-head, .gc-head, .xlog-dhead) { display: flex; align-items: center; gap: 12px; padding: 20px 24px 12px; border: 0; background: var(--piano); color: var(--testo); }
+.vs2 :is(.dm-head, .tcx-head, .gc-head, .xlog-dhead) > i, .vs2 .app-confirm-icon { display: none; }
+.vs2 :is(.dm-head, .tcx-head, .gc-head, .xlog-dhead) :is(h3, h4) { font-size: 19px; line-height: 1.25; font-weight: 750; color: var(--testo); }
+.vs2 :is(.dm-head, .tcx-head, .gc-head, .xlog-dhead) small { display: block; font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; opacity: 1; color: var(--testo-3); }
+.vs2 .app-confirm-title { margin: 0 0 6px; font-size: 19px; font-weight: 750; color: var(--testo); }
+.vs2 .app-confirm-msg { margin: 0 0 18px; font-size: 15px; color: var(--testo-2); }
+
+/* ── Corpo e piede ─────────────────────────────────────────────── */
+.vs2 :is(.dm-body, .tcx-body, .gc-body, .xlog-dbody) { padding: 8px 24px 20px; overflow-y: auto; flex: 1 1 auto; min-height: 0; }
+.vs2 :is(.dm-foot, .tcx-foot, .gc-foot, .xlog-dfoot) { display: flex; gap: 10px; padding: 14px 24px calc(14px + env(safe-area-inset-bottom)); border-top: 1px solid var(--riga); background: var(--piano); }
+.vs2 .modal-actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 24px; }
+
+/* ── Pulsanti ──────────────────────────────────────────────────── */
+.vs2 :is(.btn, .tcx-btn, .gc-btn, .xlog-btn, .app-confirm-btn), .vs2 :is(.dm-foot, .dm-dlg) .dm-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 48px; padding: 0 16px;
+  border: 1.5px solid var(--riga); border-radius: var(--raggio); background: none; color: var(--testo);
+  font-size: 15px; font-weight: 650; text-decoration: none; cursor: pointer;
+}
+.vs2 :is(.btn-primary, .tcx-btn--pri, .gc-btn--pri, .xlog-btn--pri, .app-confirm-ok), .vs2 .dm-dlg .dm-btn--pri {
+  border-color: transparent; background: var(--rosso); color: var(--su-colore);
+}
+.vs2 :is(.btn, .tcx-btn, .gc-btn, .xlog-btn, .dm-btn):disabled { opacity: .5; cursor: default; }
+.vs2 .modal-actions > .btn { flex: 1 1 150px; }
+.vs2 .modal-actions > .btn-primary:first-child { flex-basis: 100%; }
+.vs2 :is(.tcx-foot, .gc-foot, .dm-foot, .xlog-dfoot, .app-confirm-actions) > button { flex: 1; }
+.vs2 .app-confirm-actions { display: flex; gap: 10px; }
+.vs2 .xlog-btn--mini, .vs2 .btn-sm { min-height: 40px; padding: 0 12px; font-size: 14px; }
+.vs2 .xlog-btn--danger { color: var(--rosso-testo); }
+/* I comandi che non si usano ogni giorno: in vista, ma senza peso. */
+.vs2 .og-comandi { display: flex; flex-wrap: wrap; flex: 1 1 100%; gap: 0 20px; }
+.vs2 .og-comandi button { min-height: 44px; border: 0; background: none; color: var(--testo-2); font-size: 15px; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .og-comandi .og-comandi__via { color: var(--rosso-testo); }
+
+/* ── Moduli ────────────────────────────────────────────────────── */
+.vs2 :is(.form-group, .dm-field, .xlog-field, .gc-giorno, .gc-note, .tcx-date, .tcx-notes) { display: block; margin: 0 0 16px; padding: 0; border: 0; background: none; }
+.vs2 :is(.form-group > label, .dm-label, .xlog-label, .gc-giorno, .gc-note, .tcx-date label, .tcx-notes label, .tcx-morning-grid label) {
+  font-size: 14px; font-weight: 600; letter-spacing: 0; text-transform: none; color: var(--testo-2);
+}
+.vs2 :is(.form-group > label, .dm-label, .xlog-label, .tcx-date label, .tcx-notes label) { display: block; margin: 0 0 6px; }
+.vs2 :is(.tcx-date, .tcx-notes) label i { display: none; }
+.vs2 :is(.form-control, .dm-input, .xlog-input, .gc-giorno input, .gc-note textarea, .tcx-date input, .tcx-notes textarea, .tcx-morning-grid input, .sr-input) {
+  display: block; width: 100%; min-height: 48px; padding: 10px 12px; border: 1.5px solid var(--testo-3); border-radius: var(--raggio);
+  background: var(--piano); color: var(--testo); font-size: 16px; line-height: 1.4;
+}
+.vs2 :is(.gc-giorno input, .gc-note textarea) { margin-top: 6px; }
+.vs2 .form-control:focus, .vs2 :is(.dm-input, .xlog-input, .tcx-dlg input, .tcx-dlg textarea, .gc-dlg textarea):focus { outline: 3px solid var(--z2); outline-offset: 1px; border-color: var(--testo-3); box-shadow: none; }
+.vs2 :is(.form-row, .dm-grid) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; }
+.vs2 :is(.dm-hint, .xlog-hint, .tcx-date-note, .gc-aiuto) { margin: 6px 0 0; font-size: 13px; color: var(--testo-3); }
+.vs2 .dm-note { margin: 0 0 18px; padding: 0; border: 0; background: none; font-size: 14px; color: var(--testo-2); }
+.vs2 .star-rating { display: flex; flex-direction: row-reverse; justify-content: flex-end; gap: 4px; }
+/* Fuori vista ma raggiungibili da tastiera: con display:none le stelle si
+   potevano scegliere solo col dito. */
+.vs2 .star-rating input { position: absolute; opacity: 0; }
+.vs2 .star-rating label { padding: 6px; font-size: 26px; color: var(--riga); cursor: pointer; }
+.vs2 .star-rating input:checked ~ label { color: var(--rosso); }
+.vs2 .star-rating input:focus-visible + label { outline: 3px solid var(--z2); }
+.vs2 .sr-chip { min-height: 40px; border-color: var(--riga) !important; color: var(--testo) !important; }
+
+/* ── Dettaglio dell'allenamento ────────────────────────────────── */
+.vs2 .detail-grid { display: flex; flex-wrap: wrap; gap: 14px 28px; padding-bottom: 4px; }
+.vs2 .detail-item { display: flex; flex-direction: column-reverse; min-width: 0; }
+.vs2 .detail-header { font-size: 13px; color: var(--testo-3); }
+.vs2 .detail-header i, .vs2 :is(.detail-section-title, .phase-title, .hrz-head h4, .xlog-head h4) i { display: none; }
+.vs2 .detail-value { font-size: 19px; line-height: 1.25; font-weight: 700; color: var(--testo); }
+/* L'obiettivo e' un paragrafo, non un numero. */
+.vs2 .detail-item--testo { flex: 1 1 100%; flex-direction: column; }
+.vs2 .detail-item--testo .detail-value { font-size: 15px; line-height: 1.5; font-weight: 400; color: var(--testo-2); }
+.vs2 :is(.detail-section, .phase-section, .hrz-block, .xlog-section) { margin: 22px 0 0; padding: 18px 0 0; border: 0; border-top: 1px solid var(--riga); background: none; }
+.vs2 :is(.detail-section-title, .phase-title, .hrz-head h4, .xlog-head h4) { margin: 0 0 8px; font-size: 17px; font-weight: 750; color: var(--testo); }
+.vs2 .phase-content { font-size: 15px; line-height: 1.55; color: var(--testo-2); overflow-wrap: anywhere; }
+.vs2 .phase-content :is(p, ul, ol) { margin: 0 0 10px; }
+.vs2 .phase-content :is(ul, ol) { padding-left: 20px; }
+.vs2 .phase-content li { margin-bottom: 5px; }
+.vs2 .phase-content strong { color: var(--testo); }
+.vs2 .md-table-wrap { overflow-x: auto; }
+.vs2 .md-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.vs2 .md-table :is(th, td) { padding: 8px 10px 8px 0; border-bottom: 1px solid var(--riga); text-align: left; vertical-align: top; }
+.vs2 .md-table th { color: var(--testo); }
+.vs2 :is(.no-details, .detail-nomap, .hrz-note) { font-size: 13px; color: var(--testo-3); }
+.vs2 .map-wrap { position: relative; }
+.vs2 .arc-map { height: 260px; border-radius: var(--raggio); background: var(--riga); overflow: hidden; }
+.vs2 .map-weather { position: absolute; top: 10px; right: 10px; z-index: 500; display: flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 99px; background: var(--piano); font-size: 14px; font-weight: 650; }
+.vs2 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vs2 .hrz-load { background: none; color: var(--testo-2); }
+.vs2 .hrz-name, .vs2 .hrz-pct { color: var(--testo-3); }
+.vs2 .hrz-time { color: var(--testo); }
+.vs2 .hrz-bar { background: var(--riga); }
+
+/* ── Garmin e file ─────────────────────────────────────────────── */
+.vs2 .gc-lista { display: flex; flex-direction: column; margin-bottom: 16px; font-size: 15px; }
+.vs2 .gc-att { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; padding: 12px 0; border-bottom: 1px solid var(--riga); }
+.vs2 .gc-att.is-scelta { box-shadow: inset 4px 0 0 var(--rosso); padding-left: 14px; }
+.vs2 .gc-att input { width: 22px; height: 22px; accent-color: var(--navy); }
+.vs2 .gc-info { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 0 12px; cursor: pointer; }
+.vs2 .gc-ora { font-weight: 700; }
+.vs2 .gc-testo { display: flex; flex-direction: column; }
+.vs2 .gc-nome { font-weight: 650; }
+.vs2 .gc-dett { font-size: 13px; color: var(--testo-3); }
+.vs2 .gc-prim { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--testo-2); }
+.vs2 .gc-prim input:disabled + span { color: var(--testo-3); }
+.vs2 .gc-esito { grid-column: 2 / -1; font-size: 13px; }
+.vs2 .gc-esito:empty { display: none; }
+.vs2 .gc-esito--ok { font-weight: 650; }
+.vs2 :is(.gc-esito--ko, .gc-errore) { color: var(--rosso-testo); font-weight: 600; }
+.vs2 .tcx-drop { border: 2px dashed var(--testo-3); border-radius: var(--raggio); background: none; color: var(--testo-2); }
+.vs2 :is(.tcx-drop i, .tcx-pv-title i) { color: var(--navy); }
+.vs2 :is(.tcx-drop b, .tcx-pv-title, .tcx-metric .v, .tcx-blk-n) { color: var(--testo); }
+.vs2 .tcx-metric { display: flex; flex-direction: column-reverse; padding: 4px 0; background: none; }
+.vs2 .tcx-metric .l { font-size: 13px; font-weight: 400; letter-spacing: 0; text-transform: none; color: var(--testo-3); }
+.vs2 .tcx-metric .v { font-size: 19px; }
+.vs2 .tcx-warn { padding: 0 0 0 14px; border: 0; border-left: 4px solid var(--rosso); border-radius: 0; background: none; font-size: 14px; color: var(--testo); }
+.vs2 .tcx-dlg :is(.tcx-date, .tcx-notes, .tcx-morning, .tcx-blocks) { margin-top: 18px; }
+.vs2 :is(.tcx-morning, .tcx-blocks) { padding: 0; border: 0; border-top: 1px solid var(--riga); border-radius: 0; background: none; }
+.vs2 .tcx-morning > summary, .vs2 .tcx-blocks-h { padding: 14px 0; font-size: 15px; letter-spacing: 0; text-transform: none; color: var(--testo); }
+.vs2 .tcx-morning > summary small { color: var(--testo-3); }
+.vs2 .tcx-morning[open] > summary { border: 0; }
+.vs2 .tcx-morning-grid { padding: 0; }
+.vs2 .tcx-morning > .tcx-date-note { padding: 10px 0 0; }
+.vs2 .tcx-blocks li { border-color: var(--riga); color: var(--testo-2); }
+.vs2 :is(.tcx-blk-t, .tcx-blk-d) { color: var(--testo-2); }
+.vs2 .tcx-blk-x { min-width: 40px; min-height: 40px; color: var(--testo-3); }
+
+/* ── Registro palestra ─────────────────────────────────────────── */
+.vs2 :is(.xlog-empty, .xlog-ex) { padding: 10px 0; background: none; text-align: left; color: var(--testo-2); }
+.vs2 .xlog-ex { border-bottom: 1px solid var(--riga); border-radius: 0; }
+.vs2 :is(.xlog-ex-name, .xlog-set, .xlog-set b) { color: var(--testo); }
+.vs2 :is(.xlog-ex-sum, .xlog-prog-note, .xlog-prog) { color: var(--testo-3); }
+.vs2 .xlog-set { border-color: var(--riga); border-radius: 4px; }
+.vs2 .xlog-set--top { border-color: var(--navy); background: none; }
+.vs2 .xlog-spark-bar { background: var(--z1); }
+.vs2 .xlog-spark-bar.is-last { background: var(--navy); }
+
+/* ── Avvisi ────────────────────────────────────────────────────── */
+/* Uno alla volta, sopra la barra. La striscia a sinistra e' rossa solo
+   per gli errori; il testo e' sempre bianco su navy: leggibile qualunque
+   sia il tipo. */
+.vs2 .toast {
+  position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 11000;
+  display: flex; align-items: center; gap: 12px; max-width: 480px; margin: 0 auto; padding: 14px 8px 14px 18px;
+  border-left: 5px solid var(--z2); border-radius: var(--raggio); background: var(--navy); color: var(--su-colore); font-size: 15px;
+}
+.vs2 .toast:is(.error, .warning) { border-left-color: var(--rosso); }
+.vs2 .toast-icon { display: none; }
+.vs2 .toast-message { flex: 1; }
+.vs2 .toast-action { display: block; margin-top: 4px; color: var(--su-colore); font-weight: 700; text-underline-offset: 3px; }
+.vs2 .toast-close { width: 44px; height: 44px; border: 0; background: none; color: var(--su-colore); font-size: 22px; cursor: pointer; }
+.vs2 .toast-fade-out { opacity: 0; transition: opacity .3s; }
+@keyframes toastSlideIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+
+.vs2 .loading-overlay { position: fixed; inset: 0; z-index: 1500; display: flex; align-items: center; justify-content: center; background: none; pointer-events: all; }
+.vs2 .loading-spinner { display: flex; align-items: center; gap: 10px; padding: 12px 20px; border-radius: 99px; background: var(--navy); color: var(--su-colore); font-size: 15px; box-shadow: 0 8px 24px var(--velo); }
+
+.vs2 .offline-banner { display: none; padding: 10px 16px; background: var(--rosso); color: var(--su-colore); font-size: 14px; text-align: center; }
+.vs2 .offline-banner.visible { display: block; }
+.vs2 .offline-banner.online { background: var(--navy); }
+.vs2 .pwa-install-bar { position: fixed; left: 16px; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); z-index: 900; display: flex; align-items: center; gap: 12px; max-width: 480px; margin: 0 auto; padding: 14px 16px; border-radius: var(--raggio); background: var(--piano); box-shadow: 0 10px 30px var(--velo); }
+.vs2 .pwa-install-icon { display: none; }
+.vs2 .pwa-install-text { flex: 1; font-size: 15px; }
+.vs2 .pwa-install-text small { display: block; font-size: 13px; color: var(--testo-3); }
+.vs2 .pwa-install-actions { display: flex; gap: 8px; }
+
+.vs2 .notification-container { position: fixed; top: 16px; right: 16px; left: 16px; z-index: 10500; display: flex; flex-direction: column; align-items: flex-end; gap: 10px; pointer-events: none; }
+.vs2 .notification-toast { display: flex; gap: 12px; width: 100%; max-width: 400px; padding: 14px 16px; border-radius: var(--raggio); background: var(--piano); box-shadow: 0 10px 30px var(--velo); cursor: pointer; pointer-events: auto; }
+.vs2 .notification-toast.closing { opacity: 0; transition: opacity .3s; }
+.vs2 .notification-toast-content { flex: 1; font-size: 14px; color: var(--testo-2); }
+.vs2 .notification-toast-title { font-weight: 700; color: var(--testo); }
+.vs2 .notification-toast-close { width: 40px; border: 0; background: none; color: var(--testo-3); }
+
+/* ── Timer ─────────────────────────────────────────────────────── */
+.vs2 .timer-panel { position: fixed; right: 16px; bottom: calc(84px + env(safe-area-inset-bottom)); left: 16px; z-index: 901; max-width: 360px; margin-left: auto; border: 1px solid var(--testo-3); border-radius: 12px; background: var(--navy); color: var(--su-colore); box-shadow: 0 16px 40px var(--velo); overflow: hidden; }
+.vs2 .timer-panel-header { display: flex; justify-content: space-between; align-items: center; padding: 8px 8px 0 20px; font-weight: 700; }
+.vs2 .timer-panel i { display: none; }
+.vs2 .timer-panel-close { width: 44px; height: 44px; border: 0; background: none; color: inherit; font-size: 20px; cursor: pointer; }
+.vs2 .timer-panel-close i { display: inline; }
+.vs2 .timer-phases { display: flex; gap: 4px; padding: 4px 16px; }
+.vs2 .timer-phase { flex: 1; min-height: 44px; border: 0; border-bottom: 3px solid transparent; background: none; color: var(--z1); font-size: 13px; cursor: pointer; }
+.vs2 .timer-phase.active { border-bottom-color: var(--rosso); color: var(--su-colore); font-weight: 700; }
+.vs2 .timer-display { padding: 16px 20px 10px; }
+.vs2 .timer-time { font-size: 64px; line-height: 1; font-weight: 850; font-style: italic; font-stretch: 116%; font-variant-numeric: tabular-nums; }
+.vs2 .timer-phase-label { display: none; }
+.vs2 .timer-progress-bar { height: 8px; margin: 4px 20px; background: var(--testo-3); transform: skewX(var(--scia)); }
+.vs2 .timer-progress-fill { height: 100%; background: var(--rosso); }
+.vs2 .timer-controls { display: flex; gap: 10px; padding: 14px 20px; }
+.vs2 .timer-controls .btn { flex: 1; }
+.vs2 .timer-controls .btn-secondary { border-color: var(--testo-3); color: var(--su-colore); }
+.vs2 .timer-elapsed { padding: 0 20px 18px; font-size: 13px; color: var(--z1); }
+
+@media (max-width: 520px) {
+  /* Su telefono le finestre salgono dal basso, a portata di pollice. */
+  .vs2 :is(.modal, .dm-ov, .tcx-ov, .gc-ov, .xlog-ov) { align-items: flex-end; padding: 40px 0 0; }
+  .vs2 :is(.modal-content, .dm-dlg, .tcx-dlg, .gc-dlg, .xlog-dlg) { max-width: none; max-height: calc(100dvh - 40px); border-radius: 14px 14px 0 0; }
+  .vs2 .modal-content { padding-bottom: calc(24px + env(safe-area-inset-bottom)); }
+  .vs2 .gc-att { grid-template-columns: auto minmax(0, 1fr); }
+  .vs2 .gc-prim { grid-column: 2; }
+}

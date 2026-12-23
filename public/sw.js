@@ -313,7 +313,14 @@
 //         partono raggruppate per campi presenti; riempire i mancanti
 //         con null avrebbe cancellato i valori già scritti.
 //         E la pagina offline ora porta la firma, come tutte le altre.
-const CACHE_NAME  = 'didio-v81';
+//   v82 → Versione 2.0, prima pagina: Oggi. Una seduta in grande con la
+//         sua forma, la settimana disegnata, le schede da fare in una
+//         riga ciascuna (i comandi sono nel dettaglio), menu in basso.
+//         Tre correzioni venute fuori rifacendola: il collegamento
+//         "Vai all'Archivio" dopo un import non era mai comparso; fra
+//         mezzanotte e l'una "oggi" era ancora ieri; "Completa a mano"
+//         dal dettaglio si apriva dietro al dettaglio.
+const CACHE_NAME  = 'didio-v82';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -321,13 +328,17 @@ const PRECACHE = [
   '/offline.html',
   '/css/styles.css',
   '/css/enhanced-design.css',
-  '/css/dashboard-enhanced.css',
-  '/css/fase1-features.css',
-  '/css/fase3-features.css',
   '/css/notifications.css',
   '/css/app-nav.css',
   '/css/archivio.css',
   '/css/hr-zones.css',
+  '/css/vs2.css',
+  '/css/vs2-finestre.css',
+  '/css/oggi.css',
+  '/fonts/archivo.woff2',
+  '/fonts/archivo-italic.woff2',
+  '/js/sagoma.js',
+  '/js/oggi.js',
   '/js/utils.js',
   '/js/app-core.js',
   '/js/app-nav.js',

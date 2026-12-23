@@ -82,7 +82,8 @@
       }).addTo(map);
 
       var line = L.polyline(track, {
-        color: '#4e54c8',
+        // Nelle pagine 2.0 il colore viene dal marchio.
+        color: getComputedStyle(el).getPropertyValue('--rosso').trim() || '#4e54c8',
         weight: 4,
         opacity: 0.9,
         lineJoin: 'round',

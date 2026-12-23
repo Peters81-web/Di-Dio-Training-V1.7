@@ -43,7 +43,7 @@ const ARC  = fs.readFileSync(p('public', 'js', 'archivio.js'), 'utf8');
 const HR   = fs.readFileSync(p('public', 'js', 'hr-model.js'), 'utf8');
 const HTML = fs.readFileSync(p('public', 'html', 'dashboard.html'), 'utf8');
 const MIG  = fs.readFileSync(p('migrations', '010-garmin-zone-load.sql'), 'utf8');
-const CSS  = fs.readFileSync(p('public', 'css', 'dashboard-enhanced.css'), 'utf8');
+const CSS  = fs.readFileSync(p('public', 'css', 'vs2-finestre.css'), 'utf8');
 
 let pass = 0, fail = 0;
 function check(name, actual, expected) {
@@ -505,15 +505,17 @@ checkTrue('planId validato come uuid',
 checkTrue('activityId validato come numero',
   /Number\.isFinite\(activityId\)/.test(COMPLETA));
 checkTrue('il testo passa dall escape', /function esc\(/.test(CLI) && /esc\(a\.nome/.test(CLI));
-checkTrue('il pulsante c e nella card e nel dettaglio',
-  (DASH.match(/completeFromGarmin\('\$\{workout\.id\}'\)/g) || []).length === 2);
+checkTrue('il pulsante c e sulla seduta di oggi',
+  /onclick="completeFromGarmin\('\$\{escapeHtml\(w\.id\)\}'\)">Prendi da Garmin/.test(DASH));
+checkTrue('e nel dettaglio, che prima si chiude',
+  /closeModal\('workoutDetailsModal'\);completeFromGarmin\('\$\{workout\.id\}'\)/.test(DASH));
 checkTrue('lo script e caricato DOPO dashboard.js',
   HTML.indexOf('/js/garmin-complete.js') > HTML.indexOf('/js/dashboard.js'),
   'usa window.findWorkout e window.dashboardRefresh, esposti da li');
 checkTrue('che infatti li espone',
   /window\.findWorkout = function/.test(DASH) && /window\.dashboardRefresh = function/.test(DASH));
 checkTrue('la finestra scorre con piu attivita',
-  /\.gc-body \{[^}]*min-height: 0/.test(CSS),
+  /\.gc-body[,)][^{]*\{[^}]*min-height: 0/.test(CSS),
   'stessa trappola gia vista nella finestra dell import da file');
 
 console.log('\n— la migrazione 010 —');
