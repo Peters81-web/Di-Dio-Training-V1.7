@@ -59,7 +59,8 @@ const MIGRATION_COLUMNS = [
 // chiamare isMissingTableError.
 const MIGRATION_TABLES = [
   'exercise_sets',                    // 006
-  'daily_metrics'                     // 007
+  'daily_metrics',                    // 007
+  'coach_messages'                    // 012
 ];
 
 // Indizi che nelle vicinanze esiste un ripiego.

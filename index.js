@@ -53,6 +53,7 @@ const HTML_MAP = {
   'reset-password.html': path.join(HTML_DIR, 'reset-password.html'),
   'dashboard.html':      path.join(HTML_DIR, 'dashboard.html'),
   'ai-trainer.html':     path.join(HTML_DIR, 'ai-trainer.html'),
+  'alex.html':           path.join(HTML_DIR, 'alex.html'),
   'workout.html':        path.join(HTML_DIR, 'workout.html'),
   'profile.html':        path.join(HTML_DIR, 'profile.html'),
   'stats.html':          path.join(HTML_DIR, 'stats.html'),
@@ -538,7 +539,10 @@ app.get('/register',       (req, res) => sendHtmlFile(res, 'register.html'));
 // Qui porta il link di "Password dimenticata".
 app.get('/reset-password', (req, res) => sendHtmlFile(res, 'reset-password.html'));
 app.get('/dashboard',      (req, res) => sendHtmlFile(res, 'dashboard.html'));
-app.get('/ai-trainer',     (req, res) => sendHtmlFile(res, 'ai-trainer.html'));
+// Il Coach e' Alex. Chi non ce l'ha viene mandato da alex.js al generatore
+// di piani, che ora ha un indirizzo suo.
+app.get('/ai-trainer',     (req, res) => sendHtmlFile(res, 'alex.html'));
+app.get('/bozza',          (req, res) => sendHtmlFile(res, 'ai-trainer.html'));
 app.get('/workout',        (req, res) => sendHtmlFile(res, 'workout.html'));
 app.get('/profile',        (req, res) => sendHtmlFile(res, 'profile.html'));
 app.get('/stats',          (req, res) => sendHtmlFile(res, 'stats.html'));
@@ -2902,6 +2906,86 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
   } catch (err) {
     logErr('Garmin recupera:', err);
     return res.status(500).json({ error: 'Recupero non riuscito: ' + err.message });
+  }
+});
+
+// ─── Alex, il coach ───────────────────────────────────────────────────────────
+//
+// Alex e' un'attivita' programmata su claude.ai con un innesco via API. Qui
+// non arriva la sua risposta: si dice solo "c'e' un messaggio, e' questo", e
+// lui la scrive in coach_messages dopo un paio di minuti.
+//
+// NEL TESTO DELL'INNESCO C'E' SOLO L'ID DEL MESSAGGIO. Le parole dell'utente
+// Alex le legge dal database, dove si sa chi le ha scritte.
+//
+// CHI PUO' USARLO: un messaggio in coach_messages lo puo' scrivere solo chi e'
+// in coach_utenti (regole della migrazione 012). La richiesta parte col token
+// dell'utente, quindi vede solo i suoi: chi non ha Alex non ha nulla da mandare.
+const ALEX_ID = process.env.ALEX_ROUTINE_ID || 'trig_01RZjoGkkM8KF2s7j9XTNNbk';
+const ALEX_TIMEOUT_MS = 20000;
+// Dopo quanto si puo' ritentare un messaggio partito e rimasto senza risposta.
+const ALEX_RIPROVA_MIN = 10;
+
+/** Perche' Alex non e' partito, in una frase utile a chi deve rimediare. */
+function alexMotivo(stato, attesa) {
+  if (stato === 401 || stato === 403) return 'Il codice di Alex non è più valido: va rigenerato su claude.ai e aggiornato su Vercel (ALEX_FIRE_TOKEN).';
+  if (stato === 404) return 'L’attività programmata di Alex non esiste più su claude.ai.';
+  if (stato === 400) return 'Alex è in pausa: riattiva la sua attività programmata su claude.ai.';
+  if (stato === 429) return 'Alex ha raggiunto il limite di utilizzo.' + (attesa ? ' Riprova fra ' + (attesa >= 90 ? Math.ceil(attesa / 60) + ' minuti.' : attesa + ' secondi.') : ' Riprova più tardi.');
+  return 'claude.ai non risponde. Riprova fra qualche minuto.';
+}
+
+app.post('/api/alex', requireAuth, async (req, res) => {
+  const id = String((req.body && req.body.id) || '');
+  if (!/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id)) {
+    return res.status(400).json({ error: 'Messaggio non valido.' });
+  }
+  const intestazioni = { 'Authorization': `Bearer ${req.userToken}`, 'apikey': SUPABASE_ANON_KEY,
+                         'Content-Type': 'application/json', 'Prefer': 'return=representation' };
+  const segna = (filtro, valori) => fetch(`${SUPABASE_URL}/rest/v1/coach_messages?id=eq.${id}&autore=eq.io${filtro}&select=id`,
+    { method: 'PATCH', headers: intestazioni, body: JSON.stringify(valori), signal: AbortSignal.timeout(AUTH_TIMEOUT_MS) });
+
+  try {
+    // Si prenota PRIMA di chiamare: due tocchi, o due telefoni, non devono
+    // far partire Alex due volte. L'innesco non sa riconoscere un doppione.
+    const vecchio = new Date(Date.now() - ALEX_RIPROVA_MIN * 60000).toISOString();
+    const r = await segna(`&or=(stato.in.(nuovo,errore),and(stato.eq.inviato,inviato_il.lt.%22${vecchio}%22))`,
+      { stato: 'inviato', inviato_il: new Date().toISOString() });
+    const righe = r.ok ? await r.json() : null;
+    if (!righe) {
+      logErr('Alex, prenotazione:', r.status, (await r.text()).slice(0, 200));
+      return res.status(502).json({ error: 'Il messaggio non si riesce a leggere. Riprova.' });
+    }
+    if (!righe.length) return res.status(409).json({ error: 'Questo messaggio è già partito, o non c’è più.' });
+
+    const token = process.env.ALEX_FIRE_TOKEN;
+    let motivo = 'Manca il codice di Alex: su Vercel, Settings, Environment Variables, ALEX_FIRE_TOKEN. Poi un redeploy.', stato = 503;
+    if (token) {
+      try {
+        const a = await fetch(`https://api.anthropic.com/v1/claude_code/routines/${ALEX_ID}/fire`, {
+          method: 'POST', signal: AbortSignal.timeout(ALEX_TIMEOUT_MS),
+          headers: { 'Authorization': `Bearer ${token.trim()}`, 'Content-Type': 'application/json',
+                     'anthropic-version': '2023-06-01', 'anthropic-beta': 'experimental-cc-routine-2026-04-01' },
+          body: JSON.stringify({ text: 'Messaggio: ' + id })
+        });
+        if (a.ok) return res.json({ partito: true });
+        stato = a.status === 429 ? 429 : 502;
+        motivo = alexMotivo(a.status, parseRetryAfter(a.headers.get('retry-after'), ''));
+        logErr('Alex non è partito:', a.status, (await a.text()).slice(0, 300));
+      } catch (err) {
+        // Scaduto il tempo, potrebbe essere partito lo stesso: resta
+        // 'inviato' e la pagina aspetta. Un secondo innesco costerebbe
+        // una seconda sessione per la stessa domanda.
+        if (err.name === 'TimeoutError') return res.json({ partito: true });
+        logErr('Alex non è partito:', err);
+        stato = 502; motivo = alexMotivo(0);
+      }
+    }
+    await segna('', { stato: 'errore' }).catch(e => logErr('Alex, stato:', e));
+    return res.status(stato).json({ error: motivo });
+  } catch (err) {
+    logErr('Alex:', err);
+    return res.status(502).json({ error: 'Il database non risponde. Riprova.' });
   }
 });
 

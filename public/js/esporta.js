@@ -16,7 +16,7 @@
   // Le tabelle della copia, e come chiamarle se qualcosa va storto.
   var TABELLE = [['profiles', 'il profilo', 'id'], ['workout_plans', 'le schede'], ['completed_workouts', 'le sedute'], ['body_measurements', 'le misure'],
                  ['daily_metrics', 'i dati del risveglio'], ['exercise_sets', 'le serie di palestra'], ['specific_goals', 'gli obiettivi'],
-                 ['training_programs', 'i programmi'], ['weekly_summaries', 'i riepiloghi']];
+                 ['training_programs', 'i programmi'], ['weekly_summaries', 'i riepiloghi'], ['coach_messages', 'i messaggi con Alex']];
   var ATTIVITA = { running: 'Corsa', gym: 'Palestra', cycling: 'Bici', yoga: 'Yoga', mobility: 'Mobilità', walking: 'Camminata' };
 
   function due(n) { return String(n).padStart(2, '0'); }

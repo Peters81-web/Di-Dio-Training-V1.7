@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Coach - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/vs2-finestre.css">
+    <link rel="stylesheet" href="/css/ai-trainer.css">
+    <link rel="stylesheet" href="/css/alex.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#12294A">
+</head>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
+
+<main id="mainContent">
+    <section class="vs-notte" aria-label="Scrivi ad Alex">
+        <form class="vs-pagina vs-fascia vs-pila" id="modulo">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><div class="co-dove">Coach</div></div>
+            </div>
+            <h1 class="vs-titolo vs-titolo--medio"><label for="testo">Scrivi ad Alex</label></h1>
+            <div>
+                <textarea id="testo" class="co-campo" rows="3" maxlength="2000" aria-describedby="aiuto"
+                    placeholder="Un dolore, un giorno da spostare, un dubbio sulla seduta"></textarea>
+                <p class="vs-nota al-aiuto" id="aiuto">Legge le tue sedute, i risvegli e gli obiettivi. Risponde in un paio di minuti.</p>
+            </div>
+            <div id="spunti" class="co-spunti" role="group" aria-label="Per cominciare"></div>
+            <button type="submit" id="invia" class="vs-btn co-genera" disabled>Invia</button>
+            <p id="errore" class="al-errore" role="alert"></p>
+        </form>
+    </section>
+
+    <div class="vs-pagina co-corpo al-corpo">
+        <!-- Attesa: display controllato SOLO da JavaScript -->
+        <section id="attesa" class="co-attesa vs-notte" style="display:none;" role="status">
+            <div class="vs-sagoma" aria-hidden="true"><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="2"></span><span class="vs-sagoma__b" data-z="4"></span><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="4"></span><span class="vs-sagoma__b" data-z="1"></span><span class="vs-sagoma__b" data-z="5"></span><span class="vs-sagoma__b" data-z="2"></span><span class="vs-sagoma__b" data-z="1"></span></div>
+            <p class="vs-sezione">Alex sta guardando i tuoi dati</p>
+            <p class="vs-testo">Puoi chiudere la pagina: la risposta la trovi qui.</p>
+        </section>
+
+        <div id="messaggi"><p class="vs-testo">Leggo i messaggi…</p></div>
+        <button type="button" id="altri" class="vs-btn vs-btn--linea" hidden>Messaggi precedenti</button>
+
+        <section class="al-bozza">
+            <h2 class="vs-sezione">Ti serve un piano da zero, subito?</h2>
+            <p class="vs-testo">Il generatore scrive una bozza in un minuto. Non ti conosce come Alex.</p>
+            <a class="vs-link" href="/bozza">Apri la bozza veloce</a>
+        </section>
+    </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/utils.js"></script>
+<!-- plan-days.js prima di oggi.js, che lo usa per i titoli; alex.js per ultimo -->
+<script src="/js/hr-model.js"></script>
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/sagoma.js"></script>
+<script src="/js/md-lite.js"></script>
+<script src="/js/proposta.js"></script>
+<script src="/js/alex.js"></script>
+</body>
+</html>
