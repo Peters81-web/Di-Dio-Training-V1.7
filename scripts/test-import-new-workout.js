@@ -35,7 +35,7 @@ const WORK_HTML = fs.readFileSync(p('public', 'html', 'workout.html'), 'utf8');
 const SCHEDA    = fs.readFileSync(p('public', 'js', 'scheda.js'), 'utf8');
 const UTILS     = fs.readFileSync(p('public', 'js', 'utils.js'), 'utf8');
 const TCX       = fs.readFileSync(p('public', 'js', 'tcx-import.js'), 'utf8');
-const CSS       = fs.readFileSync(p('public', 'css', 'styles.css'), 'utf8');
+const CSS       = fs.readFileSync(p('public', 'css', 'vs2-finestre.css'), 'utf8');
 const VS2CSS    = fs.readFileSync(p('public', 'css', 'vs2.css'), 'utf8');
 const SW        = fs.readFileSync(p('public', 'sw.js'), 'utf8');
 

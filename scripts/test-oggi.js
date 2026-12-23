@@ -119,6 +119,15 @@ check('dopo la gara la riga sparisce', O.garaAParole(O.gara(gare, '2027-02-15'))
   await p.click('#timerFab');
   check('il timer si apre dal menu, che si chiude', [await p.locator('#timerPanel').isVisible(), await p.locator('#menuUtente').getAttribute('open')], [true, null]);
   await p.click('#timerClose');
+  await p.evaluate(() => window.viewWorkout('a24'));
+  await p.locator('#workoutDetailsModal').getByText('Completa a mano').click();
+  check('dal dettaglio a "Com e andata": una finestra lascia il posto all altra', [await p.locator('#workoutDetailsModal').count(), await p.locator('#completeWorkoutModal').isVisible()], [0, true]);
+  await p.click('#completeWorkoutModal .modal-close');
+  check('la X la chiude, e la pagina torna a scorrere', [await p.locator('#completeWorkoutModal').isVisible(), await p.evaluate(() => document.body.style.overflow)], [false, '']);
+  await p.evaluate(() => window.viewWorkout('a24'));
+  await p.locator('#workoutDetailsModal').getByText('Prendi da Garmin').click();
+  check('e "Prendi da Garmin" toglie il dettaglio di mezzo', [await p.locator('#workoutDetailsModal').count(), await p.locator('.gc-ov').count()], [0, 1]);
+  await p.evaluate(() => { document.querySelector('.gc-ov').remove(); document.body.style.overflow = ''; });
   await p.click('#menuUtente summary');
   await p.click('#logoutBtn');
   check('si esce una volta sola', await p.evaluate(() => window.__uscite), 1);

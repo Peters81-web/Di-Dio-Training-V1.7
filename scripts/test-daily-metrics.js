@@ -217,9 +217,6 @@ const UTILS = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'js', 'utils.js'), 'utf8');
 const CSS_DASH = fs.readFileSync(
   path.join(__dirname, '..', 'public', 'css', 'vs2-finestre.css'), 'utf8');
-const CSS_BASE = fs.readFileSync(
-  path.join(__dirname, '..', 'public', 'css', 'styles.css'), 'utf8');
-
 checkTrue('il toast porta entrambe le convenzioni',
   /toast\.className = `toast toast-\$\{type\} \$\{type\}`/.test(UTILS));
 
@@ -236,10 +233,6 @@ checkTrue('l avviso ha fondo e testo nella stessa regola',
   regolaToast);
 checkTrue('e nessun tipo cambia solo uno dei due',
   !/\.toast[-.:][^{]*(success|error|warning|info)[^{]*\{[^}]*(background|[^-]color:)/.test(CSS_DASH));
-// Le pagine non ancora rifatte usano styles.css, dove il testo e' scuro
-// su fondo chiaro: guai se diventasse bianco senza un fondo suo.
-checkTrue('nelle altre pagine il testo non e bianco',
-  !/\.toast\s*\{[^}]*(?<!-)color:\s*(white|#fff)/i.test(CSS_BASE));
 
 console.log('\n' + (fail === 0
   ? `  Tutti i ${pass} controlli delle metriche di recupero superati.`

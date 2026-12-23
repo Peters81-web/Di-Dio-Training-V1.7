@@ -52,13 +52,11 @@ const HTML_MAP = {
   'register.html':       path.join(HTML_DIR, 'register.html'),
   'reset-password.html': path.join(HTML_DIR, 'reset-password.html'),
   'dashboard.html':      path.join(HTML_DIR, 'dashboard.html'),
-  'planner.html':        path.join(HTML_DIR, 'planner.html'),
   'ai-trainer.html':     path.join(HTML_DIR, 'ai-trainer.html'),
   'workout.html':        path.join(HTML_DIR, 'workout.html'),
   'profile.html':        path.join(HTML_DIR, 'profile.html'),
   'stats.html':          path.join(HTML_DIR, 'stats.html'),
   'weekly_summary.html': path.join(HTML_DIR, 'weekly_summary.html'),
-  'reports.html':        path.join(HTML_DIR, 'reports.html'),
   'archivio.html':       path.join(HTML_DIR, 'archivio.html'),
   // Il campionario della grafica 2.0: non e' collegato da nessun menu.
   'stile.html':          path.join(HTML_DIR, 'stile.html'),
@@ -540,13 +538,15 @@ app.get('/register',       (req, res) => sendHtmlFile(res, 'register.html'));
 // Qui porta il link di "Password dimenticata".
 app.get('/reset-password', (req, res) => sendHtmlFile(res, 'reset-password.html'));
 app.get('/dashboard',      (req, res) => sendHtmlFile(res, 'dashboard.html'));
-app.get('/planner',        (req, res) => sendHtmlFile(res, 'planner.html'));
 app.get('/ai-trainer',     (req, res) => sendHtmlFile(res, 'ai-trainer.html'));
 app.get('/workout',        (req, res) => sendHtmlFile(res, 'workout.html'));
 app.get('/profile',        (req, res) => sendHtmlFile(res, 'profile.html'));
 app.get('/stats',          (req, res) => sendHtmlFile(res, 'stats.html'));
 app.get('/weekly_summary', (req, res) => sendHtmlFile(res, 'weekly_summary.html'));
-app.get('/reports',        (req, res) => sendHtmlFile(res, 'reports.html'));
+// Planner e Report non ci sono piu': chi ha ancora l'indirizzo arriva alla
+// pagina che ne ha preso il posto, non all'accesso.
+app.get('/planner',        (req, res) => res.redirect('/weekly_summary'));
+app.get('/reports',        (req, res) => res.redirect('/stats'));
 app.get('/archivio',       (req, res) => sendHtmlFile(res, 'archivio.html'));
 app.get('/stile',          (req, res) => sendHtmlFile(res, 'stile.html'));
 
