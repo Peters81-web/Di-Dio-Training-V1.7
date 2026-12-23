@@ -417,11 +417,29 @@ console.log('\n— e se non si capisce niente, lo dice SUBITO —');
 // Salva — magari minuti dopo — arrivava "Nessun allenamento da salvare".
 checkTrue('avvisa quando non ha riconosciuto nessuna scheda',
   /if \(!generatedWorkouts\.length\)/.test(AI));
-checkTrue('spiegando che il pulsante Salva non funzionera',
-  /Il pulsante Salva non/.test(AI));
-checkTrue('e senza nascondere il piano, che resta copiabile a mano',
-  /elements\.aiResponse\.prepend\(avviso\)/.test(AI),
-  'prepend, non innerHTML: il testo generato non va buttato');
+// Che lo si dica, e che il testo resti leggibile, si prova sulla pagina
+// vera in test-coach.js.
+
+console.log('\n— i minuti accanto al nome delle sezioni —');
+const conMinuti = parsePlanBlocks('### Giorno 1 — 27/08/2026: Corsa\n#### Riscaldamento (5-10 minuti)\n- x\n' +
+  '#### Fase Principale (30 minuti)\n- x\n**Defaticamento: 5 min**\n- x\n#### Note e Consigli\nNiente.\n');
+check('si sommano, col mezzo dell intervallo', conMinuti[0].minuti, 43);
+check('senza, zero: non si inventano', parsePlanBlocks('### Giorno 1: Corsa\n#### Fase Principale\n- 30 min\n')[0].minuti, 0);
+
+console.log('\n— introduzione e conclusioni con un titolo loro —');
+const TITOLATO = '## Introduzione\nParto da 137 bpm.\n### Giorno 1: Corsa\n#### Fase Principale\n- 30 min\n' +
+  '### Giorno 2: Palestra\nTre giri.\n## Consigli finali\nBevi.\n';
+check('non diventano schede', parsePlanBlocks(TITOLATO).map(b => b.title), ['Giorno 1: Corsa', 'Giorno 2: Palestra']);
+check('l introduzione si legge a parte', PlanDays.planIntro(TITOLATO), '## Introduzione\nParto da 137 bpm.');
+check('anche senza titolo', PlanDays.planIntro('Ciao.\n\n### Giorno 1: Corsa\n- 30 min'), 'Ciao.');
+check('un piano che non scrive mai "Giorno" si legge lo stesso',
+  parsePlanBlocks('### 24 Agosto – Corsa\n- 30 min\n### 25 Agosto – Palestra\n- giri\n').length, 2);
+
+console.log('\n— il tipo di seduta lo dice il titolo —');
+check('ognuno il suo', ['Palestra – Forza', 'Corsa – Zone 2 + Core', 'Ciclismo (Zona 1-2)', 'Yoga dolce', 'Mobilità', 'Camminata veloce']
+  .map(PlanDays.activityOf), ['gym', 'running', 'cycling', 'yoga', 'mobility', 'walking']);
+check('vale la parola che viene prima', PlanDays.activityOf('Corsa e forza'), 'running');
+check('se non dice niente, null', PlanDays.activityOf('Giornata chiave'), null);
 
 console.log('\n— il service worker serve i file nuovi —');
 checkTrue('plan-days.js è nel precache', /'\/js\/plan-days\.js'/.test(SW));

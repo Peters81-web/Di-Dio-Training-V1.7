@@ -334,7 +334,11 @@
 //         status 'da_fare' e le schede passate mai svolte; le zone mettevano
 //         tutta la seduta in quella della media; i km di bici finivano in
 //         quelli di corsa. I file condivisi da Android arrivano su Oggi.
-const CACHE_NAME  = 'didio-v85';
+//   v86 → Versione 2.0: il Coach. Il piano generato si vede come schede,
+//         ognuna con la sua sagoma, e si salva con un tocco. La durata e'
+//         quella scritta nel piano (era sempre 45 minuti) e il tipo quello
+//         del titolo (la palestra in un piano di corsa finiva in corsa).
+const CACHE_NAME  = 'didio-v86';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -350,6 +354,7 @@ const PRECACHE = [
   '/css/vs2-finestre.css',
   '/css/oggi.css',
   '/css/statistiche.css',
+  '/css/ai-trainer.css',
   '/fonts/archivo.woff2',
   '/fonts/archivo-italic.woff2',
   '/js/sagoma.js',
@@ -365,6 +370,7 @@ const PRECACHE = [
   '/js/exercise-log.js',
   '/js/hr-model.js',
   '/js/ai-context.js',
+  '/js/ai-trainer.js',
   '/js/plan-days.js',
   '/js/md-lite.js',
   '/js/daily-metrics.js',

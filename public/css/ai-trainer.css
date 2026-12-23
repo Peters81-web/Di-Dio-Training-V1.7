@@ -1,715 +1,79 @@
-/* ============================================================
-   AI TRAINER — CSS autonomo (non dipende da styles.css)
-   Regola: nessun !important su proprietà gestite da JavaScript
-   ============================================================ */
+/* ================================================================
+   ai-trainer.css — la pagina Coach, sopra vs2.css
 
-/* ── Reset base ─────────────────────────────────────────────── */
-*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+   I campi dentro .vs-notte restano chiari: si scrive su un foglio, non
+   sul blu. Percio' il loro colore non segue --testo, che li' e' bianco.
+   ================================================================ */
+.vs2 .co-dove { font-size: 15px; font-weight: 650; }
+.vs2 .co-corpo { display: flex; flex-direction: column; gap: 44px; padding: 28px var(--bordo) 12px; }
+.vs2 .co-gruppo { display: flex; flex-direction: column; gap: 8px; }
+.vs2 #formCard { gap: 22px; }
 
-body.ai-page {
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-    background: #f0f2f8;
-    background-image: none;
-    color: #1a1a2e;
-    min-height: 100vh;
-    -webkit-font-smoothing: antialiased;
+/* ── Quello che si scrive ──────────────────────────────────────── */
+.vs2 .co-campo {
+  display: block; width: 100%; padding: 12px 14px; border: 1.5px solid var(--testo-3); border-radius: var(--raggio);
+  background: var(--su-colore); color: var(--navy); font-size: 16px; line-height: 1.45; resize: vertical;
+  field-sizing: content; min-height: 118px; max-height: 50vh;  /* cresce col testo, dove il browser lo sa fare */
 }
+.vs2 .co-conta { display: flex; justify-content: space-between; gap: 12px; margin-top: 6px; font-variant-numeric: tabular-nums; }
+.vs2 .co-spunti { display: flex; flex-wrap: wrap; gap: 8px; }
+.vs2 .co-spunti button {
+  min-height: 44px; padding: 6px 14px; border: 1.5px solid var(--riga); border-radius: var(--raggio);
+  background: none; color: var(--testo); font-size: 14px; font-weight: 600; text-align: left; cursor: pointer;
+}
+.vs2 .co-spunti button[aria-pressed="true"] { background: var(--testo); color: var(--scritta-scelta); }
 
-body.ai-page a { text-decoration: none; }
-body.ai-page button { font-family: inherit; cursor: pointer; border: none; }
-body.ai-page input, body.ai-page textarea, body.ai-page select { font-family: inherit; }
-body.ai-page h1, body.ai-page h2, body.ai-page h3, body.ai-page h4 { line-height: 1.3; }
+/* Sei attivita' non stanno in una riga: tre colonne, coi fili in mezzo. */
+.vs2 .co-attivita { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5px; background: var(--riga); }
+.vs2 .co-attivita button { background: var(--fondo); }
+.vs2 .co-attivita button + button { border-left: 0; }
 
-/* ── NAVBAR ─────────────────────────────────────────────────── */
-.ai-nav {
-    position: sticky;
-    top: 0;
-    z-index: 300;
-    background: #1a1a2e;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.3);
-}
-.ai-nav-inner {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 0 1.5rem;
-    height: 60px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-}
-.ai-nav-brand {
-    display: flex;
-    align-items: center;
-    gap: .6rem;
-    font-weight: 700;
-    font-size: 1rem;
-    color: #fff;
-}
-.ai-nav-brand i { color: #4361ee; font-size: 1.2rem; }
-.ai-nav-links { display: flex; align-items: center; gap: .5rem; }
-.ai-nav-link {
-    display: flex;
-    align-items: center;
-    gap: .4rem;
-    padding: .45rem .85rem;
-    border-radius: 8px;
-    font-size: .82rem;
-    font-weight: 500;
-    color: rgba(255,255,255,0.75);
-    transition: background .15s, color .15s;
-}
-.ai-nav-link:hover { background: rgba(255,255,255,0.08); color: #fff; }
-.ai-logout-btn {
-    width: 36px; height: 36px;
-    border-radius: 8px;
-    display: flex; align-items: center; justify-content: center;
-    color: rgba(255,255,255,0.7);
-    transition: background .15s, color .15s;
-}
-.ai-logout-btn:hover { background: rgba(220,38,38,0.25); color: #ef4444; }
+.vs2 .co-extra summary { min-height: 44px; display: flex; align-items: center; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.vs2 .co-extra label { display: block; margin: 4px 0 10px; }
+.vs2 .co-genera { width: 100%; min-height: 56px; font-size: 17px; }
+.vs2 .vs-fila > .co-genera { flex: 1 1 100%; }
 
-/* ── Hamburger mobile (visibile solo ≤ 768px) ──────────────── */
-.ai-nav-toggle {
-    display: none;
-    width: 40px; height: 40px;
-    border-radius: 8px;
-    background: rgba(255,255,255,0.08);
-    border: 1px solid rgba(255,255,255,0.15);
-    color: #fff;
-    font-size: 1.1rem;
-    cursor: pointer;
-    transition: background .15s, transform .15s;
-    align-items: center;
-    justify-content: center;
-}
-.ai-nav-toggle:hover  { background: rgba(255,255,255,0.15); }
-.ai-nav-toggle:active { transform: scale(0.95); }
+/* ── L'attesa: la sagoma che si scrive da sola ─────────────────── */
+.vs2 .co-attesa { --alta: 110px; padding: 28px 24px; border-radius: 12px; scroll-margin: 20px; }
+.vs2 .co-attesa .vs-sagoma { margin-bottom: 22px; }
+.vs2 .co-attesa .vs-sagoma__b { transform-origin: bottom; animation: co-cresce 1.8s ease-in-out infinite; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(2) { animation-delay: .1s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(3) { animation-delay: .2s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(4) { animation-delay: .3s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(5) { animation-delay: .4s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(6) { animation-delay: .5s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(7) { animation-delay: .6s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(8) { animation-delay: .7s; }
+.vs2 .co-attesa .vs-sagoma__b:nth-child(9) { animation-delay: .8s; }
+@keyframes co-cresce { 0%, 100% { transform: scaleY(.25); } 45%, 65% { transform: scaleY(1); } }
 
-/* ── HERO ───────────────────────────────────────────────────── */
-.ai-hero {
-    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 50%, #4361ee 100%);
-    padding: 3rem 1.5rem 2.5rem;
-}
-.ai-hero-content {
-    max-width: 1200px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    gap: 1.25rem;
-}
-.ai-hero-icon {
-    width: 64px; height: 64px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.1);
-    border: 2px solid rgba(255,255,255,0.2);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.8rem;
-    color: #fff;
-    flex-shrink: 0;
-    animation: heroPulse 3s ease-in-out infinite;
-}
-@keyframes heroPulse {
-    0%,100% { box-shadow: 0 0 0 0 rgba(255,255,255,0.15); }
-    50%      { box-shadow: 0 0 0 10px rgba(255,255,255,0); }
-}
-.ai-hero-title {
-    font-size: 2rem;
-    font-weight: 800;
-    color: #fff;
-    margin-bottom: .3rem;
-}
-.ai-hero-sub {
-    font-size: .9rem;
-    color: rgba(255,255,255,0.8);
-}
+/* ── Il piano ──────────────────────────────────────────────────── */
+.vs2 #aiResponseContainer { scroll-margin: 20px; }
+.vs2 #titoloPiano:focus { outline: none; }
+.vs2 .co-giorni { border-top: 1px solid var(--riga); }
+.vs2 .co-giorno { border-bottom: 1px solid var(--riga); }
+.vs2 .co-giorno summary { border-bottom: 0; list-style: none; }
+.vs2 .co-giorno summary::-webkit-details-marker { display: none; }
+.vs2 .co-giorno__corpo { padding: 0 0 18px; }
+.vs2 .co-giorno__corpo h3 { margin: 12px 0 6px; font-size: 15px; font-weight: 750; }
+.vs2 .phase-content :is(h4, h5, h6) { margin: 14px 0 6px; font-size: 16px; color: var(--testo); }
 
-/* ── MAIN LAYOUT ─────────────────────────────────────────────── */
-.ai-main {
-    max-width: 1200px;
-    margin: 0 auto;
-    padding: 2rem 1.5rem 4rem;
-    display: grid;
-    grid-template-columns: 1fr 300px;
-    gap: 1.5rem;
-    align-items: start;
-}
-.ai-col-main { display: flex; flex-direction: column; gap: 1.25rem; }
-.ai-col-side  { display: flex; flex-direction: column; gap: 1.25rem; }
+/* Da vuoto non deve lasciare un doppio spazio. Con display:none chi usa un
+   lettore di schermo rischia di non sentire l'avviso quando arriva. */
+.vs2 #aiNotice:empty { margin-top: -44px; }
 
-/* ── CARD ────────────────────────────────────────────────────── */
-.ai-card {
-    background: #fff;
-    border-radius: 14px;
-    padding: 1.75rem;
-    box-shadow: 0 2px 12px rgba(0,0,0,0.06);
-}
-.ai-card-side { padding: 1.25rem; }
-.ai-card-title {
-    font-size: 1.05rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    margin-bottom: 1.25rem;
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-}
-.ai-card-title i { color: #4361ee; }
+/* ── Avvisi. Rosso solo per i guasti: una quota da aspettare no. ── */
+.vs2 .rate-limit-note { padding: 4px 0 4px 16px; border-left: 5px solid var(--z2); font-size: 15px; color: var(--testo-2); }
+.vs2 .rate-limit-note strong { display: block; margin-bottom: 4px; color: var(--testo); }
+.vs2 .error-message { padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); font-size: 15px; color: var(--testo); }
 
-/* ── FORM ELEMENTS ───────────────────────────────────────────── */
-.ai-field { margin-bottom: 1.25rem; }
-.ai-label {
-    display: block;
-    font-size: .75rem;
-    font-weight: 700;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    margin-bottom: .6rem;
-}
-.ai-row2 {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-}
-
-/* Activity grid */
-.act-grid {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: .5rem;
-}
-.act-btn {
-    padding: .6rem .4rem;
-    border-radius: 10px;
-    border: 1.5px solid #e5e7eb;
-    background: #f9fafb;
-    font-size: .8rem;
-    font-weight: 600;
-    color: #4b5563;
-    text-align: center;
-    transition: border-color .15s, background .15s, color .15s;
-    white-space: nowrap;
-}
-.act-btn:hover { border-color: #4361ee; color: #4361ee; background: #eff2ff; }
-.act-btn.active { border-color: #4361ee; background: #4361ee; color: #fff; }
-
-/* Pill selector */
-.pill-group { display: flex; gap: .4rem; flex-wrap: wrap; }
-.pill {
-    padding: .4rem .85rem;
-    border-radius: 99px;
-    border: 1.5px solid #e5e7eb;
-    background: #f9fafb;
-    font-size: .8rem;
-    font-weight: 600;
-    color: #4b5563;
-    transition: border-color .15s, background .15s, color .15s;
-}
-.pill:hover { border-color: #4361ee; color: #4361ee; }
-.pill.active { border-color: #4361ee; background: #4361ee; color: #fff; }
-
-/* Textarea */
-.ai-textarea {
-    width: 100%;
-    padding: .85rem 1rem;
-    border: 1.5px solid #e5e7eb;
-    border-radius: 10px;
-    font-size: .9rem;
-    color: #1a1a2e;
-    background: #f9fafb;
-    resize: vertical;
-    min-height: 110px;
-    transition: border-color .15s;
-    line-height: 1.5;
-}
-.ai-textarea:focus { outline: none; border-color: #4361ee; background: #fff; }
-.char-count {
-    text-align: right;
-    font-size: .72rem;
-    color: #9ca3af;
-    margin-top: .3rem;
-}
-
-/* Dati incollati a mano — chiuso di default: è facoltativo, e aperto
-   sposterebbe il pulsante "Genera" sotto la piega su telefono */
-.ai-extra {
-    border: 1px solid #e5e7eb;
-    border-radius: 12px;
-    padding: .75rem .9rem;
-    background: #fafbfc;
-}
-.ai-extra-summary {
-    cursor: pointer;
-    font-size: .85rem;
-    font-weight: 600;
-    color: #4b5563;
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    list-style: none;
-}
-.ai-extra-summary::-webkit-details-marker { display: none; }
-.ai-extra-summary i { color: #4361ee; }
-/* Carattere unicode e non un'icona Font Awesome: per una freccia
-   decorativa non vale la pena dipendere dal caricamento di un font
-   esterno, che se fallisce lascerebbe un quadratino vuoto */
-.ai-extra-summary::after {
-    content: '\25BE'; /* ▾ */
-    font-size: .8rem;
-    color: #9ca3af;
-    margin-left: auto;
-    transition: transform .2s;
-}
-.ai-extra[open] > .ai-extra-summary::after { transform: rotate(180deg); }
-.ai-extra-opt { font-weight: 400; color: #9ca3af; }
-.ai-extra > .ai-label { margin-top: .9rem; }
-.ai-extra-hint {
-    font-size: .75rem;
-    color: #6b7280;
-    line-height: 1.45;
-    margin: .5rem 0 0;
-}
-
-/* Generate button */
-.ai-btn-generate {
-    width: 100%;
-    padding: 1rem;
-    border-radius: 12px;
-    background: linear-gradient(135deg, #4361ee, #7c3aed);
-    color: #fff;
-    font-size: 1rem;
-    font-weight: 700;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: .6rem;
-    transition: opacity .15s, transform .1s;
-    box-shadow: 0 4px 16px rgba(67,97,238,0.35);
-}
-.ai-btn-generate:hover  { opacity: .92; }
-.ai-btn-generate:active { transform: scale(.98); }
-
-/* ── RESPONSE CARD ───────────────────────────────────────────── */
-.response-header {
-    display: flex;
-    align-items: center;
-    gap: 1rem;
-    margin-bottom: 1.25rem;
-    padding-bottom: 1.25rem;
-    border-bottom: 1px solid #f1f5f9;
-}
-.response-icon {
-    width: 48px; height: 48px;
-    border-radius: 50%;
-    background: linear-gradient(135deg, #4361ee, #7c3aed);
-    display: flex; align-items: center; justify-content: center;
-    font-size: 1.4rem;
-    color: #fff;
-    flex-shrink: 0;
-}
-.response-sub {
-    font-size: .8rem;
-    color: #9ca3af;
-    margin-top: .2rem;
-}
-.ai-response-body {
-    line-height: 1.7;
-    color: #374151;
-    font-size: .9rem;
-}
-.ai-response-body h1, .ai-response-body h2, .ai-response-body h3 {
-    color: #1a1a2e;
-    margin: 1.2rem 0 .5rem;
-    font-weight: 700;
-}
-.ai-response-body h3 { font-size: 1rem; color: #4361ee; }
-.ai-response-body h4 { font-size: .9rem; color: #6b7280; margin: .8rem 0 .3rem; }
-.ai-response-body ul, .ai-response-body ol { padding-left: 1.4rem; margin: .4rem 0; }
-.ai-response-body li { margin-bottom: .25rem; }
-.ai-response-body strong { color: #1a1a2e; }
-.ai-response-body p { margin-bottom: .6rem; }
-
-.response-actions {
-    display: flex;
-    gap: .75rem;
-    flex-wrap: wrap;
-    margin-top: 1.5rem;
-    padding-top: 1.25rem;
-    border-top: 1px solid #f1f5f9;
-}
-.ai-btn {
-    display: inline-flex;
-    align-items: center;
-    gap: .4rem;
-    padding: .6rem 1.1rem;
-    border-radius: 9px;
-    font-size: .85rem;
-    font-weight: 600;
-    transition: opacity .15s, transform .1s;
-}
-.ai-btn:active { transform: scale(.97); }
-.ai-btn-primary  { background: #4361ee; color: #fff; box-shadow: 0 2px 8px rgba(67,97,238,0.3); }
-.ai-btn-primary:hover  { opacity: .88; }
-.ai-btn-secondary { background: #f1f5f9; color: #4361ee; border: 1.5px solid #e5e7eb; }
-.ai-btn-secondary:hover { background: #e8ecf8; }
-.ai-btn-ghost { background: transparent; color: #6b7280; border: 1.5px solid #e5e7eb; }
-.ai-btn-ghost:hover { background: #f1f5f9; color: #1a1a2e; }
-
-/* Error message */
-.error-message {
-    background: #fef2f2;
-    color: #b91c1c;
-    border: 1px solid #fca5a5;
-    border-radius: 10px;
-    padding: 1rem 1.25rem;
-    font-size: .88rem;
-    display: flex;
-    align-items: flex-start;
-    gap: .6rem;
-}
-
-/* Preview list */
-.preview-list { display: flex; flex-direction: column; gap: .75rem; margin: 1rem 0; }
-.preview-item {
-    border: 1px solid #e5e7eb;
-    border-radius: 10px;
-    overflow: hidden;
-}
-.preview-item-header {
-    display: flex;
-    align-items: center;
-    gap: .75rem;
-    padding: .75rem 1rem;
-    background: #f9fafb;
-    border-bottom: 1px solid #e5e7eb;
-}
-.preview-item-number {
-    width: 24px; height: 24px;
-    border-radius: 50%;
-    background: #4361ee;
-    color: #fff;
-    font-size: .72rem;
-    font-weight: 700;
-    display: flex; align-items: center; justify-content: center;
-    flex-shrink: 0;
-}
-.preview-item-header h4 { font-size: .9rem; font-weight: 600; color: #1a1a2e; }
-.preview-item-details { padding: .75rem 1rem; font-size: .82rem; color: #6b7280; line-height: 1.6; }
-.preview-item-details p { margin-bottom: .3rem; }
-.preview-item-details strong { color: #374151; }
-
-/* ── SIDEBAR ─────────────────────────────────────────────────── */
-.ctx-header {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    margin-bottom: 1rem;
-}
-.ctx-header i { color: #4361ee; }
-.ctx-title {
-    font-size: .95rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    flex: 1;
-}
-.ctx-badge {
-    font-size: .72rem;
-    font-weight: 700;
-    background: #fef3c7;
-    color: #b45309;
-    padding: .2rem .6rem;
-    border-radius: 99px;
-}
-.ctx-stats {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: .6rem;
-    margin-bottom: 1rem;
-}
-.ctx-stat {
-    background: #f9fafb;
-    border-radius: 8px;
-    padding: .6rem .75rem;
-    display: flex;
-    flex-direction: column;
-    gap: .15rem;
-}
-.ctx-stat i { color: #4361ee; font-size: .75rem; }
-.ctx-stat span { font-size: 1rem; font-weight: 700; color: #1a1a2e; }
-.ctx-stat small { font-size: .68rem; color: #9ca3af; }
-
-/* Elenco di cosa viene inviato all'AI. Le voci spente non sono errori:
-   sono dati che l'utente non ha ancora registrato, con l'indicazione di
-   come ottenerli. */
-.ctx-detail { margin-bottom: 1rem; }
-.ctx-row {
-    display: flex;
-    align-items: baseline;
-    gap: .45rem;
-    padding: .3rem 0;
-    font-size: .76rem;
-    border-bottom: 1px solid #f3f4f6;
-}
-.ctx-row:last-child { border-bottom: none; }
-.ctx-row i { font-size: .62rem; flex-shrink: 0; width: .8rem; }
-.ctx-row.is-on  i { color: #15803d; }
-.ctx-row.is-off i { color: #d1d5db; }
-.ctx-row-l { font-weight: 600; color: #4b5563; flex-shrink: 0; }
-.ctx-row-v { color: #6b7280; margin-left: auto; text-align: right; }
-.ctx-row.is-off .ctx-row-l { color: #9ca3af; font-weight: 500; }
-.ctx-row.is-off .ctx-row-v { color: #9ca3af; font-style: italic; }
-.ctx-hint {
-    font-size: .75rem;
-    font-weight: 700;
-    color: #6b7280;
-    text-transform: uppercase;
-    letter-spacing: .06em;
-    margin-bottom: .5rem;
-    display: flex;
-    align-items: center;
-    gap: .35rem;
-}
-.ctx-hint i { color: #f59e0b; }
-
-/* La card quando lo storico non c'è. Due stati DIVERSI a colpo d'occhio:
-   grigio = non hai ancora allenamenti (normale), giallo = non sono
-   riuscito a leggerli (guasto). Prima erano la stessa cosa: la card non
-   compariva affatto, e il piano usciva senza dati senza dirlo. */
-.ctx-empty {
-    display: flex;
-    align-items: flex-start;
-    gap: .5rem;
-    padding: .7rem .8rem;
-    border-radius: 8px;
-    font-size: .78rem;
-    line-height: 1.45;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    color: #4b5563;
-}
-.ctx-empty i { color: #9ca3af; margin-top: .18rem; flex-shrink: 0; }
-.ctx-empty strong { color: #1a1a2e; }
-.ctx-empty.is-error {
-    background: #fffbeb;
-    border-color: #fcd34d;
-    color: #78350f;
-}
-.ctx-empty.is-error i      { color: #d97706; }
-.ctx-empty.is-error strong { color: #78350f; }
-.ctx-empty code {
-    /* Il messaggio del database può essere lungo e senza spazi: senza
-       questo esce dalla card invece di andare a capo. */
-    display: block;
-    margin-top: .3rem;
-    font-size: .72rem;
-    word-break: break-word;
-    color: #92400e;
-}
-
-/* Il limite di quota di Groq. Volutamente NON rosso: non è un guasto, è
-   un'attesa. Il rosso manderebbe a cercare un problema che non c'è. */
-.rate-limit-note {
-    display: flex;
-    align-items: flex-start;
-    gap: .7rem;
-    padding: 1rem 1.1rem;
-    border-radius: 10px;
-    background: #fffbeb;
-    border: 1px solid #fcd34d;
-    color: #78350f;
-    line-height: 1.5;
-}
-.rate-limit-note i      { color: #d97706; font-size: 1.1rem; margin-top: .15rem; flex-shrink: 0; }
-.rate-limit-note strong { display: block; margin-bottom: .35rem; }
-.rate-limit-note p      { margin: 0; font-size: .85rem; color: #92400e; }
-
-.quick-prompts { display: flex; flex-direction: column; gap: .4rem; }
-.quick-prompt-btn {
-    text-align: left;
-    padding: .55rem .75rem;
-    background: #f9fafb;
-    border: 1px solid #e5e7eb;
-    border-radius: 8px;
-    font-size: .78rem;
-    color: #374151;
-    transition: background .15s, border-color .15s;
-    cursor: pointer;
-}
-.quick-prompt-btn:hover { background: #eff2ff; border-color: #4361ee; color: #4361ee; }
-
-.side-title {
-    font-size: .88rem;
-    font-weight: 700;
-    color: #1a1a2e;
-    margin-bottom: .85rem;
-    display: flex;
-    align-items: center;
-    gap: .4rem;
-}
-.side-title i { color: #4361ee; }
-.tips-list {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: .6rem;
-}
-.tips-list li {
-    font-size: .8rem;
-    color: #6b7280;
-    padding-left: 1rem;
-    position: relative;
-    line-height: 1.5;
-}
-.tips-list li::before {
-    content: '→';
-    position: absolute;
-    left: 0;
-    color: #4361ee;
-    font-size: .7rem;
-}
-.includes-grid {
-    display: grid;
-    grid-template-columns: 1fr 1fr;
-    gap: .6rem;
-}
-.inc-item {
-    display: flex;
-    align-items: center;
-    gap: .5rem;
-    font-size: .78rem;
-    color: #374151;
-    background: #f9fafb;
-    border-radius: 8px;
-    padding: .5rem .65rem;
-}
-.inc-item i { color: #4361ee; font-size: .8rem; width: 14px; }
-
-/* ── LOADING OVERLAY ─────────────────────────────────────────── */
-/* IMPORTANTE: nessun display qui — lo gestisce solo JavaScript   */
-.ai-loading-overlay {
-    position: fixed;
-    inset: 0;
-    background: rgba(10,10,30,0.8);
-    backdrop-filter: blur(6px);
-    z-index: 9999;
-    align-items: center;
-    justify-content: center;
-}
-.loading-box {
-    background: rgba(255,255,255,0.06);
-    border: 1px solid rgba(255,255,255,0.1);
-    border-radius: 20px;
-    padding: 2.5rem;
-    text-align: center;
-    color: #fff;
-    min-width: 260px;
-}
-.loading-robot {
-    font-size: 3.5rem;
-    margin-bottom: .75rem;
-    animation: bounce 1.2s ease-in-out infinite;
-}
-@keyframes bounce {
-    0%,100% { transform: translateY(0); }
-    50%      { transform: translateY(-8px); }
-}
-.loading-dots {
-    display: flex;
-    justify-content: center;
-    gap: .4rem;
-    margin-bottom: .75rem;
-}
-.loading-dots span {
-    width: 8px; height: 8px;
-    border-radius: 50%;
-    background: rgba(255,255,255,0.5);
-    animation: dotPulse 1.4s ease-in-out infinite;
-}
-.loading-dots span:nth-child(2) { animation-delay: .2s; }
-.loading-dots span:nth-child(3) { animation-delay: .4s; }
-@keyframes dotPulse {
-    0%,80%,100% { opacity: .3; transform: scale(.8); }
-    40%          { opacity: 1;  transform: scale(1); }
-}
-.loading-msg {
-    font-size: .875rem;
-    font-weight: 500;
-    opacity: .85;
-    margin-bottom: 1rem;
-    min-height: 1.3em;
-}
-.loading-bar-wrap {
-    background: rgba(255,255,255,0.1);
-    border-radius: 4px;
-    height: 4px;
-    overflow: hidden;
-}
-.loading-bar {
-    height: 100%;
-    background: linear-gradient(90deg, #4361ee, #7c3aed);
-    border-radius: 4px;
-    width: 0%;
-    transition: width 1.5s ease;
-}
-
-/* ── RESPONSIVE ─────────────────────────────────────────────── */
-@media (max-width: 900px) {
-    .ai-main { grid-template-columns: 1fr; }
-    .ai-col-side { order: -1; }
-    .ai-col-side .ai-card-side:not(#contextCard) { display: none; }
-}
-@media (max-width: 600px) {
-    .act-grid       { grid-template-columns: repeat(2, 1fr); }
-    .ai-row2        { grid-template-columns: 1fr; }
-    .ai-hero        { padding: 2rem 1rem 1.75rem; }
-    .ai-hero-title  { font-size: 1.5rem; }
-    .ai-hero-icon   { width: 50px; height: 50px; font-size: 1.5rem; }
-    .ai-main        { padding: 1rem 1rem 3rem; }
-    .ai-card        { padding: 1.25rem; }
-    .response-actions { gap: .5rem; }
-    .ai-btn         { padding: .55rem .9rem; font-size: .8rem; }
-}
-@media (max-width: 380px) {
-    .act-grid { grid-template-columns: repeat(2, 1fr); }
-}
-
-/* ── Mobile navbar (≤ 768px) ───────────────────────────────── */
-@media (max-width: 768px) {
-    .ai-nav-toggle { display: flex; }
-
-    /* Menu chiuso di default su mobile: drop-down sotto la navbar */
-    .ai-nav-links {
-        display: none;
-        position: absolute;
-        top: 100%;
-        left: 8px;
-        right: 8px;
-        flex-direction: column;
-        align-items: stretch;
-        gap: 4px;
-        padding: 10px;
-        background: #1a1a2e;
-        border: 1px solid rgba(255,255,255,0.1);
-        border-radius: 12px;
-        box-shadow: 0 8px 24px rgba(0,0,0,0.45);
-        z-index: 350;
-        animation: aiNavDrop .18s ease-out;
-    }
-    .ai-nav.open .ai-nav-links { display: flex; }
-
-    .ai-nav-link {
-        width: 100%;
-        padding: .65rem .9rem;
-        font-size: .9rem;
-        justify-content: flex-start;
-    }
-    .ai-nav-link span { display: inline; } /* ripristina label sui link mobile */
-    .ai-logout-btn { width: 100%; height: 40px; border-radius: 8px; }
-
-    @keyframes aiNavDrop {
-        from { opacity: 0; transform: translateY(-6px); }
-        to   { opacity: 1; transform: translateY(0);    }
-    }
-}
+/* ── Cosa sa di te ─────────────────────────────────────────────── */
+.vs2 .ctx-empty { font-size: 15px; color: var(--testo-2); }
+.vs2 .ctx-empty strong { display: block; color: var(--testo); }
+.vs2 .ctx-empty.is-error { padding: 4px 0 4px 16px; border-left: 5px solid var(--rosso); }
+.vs2 .ctx-empty code { font-size: 13px; word-break: break-word; }
+.vs2 .ctx-row { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 12px; padding: 12px 0; border-top: 1px solid var(--riga); font-size: 15px; }
+.vs2 .ctx-row-l { font-weight: 650; }
+.vs2 .ctx-row-v { color: var(--testo-2); overflow-wrap: anywhere; }
+.vs2 .ctx-row.is-off .ctx-row-l { font-weight: 400; color: var(--testo-3); }
+.vs2 .ctx-row.is-off .ctx-row-v::before { content: 'Manca: '; color: var(--rosso-testo); font-weight: 650; }

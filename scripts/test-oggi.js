@@ -44,6 +44,11 @@ check('fatta: distanza, tempo, passo vero, battito',
   voci(O.datiFatti({ activity_type: 'running' }, { actual_duration: 50, distance: 8.13, heart_rate_avg: 151 })),
   ['8,13 chilometri', '50′ in tutto', '6:09 passo al km', '151 battiti in media']);
 check('la didascalia sotto la sagoma', S.didascalia(S.daScheda(di('a23')).blocchi), { prima: '21′ facili', centro: '3 × 6′, recupero 2′', dopo: '10′ facili' });
+const ai = (main, altro) => S.daScheda(Object.assign({ name: 'x', activity_type: 'running', total_duration: 40, main_phase: main }, altro));
+check('il coach dell app scrive "min" e i pallini: stessa forma', ai('- **5 x 3 min** in Z4, recupero 90 s', { warmup: '- 10 min in Z1' }).blocchi.map(x => x.min),
+  S.daScheda({ name: 'x', activity_type: 'running', total_duration: 40, warmup: "10' in Z1", main_phase: "5 x 3' in Z4, recupero 90\"" }).blocchi.map(x => x.min));
+check('ma "5:00 min/km" e un passo, non una durata', [ai('6 x 800 m a 5:00 min/km, recupero 90 s').blocchi[0].min,
+  O.dati({ activity_type: 'running', main_phase: '- 20 min a 5:00 min/km' })[0]], [4, { valore: '5:00', etichetta: 'passo al km' }]);
 check('la durata detta e quella scritta', /^48 minuti/.test(S.descrivi(S.daScheda(di('a23')).blocchi, 48)), true);
 
 console.log('\n— le date —');

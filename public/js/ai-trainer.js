@@ -1,22 +1,19 @@
 /**
- * AI Trainer - DiDio Training App
+ * ai-trainer.js — la pagina Coach
+ *
+ * Si scrive un obiettivo, il server lo gira all'AI insieme allo storico, e
+ * il testo che torna diventa schede: ognuna con la sua sagoma, da leggere
+ * PRIMA di salvarle. Un passaggio solo: fino a dicembre 2026 il piano si
+ * leggeva una volta come testo e una seconda come anteprima.
  */
 document.addEventListener('DOMContentLoaded', async function () {
   const supabaseClient = window.supabaseClient || createSupabaseClient();
 
   // ── Difesa XSS ───────────────────────────────────────────────────────────
   // Il testo del piano arriva dall'AI, quindi è influenzabile dal prompt
-  // dell'utente, e finisce sia in innerHTML sia salvato nel database (dove
-  // viene ri-renderizzato da dashboard e archivio).
-  //
-  // sanitizeHtml: per l'HTML prodotto da marked, dove i tag servono davvero.
-  // esc:          per i singoli campi, dove nessun tag è mai legittimo.
-  function sanitizeHtml(html) {
-    if (typeof DOMPurify !== 'undefined') return DOMPurify.sanitize(html);
-    // Se DOMPurify non ha caricato, meglio testo inerte che HTML non filtrato.
-    return window.escapeHtml ? window.escapeHtml(html) : '';
-  }
-
+  // dell'utente. MdLite.render scappa sempre il testo di partenza: è lo
+  // stesso che lo mostra nel dettaglio della scheda, così quello che si
+  // legge qui è quello che si troverà là. esc: per i singoli campi.
   // Riconosce l'errore "colonna inesistente" di PostgREST, per distinguerlo
   // da errori veri (rete, permessi, vincoli) che NON vanno mascherati da un
   // ritentativo silenzioso.
@@ -35,23 +32,24 @@ document.addEventListener('DOMContentLoaded', async function () {
   let generatedWorkouts = [];
   let currentGeneratedActivityType = 'running';
 
+  let riposiDelPiano = 0;
+  let salvando = false;
+  let fermoDa = 0;               // giorni dall'ultima seduta
+  const $ = id => document.getElementById(id);
+
   const elements = {
-    planType: document.getElementById('planType'),
-    fitnessLevel: document.getElementById('fitnessLevel'),
-    aiPrompt: document.getElementById('aiPrompt'),
-    generatePlanBtn: document.getElementById('generatePlanBtn'),
-    aiResponseContainer: document.getElementById('aiResponseContainer'),
-    aiResponse: document.getElementById('aiResponse'),
-    saveWorkoutsBtn: document.getElementById('saveWorkoutsBtn'),
-    regenerateBtn: document.getElementById('regenerateBtn'),
-    newPlanBtn: document.getElementById('newPlanBtn'),
-    workoutPreviewContainer: document.getElementById('workoutPreviewContainer'),
-    workoutPreviewList: document.getElementById('workoutPreviewList'),
-    confirmSaveBtn: document.getElementById('confirmSaveBtn'),
-    cancelSaveBtn: document.getElementById('cancelSaveBtn'),
-    aiLoadingOverlay: document.getElementById('aiLoadingOverlay'),
-    logoutBtn: document.getElementById('logoutBtn'),
-    activityType: document.getElementById('activityType')
+    planType: $('planType'),
+    fitnessLevel: $('fitnessLevel'),
+    aiPrompt: $('aiPrompt'),
+    generatePlanBtn: $('generatePlanBtn'),
+    aiNotice: $('aiNotice'),
+    aiResponseContainer: $('aiResponseContainer'),
+    aiResponse: $('aiResponse'),
+    regenerateBtn: $('regenerateBtn'),
+    newPlanBtn: $('newPlanBtn'),
+    workoutPreviewList: $('workoutPreviewList'),
+    confirmSaveBtn: $('confirmSaveBtn'),
+    activityType: $('activityType')
   };
 
   let workoutContext = null;
@@ -129,7 +127,7 @@ document.addEventListener('DOMContentLoaded', async function () {
         .eq('user_id', currentUser.id)
         .gte('completed_at', sinceIso)
         .order('completed_at', { ascending: false })
-        .limit(30);
+        .limit(100);   // trenta giorni possono avere più di trenta sedute
 
       if (!error) {
         if (dropped.length) {
@@ -278,16 +276,12 @@ document.addEventListener('DOMContentLoaded', async function () {
       });
       const topActivity = Object.entries(actCounts).sort((a, b) => b[1] - a[1])[0]?.[0];
 
-      // Streak (giorni consecutivi)
-      const days = new Set(completed.map(w => w.completed_at.slice(0, 10)));
+      // Giorni di fila, oggi escluso se non ci si è ancora allenati. Date
+      // LOCALI: con toISOString() una corsa dopo mezzanotte era di ieri.
+      const oggi = Oggi.iso(new Date());
+      const days = new Set(completed.map(w => Oggi.iso(new Date(w.completed_at))));
       let streak = 0;
-      const today = new Date();
-      for (let i = 0; i < 30; i++) {
-        const d = new Date(today);
-        d.setDate(d.getDate() - i);
-        const key = d.toISOString().slice(0, 10);
-        if (days.has(key)) { streak++; } else if (i > 0) { break; }
-      }
+      for (let g = days.has(oggi) ? oggi : Oggi.piu(oggi, -1); days.has(g); g = Oggi.piu(g, -1)) streak++;
 
       // Ultimi nomi allenamenti
       const lastWorkouts = completed.slice(0, 5)
@@ -329,7 +323,11 @@ document.addEventListener('DOMContentLoaded', async function () {
           .select('status')
           .eq('user_id', currentUser.id)
           .in('status', ['riposo', 'saltato'])
-          .gte('created_at', thirtyDaysAgo.toISOString());
+          // Il giorno PREVISTO, non quello in cui la scheda è stata scritta:
+          // le schede si scrivono in anticipo, e i riposi della settimana
+          // prossima finivano fra quelli già fatti.
+          .gte('scheduled_date', Oggi.iso(thirtyDaysAgo))
+          .lte('scheduled_date', oggi);
         (statusRows || []).forEach(r => {
           if (r.status === 'riposo') restCount++;
           else if (r.status === 'saltato') skipCount++;
@@ -343,7 +341,8 @@ document.addEventListener('DOMContentLoaded', async function () {
                          restHr:        hrProfile ? hrProfile.restHr : null,
                          maxIsMeasured: hrProfile ? !!hrProfile.maxIsMeasured : false,
                          activityStats, hardSessions, gymProgress };
-      renderContextCard(workoutContext);
+      fermoDa = Math.round((new Date(oggi) - new Date(Oggi.iso(new Date(completed[0].completed_at)))) / 86400000);
+      renderContextCard(workoutContext, await prossimaGara());
     } catch (err) {
       console.warn('Context load error:', err);
       contextError = err;
@@ -366,12 +365,10 @@ document.addEventListener('DOMContentLoaded', async function () {
   function renderNoContextCard(err) {
     const card  = document.getElementById('contextCard');
     const stats = document.getElementById('contextStats');
-    const badge = document.getElementById('contextBadge');
     const box   = document.getElementById('contextDetail');
     const sugg  = document.getElementById('contextSuggestions');
     if (!card || !stats) return;
 
-    if (badge) badge.textContent = '';
     // I suggerimenti rapidi si costruiscono sui numeri dello storico:
     // senza, sarebbero frasi con dei buchi.
     if (sugg) sugg.style.display = 'none';
@@ -380,7 +377,6 @@ document.addEventListener('DOMContentLoaded', async function () {
       const msg = String((err && err.message) || err || 'errore sconosciuto');
       stats.innerHTML =
         '<div class="ctx-empty is-error">' +
-          '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i>' +
           '<strong>Storico non letto.</strong> ' +
           'Il piano verrà generato SENZA i tuoi dati. ' +
           'Ricarica la pagina; se il problema resta, il dettaglio è: ' +
@@ -389,10 +385,9 @@ document.addEventListener('DOMContentLoaded', async function () {
     } else {
       stats.innerHTML =
         '<div class="ctx-empty">' +
-          '<i class="fas fa-circle-info" aria-hidden="true"></i>' +
           '<strong>Nessun allenamento completato negli ultimi 30 giorni.</strong> ' +
           'Il piano sarà tarato solo su obiettivo e livello. ' +
-          'Completa qualche sessione (o incolla i tuoi dati qui sopra) ' +
+          'Completa qualche sessione (o scrivi i tuoi dati qui sopra) ' +
           'e il prossimo piano userà anche quelli.' +
         '</div>';
     }
@@ -402,15 +397,38 @@ document.addEventListener('DOMContentLoaded', async function () {
   }
 
 
+  /** La gara è l'obiettivo più utile da proporre. Se la lettura fallisce, si fa senza. */
+  async function prossimaGara() {
+    try {
+      const { data } = await supabaseClient.from('specific_goals')
+        .select('description, target_date, completed').eq('user_id', currentUser.id);
+      return Oggi.gara(data || [], Oggi.iso(new Date()));
+    } catch (e) { return null; }
+  }
+
   const ACT_LABELS = {
     running: 'Corsa', gym: 'Palestra', yoga: 'Yoga',
-    cycling: 'Ciclismo', mobility: 'Mobilità', walking: 'Camminata'
+    cycling: 'Bici', mobility: 'Mobilità', walking: 'Camminata'
   };
 
-  function renderContextCard(ctx) {
+  /** Accende un pulsante del gruppo e scrive il valore nel campo nascosto. */
+  function scegli(target, valore) {
+    const gruppo = document.querySelector('.vs-scelta[data-target="' + target + '"]');
+    const nuovo = gruppo && [...gruppo.children].find(b => b.dataset.value === valore);
+    if (!nuovo) return;
+    [...gruppo.children].forEach(b => b.setAttribute('aria-pressed', String(b === nuovo)));
+    $(target).value = valore;
+  }
+
+  function contaCaratteri() {
+    $('charCount').textContent = $('aiPrompt').value.length;
+    $('userDataCount').textContent = $('aiUserData').value.length;
+  }
+
+  let attivitaToccata = false;
+
+  function renderContextCard(ctx, gara) {
     const card = document.getElementById('contextCard');
-    const stats = document.getElementById('contextStats');
-    const badge = document.getElementById('contextBadge');
     const quickPrompts = document.getElementById('quickPrompts');
     if (!card) return;
 
@@ -419,29 +437,31 @@ document.addEventListener('DOMContentLoaded', async function () {
     const sugg = document.getElementById('contextSuggestions');
     if (sugg) sugg.style.display = '';
 
-    badge.textContent = ctx.streak > 0 ? `🔥 ${ctx.streak} giorni di fila` : '';
-
-    stats.innerHTML = `
-      <div class="ctx-stat"><i class="fas fa-check-circle"></i><span>${ctx.totalCompleted}</span><small>completati (30gg)</small></div>
-      <div class="ctx-stat"><i class="fas fa-calendar-alt"></i><span>${ctx.avgPerWeek}</span><small>sessioni/sett.</small></div>
-      <div class="ctx-stat"><i class="fas fa-clock"></i><span>${ctx.avgDuration}m</span><small>durata media</small></div>
-      <div class="ctx-stat"><i class="fas fa-running"></i><span>${ACT_LABELS[ctx.topActivity] || ctx.topActivity || '--'}</span><small>attività top</small></div>
-    `;
+    const dati = [[ctx.totalCompleted, ctx.totalCompleted === 1 ? 'seduta in 30 giorni' : 'sedute in 30 giorni'],
+                  [String(ctx.avgPerWeek).replace('.', ','), 'a settimana'], [ctx.avgDuration + '′', 'in media']];
+    if (ctx.streak > 1) dati.push([ctx.streak, 'giorni di fila']);
+    document.getElementById('contextStats').innerHTML = '<dl class="vs-dati">' + dati.map(d =>
+      `<div class="vs-dato"><dt>${d[1]}</dt><dd>${esc(d[0])}</dd></div>`).join('') + '</dl>';
 
     renderContextDetail(ctx);
 
-    // Suggerimenti contestuali
-    const suggestions = buildSuggestions(ctx);
-    quickPrompts.innerHTML = suggestions.map(s =>
-      `<button class="quick-prompt-btn" data-prompt="${s.prompt}" data-activity="${s.activity}">${s.label}</button>`
-    ).join('');
+    // L'attività di partenza è quella che si fa di più, finché non si sceglie.
+    if (!attivitaToccata) scegli('activityType', ctx.topActivity);
 
-    quickPrompts.querySelectorAll('.quick-prompt-btn').forEach(btn => {
+    // Suggerimenti contestuali
+    const suggestions = buildSuggestions(ctx, gara);
+    quickPrompts.innerHTML = suggestions.map((s, i) =>
+      `<button type="button" data-i="${i}" aria-pressed="false">${esc(s.label)}</button>`).join('');
+    quickPrompts.querySelectorAll('button').forEach(btn => {
       btn.addEventListener('click', () => {
-        const promptEl = document.getElementById('aiPrompt');
-        if (promptEl) promptEl.value = btn.dataset.prompt;
-        const actEl = document.getElementById('activityType');
-        if (actEl && btn.dataset.activity) actEl.value = btn.dataset.activity;
+        const s = suggestions[btn.dataset.i];
+        elements.aiPrompt.value = s.prompt;
+        contaCaratteri();
+        attivitaToccata = true;
+        // Il pulsante dell'attività si accende davvero: prima cambiava solo
+        // il campo nascosto, e a schermo restava scelta quella di prima.
+        scegli('activityType', s.activity);
+        quickPrompts.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', String(b === btn)));
       });
     });
 
@@ -550,7 +570,8 @@ document.addEventListener('DOMContentLoaded', async function () {
         ok: true,
         label: 'Appunti di fine sessione',
         value: `${n} ${n === 1 ? 'sessione' : 'sessioni'} · ` +
-               ctx.sessionNotes.map(s => s.date).filter(Boolean).join(', ')
+               ctx.sessionNotes.map(s => s.date).filter(Boolean)
+                 .map(d => Oggi.dataLunga(d).replace(/^\S+ /, '')).join(', ')
       });
     } else {
       rows.push({
@@ -561,30 +582,37 @@ document.addEventListener('DOMContentLoaded', async function () {
     }
 
     box.innerHTML =
-      '<p class="ctx-hint"><i class="fas fa-paper-plane" aria-hidden="true"></i> ' +
-      'Cosa riceve l\'AI</p>' +
       rows.map(r =>
         `<div class="ctx-row ${r.ok ? 'is-on' : 'is-off'}">` +
-          `<i class="fas ${r.ok ? 'fa-check' : 'fa-minus'}" aria-hidden="true"></i>` +
           `<span class="ctx-row-l">${esc(r.label)}</span>` +
           `<span class="ctx-row-v">${esc(r.value)}</span>` +
         '</div>'
       ).join('');
   }
 
-  function buildSuggestions(ctx) {
+  function buildSuggestions(ctx, gara) {
+    const avg = parseFloat(ctx.avgPerWeek), spesso = String(ctx.avgPerWeek).replace('.', ',');
     const suggestions = [];
-    const avg = parseFloat(ctx.avgPerWeek);
-
-    if (ctx.streak === 0) {
+    if (gara && gara.mancano > 0) {
       suggestions.push({
-        label: '🚀 Riparti dopo una pausa',
+        label: 'Preparami alla gara: ' + gara.nome,
+        prompt: `Il mio obiettivo è ${gara.nome}, il ${Oggi.dataLunga(gara.giorno).replace(/^\S+ /, '')}, fra ${gara.mancano} giorni. Mi alleno circa ${spesso} volte a settimana, ${ctx.avgDuration} minuti di media. Crea le prossime sedute per arrivarci preparato, senza aumentare il carico di colpo.`,
+        activity: 'running'
+      });
+    }
+
+    // Una settimana ferma e' una pausa. Prima bastava non essersi allenati
+    // ne' oggi ne' ieri, e a chi fa cinque sedute a settimana si proponeva
+    // di "rientrare senza infortuni".
+    if (fermoDa >= 7) {
+      suggestions.push({
+        label: 'Riparti dopo una pausa',
         prompt: `Ho fatto una pausa e voglio riprendere gradualmente. Negli ultimi 30 giorni ho fatto ${ctx.totalCompleted} allenamenti. Crea un piano soft per rientrare senza infortuni.`,
         activity: ctx.topActivity || 'gym'
       });
     } else if (ctx.streak >= 7) {
       suggestions.push({
-        label: '🔥 Sono in forma, alza il livello',
+        label: 'Alza il livello',
         prompt: `Sono in striscia da ${ctx.streak} giorni e mi sento in forma. Voglio un piano più sfidante. Durata media attuale: ${ctx.avgDuration} min. Aumenta intensità e volume.`,
         activity: ctx.topActivity || 'gym'
       });
@@ -592,20 +620,20 @@ document.addEventListener('DOMContentLoaded', async function () {
 
     if (avg < 2) {
       suggestions.push({
-        label: '📈 Aumenta la frequenza',
-        prompt: `Mi alleno circa ${ctx.avgPerWeek} volte a settimana e voglio aumentare la frequenza gradualmente. Crea un piano da 3-4 sessioni settimanali compatibile con i miei impegni.`,
+        label: 'Allenati più spesso',
+        prompt: `Mi alleno circa ${spesso} volte a settimana e voglio aumentare la frequenza gradualmente. Crea un piano da 3-4 sessioni settimanali compatibile con i miei impegni.`,
         activity: ctx.topActivity || 'gym'
       });
     } else if (avg >= 4) {
       suggestions.push({
-        label: '💪 Ottimizza il recupero',
-        prompt: `Mi alleno ${ctx.avgPerWeek} volte a settimana. Voglio un piano che bilanci carico e recupero, includendo sessioni di mobilità e stretching attivo.`,
+        label: 'Bilancia carico e recupero',
+        prompt: `Mi alleno ${spesso} volte a settimana. Voglio un piano che bilanci carico e recupero, includendo sessioni di mobilità e stretching attivo.`,
         activity: 'mobility'
       });
     }
 
     suggestions.push({
-      label: '🎯 Migliora in ' + (ACT_LABELS[ctx.topActivity] || 'palestra'),
+      label: 'Migliora: ' + (ACT_LABELS[ctx.topActivity] || 'Palestra').toLowerCase(),
       prompt: `Voglio migliorare le mie performance in ${ACT_LABELS[ctx.topActivity] || 'palestra'}. Durata media sessioni: ${ctx.avgDuration} min. Crea un piano progressivo di 4 settimane.`,
       activity: ctx.topActivity || 'gym'
     });
@@ -632,65 +660,45 @@ document.addEventListener('DOMContentLoaded', async function () {
     return elements.activityType ? elements.activityType.value : 'running';
   }
 
-  function inferActivityTypeFromText(workout) {
-    const text = [
-      workout?.activity_type,
-      workout?.name,
-      workout?.objective,
-      workout?.main_phase,
-      workout?.notes,
-      workout?.rawText
-    ].filter(Boolean).join(' ').toLowerCase();
+  function setupEventListeners() {
+    document.querySelectorAll('.vs-scelta[data-target]').forEach(gruppo => {
+      gruppo.addEventListener('click', e => {
+        const b = e.target.closest('button');
+        if (!b) return;
+        if (gruppo.dataset.target === 'activityType') attivitaToccata = true;
+        scegli(gruppo.dataset.target, b.dataset.value);
+      });
+    });
+    ['aiPrompt', 'aiUserData'].forEach(id => $(id).addEventListener('input', contaCaratteri));
+    contaCaratteri();   // tornando indietro il browser rimette il testo scritto
 
-    if (/(corsa|running|ripetute|resistenza|velocit|jogging|fartlek)/.test(text)) return 'running';
-    if (/(palestra|gym|forza|manubri|bilanciere|squat|stacchi|push|pull)/.test(text)) return 'gym';
-    if (/(yoga|saluto al sole)/.test(text)) return 'yoga';
-    if (/(cicl|bike|cycling|bici|spin)/.test(text)) return 'cycling';
-    if (/(mobilit|stretching|flessibilit|mobility)/.test(text)) return 'mobility';
-    if (/(cammin|walking|passeggiata|passo)/.test(text)) return 'walking';
-
-    return currentGeneratedActivityType || 'gym';
+    elements.generatePlanBtn.addEventListener('click', generatePlan);
+    elements.regenerateBtn.addEventListener('click', generatePlan);
+    elements.confirmSaveBtn.addEventListener('click', saveWorkouts);
+    elements.newPlanBtn.addEventListener('click', () => {
+      chiudiPiano();
+      elements.aiPrompt.focus();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    });
   }
 
-  function setupEventListeners() {
-    if (elements.logoutBtn) {
-      elements.logoutBtn.addEventListener('click', async () => {
-        await supabaseClient.auth.signOut();
-        window.location.href = '/';
-      });
-    }
+  function chiudiPiano() {
+    generatedWorkouts = [];
+    elements.aiResponseContainer.style.display = 'none';
+    elements.aiNotice.innerHTML = '';
+    elements.aiPrompt.value = '';
+    contaCaratteri();
+    $('quickPrompts').querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+  }
 
-    if (elements.generatePlanBtn) {
-      elements.generatePlanBtn.addEventListener('click', generatePlan);
-    }
-
-    if (elements.regenerateBtn) {
-      elements.regenerateBtn.addEventListener('click', generatePlan);
-    }
-
-    if (elements.newPlanBtn) {
-      elements.newPlanBtn.addEventListener('click', () => {
-        elements.aiResponseContainer.style.display = 'none';
-        elements.workoutPreviewContainer.style.display = 'none';
-        elements.aiPrompt.value = '';
-        generatedWorkouts = [];
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      });
-    }
-
-    if (elements.saveWorkoutsBtn) {
-      elements.saveWorkoutsBtn.addEventListener('click', showPreview);
-    }
-
-    if (elements.confirmSaveBtn) {
-      elements.confirmSaveBtn.addEventListener('click', saveWorkouts);
-    }
-
-    if (elements.cancelSaveBtn) {
-      elements.cancelSaveBtn.addEventListener('click', () => {
-        elements.workoutPreviewContainer.style.display = 'none';
-      });
-    }
+  /** Mentre l'AI scrive: la sagoma che cresce, e niente seconda richiesta. */
+  function attesa(si) {
+    const box = $('aiLoadingOverlay');
+    box.style.display = si ? 'block' : 'none';
+    if (si) box.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    // Se la quota ha avviato il conto alla rovescia, i pulsanti sono suoi.
+    if (!si && rateLimitTimer) return;
+    elements.generatePlanBtn.disabled = elements.regenerateBtn.disabled = si;
   }
 
   // Il conto alla rovescia in corso, se c'è. Uno solo alla volta: due
@@ -720,10 +728,9 @@ document.addEventListener('DOMContentLoaded', async function () {
     let sec = Number(data && data.retryAfter);
     if (!Number.isFinite(sec) || sec < 1) sec = 0;
 
-    if (elements.aiResponse) {
-      elements.aiResponse.innerHTML =
+    if (elements.aiNotice) {
+      elements.aiNotice.innerHTML =
         '<div class="rate-limit-note">' +
-          '<i class="fas fa-hourglass-half" aria-hidden="true"></i>' +
           '<div>' +
             '<strong>' + esc(msg) + '</strong>' +
             '<p>Non è un guasto dell\'app: è la quota del piano gratuito di ' +
@@ -732,7 +739,6 @@ document.addEventListener('DOMContentLoaded', async function () {
             'non ci stanno.</p>' +
           '</div>' +
         '</div>';
-      elements.aiResponseContainer.style.display = 'block';
     }
     window.showToast(msg, 'warning', 8000);
 
@@ -742,17 +748,19 @@ document.addEventListener('DOMContentLoaded', async function () {
     clearInterval(rateLimitTimer);
     const etichetta = btn.innerHTML;
     btn.disabled = true;
+    // Anche Rigenera: chiede la stessa cosa, e verrebbe rifiutato uguale.
+    elements.regenerateBtn.disabled = true;
 
     const tick = () => {
       if (sec <= 0) {
         clearInterval(rateLimitTimer);
         rateLimitTimer = null;
         btn.disabled = false;
+        elements.regenerateBtn.disabled = false;
         btn.innerHTML = etichetta;
         return;
       }
-      btn.innerHTML = '<i class="fas fa-hourglass-half" aria-hidden="true"></i> ' +
-                      'Riprova fra ' + sec + 's';
+      btn.innerHTML = 'Riprova fra ' + sec + 's';
       sec--;
     };
     tick();
@@ -768,12 +776,15 @@ document.addEventListener('DOMContentLoaded', async function () {
     currentGeneratedActivityType = activityType;
 
     if (!prompt) {
-      window.showToast('Per favore descrivi il tuo obiettivo di allenamento.', 'warning');
+      window.showToast('Scrivi prima cosa vuoi ottenere.', 'warning');
+      elements.aiPrompt.focus();
       return;
     }
 
-    if (window.showAiLoading) window.showAiLoading();
-    generatedWorkouts = [];
+    // Il piano già a schermo resta lì finché non arriva quello nuovo: se la
+    // richiesta fallisce, si può ancora salvare.
+    elements.aiNotice.innerHTML = '';
+    attesa(true);
 
     try {
       // ASPETTA LO STORICO PRIMA DI GENERARE.
@@ -841,47 +852,30 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       const data = await response.json();
 
-      if (elements.aiResponse && data.text) {
-        elements.aiResponse.innerHTML = sanitizeHtml(marked.parse(data.text));
-        elements.aiResponseContainer.style.display = 'block';
-        generatedWorkouts = parseAIResponse(data.text);
-        console.log('Allenamenti parsati:', generatedWorkouts.length, generatedWorkouts);
+      if (!data.text) throw new Error('la risposta è arrivata vuota.');
+      generatedWorkouts = parseAIResponse(data.text);
+      showPreview(data.text);
 
-        // SE NON SI È CAPITO NIENTE, DIRLO ORA.
-        //
-        // Prima il fallimento era silenzioso: il piano compariva a
-        // schermo, sembrava tutto a posto, e solo premendo "Salva" —
-        // magari minuti dopo — arrivava "Nessun allenamento da salvare",
-        // senza spiegare perché. L'utente non aveva modo di collegare le
-        // due cose.
-        //
-        // Il piano NON viene nascosto: resta leggibile e si può copiare a
-        // mano. Si dichiara solo che non è salvabile, e perché.
-        if (!generatedWorkouts.length) {
-          const avviso = document.createElement('div');
-          avviso.className = 'error-message';
-          avviso.innerHTML =
-            '<i class="fas fa-triangle-exclamation" aria-hidden="true"></i> ' +
-            "Il piano è qui sotto, ma non sono riuscito a riconoscerne la " +
-            'struttura in schede: il modello non ha usato le sezioni ' +
-            'Riscaldamento / Fase Principale. <strong>Il pulsante Salva non ' +
-            'funzionerà.</strong> Prova a rigenerare, oppure copia il testo a mano.';
-          elements.aiResponse.prepend(avviso);
-          window.showToast('Piano generato ma non salvabile: struttura non riconosciuta.',
-                           'warning', 8000);
-        }
+      // SE NON SI È CAPITO NIENTE, DIRLO ORA.
+      //
+      // Prima il fallimento era silenzioso: il piano compariva a schermo,
+      // sembrava tutto a posto, e solo premendo "Salva" — magari minuti
+      // dopo — arrivava "Nessun allenamento da salvare", senza spiegare
+      // perché. Il piano NON viene nascosto: resta leggibile e si può
+      // copiare a mano. Si dichiara solo che non è salvabile, e perché.
+      if (!generatedWorkouts.length) {
+        elements.aiNotice.innerHTML = '<div class="error-message">Il piano è qui sotto, ma non sono riuscito a ' +
+          'dividerlo in schede: <strong>non si può salvare.</strong> Prova a rigenerarlo, oppure copia il testo a mano.</div>';
+        window.showToast('Piano generato ma non salvabile: struttura non riconosciuta.', 'warning', 8000);
       }
     } catch (error) {
       console.error('Error generating plan:', error);
       const msg = error.name === 'AbortError'
         ? 'La generazione ha impiegato troppo tempo. Riprova con un obiettivo più breve.'
         : 'Errore: ' + error.message;
-      if (elements.aiResponse) {
-        elements.aiResponse.innerHTML = `<div class="error-message"><i class="fas fa-exclamation-triangle"></i> ${esc(msg)}</div>`;
-        elements.aiResponseContainer.style.display = 'block';
-      }
+      elements.aiNotice.innerHTML = `<div class="error-message">${esc(msg)}</div>`;
     } finally {
-      if (window.hideAiLoading) window.hideAiLoading();
+      attesa(false);
     }
   }
 
@@ -895,13 +889,12 @@ document.addEventListener('DOMContentLoaded', async function () {
 
   function parseAIResponse(text) {
     const workouts = [];
+    riposiDelPiano = 0;
 
     // Oggi, come 'YYYY-MM-DD'. Serve sia per dedurre l'anno quando il
     // titolo dice solo "24 Agosto", sia come punto di partenza per il
     // ripiego progressivo.
-    const now = new Date();
-    const todayIso = new Date(Date.UTC(
-      now.getFullYear(), now.getMonth(), now.getDate(), 12)).toISOString().split('T')[0];
+    const todayIso = Oggi.iso(new Date());
 
     // LA LETTURA DELLA STRUTTURA STA IN plan-days.js.
     //
@@ -913,8 +906,6 @@ document.addEventListener('DOMContentLoaded', async function () {
     const blocks = window.PlanDays
       ? window.PlanDays.parsePlanBlocks(text)
       : [];
-
-    console.log('Blocchi giorno trovati:', blocks.length);
 
     const titles = blocks.map(function (b) { return b.title; });
 
@@ -937,6 +928,7 @@ document.addEventListener('DOMContentLoaded', async function () {
     blocks.forEach(function (day, idx) {
       const firstLine = titles[idx];
       const isRest = day.isRest;
+      if (isRest) riposiDelPiano++;
 
       const warmup = day.warmup;
       const mainPhase = day.mainPhase;
@@ -944,24 +936,20 @@ document.addEventListener('DOMContentLoaded', async function () {
       const notes = day.notes;
 
       if (!isRest && (warmup || mainPhase)) {
+        const name = cleanTitle(firstLine) || firstLine;
         workouts.push({
-          name: cleanTitle(firstLine) || firstLine,
+          name: name,
           scheduled_date: dates[idx],
           warmup: warmup,
           main_phase: mainPhase,
           cooldown: cooldown,
           notes: notes,
-          total_duration: 45,
+          total_duration: day.minuti || 45,
           objective: "Piano generato dall'AI Trainer",
           source: 'ai',
-          activity_type: currentGeneratedActivityType || inferActivityTypeFromText({
-            name: firstLine,
-            warmup,
-            main_phase: mainPhase,
-            cooldown,
-            notes,
-            rawText: day.title + '\n' + mainPhase
-          })
+          // Il tipo lo dice il titolo: "Palestra – Forza" dentro un piano
+          // di corsa veniva salvata come corsa.
+          activity_type: window.PlanDays.activityOf(name) || currentGeneratedActivityType
         });
       }
     });
@@ -969,11 +957,16 @@ document.addEventListener('DOMContentLoaded', async function () {
     return workouts;
   }
 
-  function showPreview() {
-    if (generatedWorkouts.length === 0) {
-      window.showToast('Nessun allenamento da salvare. Genera prima un piano.', 'warning');
-      return;
-    }
+  /** Il piano come schede, prima di salvarle. testo: la risposta intera. */
+  function showPreview(testo) {
+    const n = generatedWorkouts.length;
+    // Con le schede sotto basta l'introduzione; senza, tutto il testo.
+    elements.aiResponse.innerHTML = MdLite.render(n ? window.PlanDays.planIntro(testo) : testo);
+    elements.confirmSaveBtn.style.display = n ? '' : 'none';
+    elements.confirmSaveBtn.textContent = n === 1 ? 'Salva la scheda' : 'Salva ' + n + ' schede';
+    $('riassuntoPiano').textContent = !n ? '' : (n === 1 ? 'Una scheda' : n + ' schede') +
+      (riposiDelPiano ? ' e ' + (riposiDelPiano === 1 ? 'un giorno' : riposiDelPiano + ' giorni') + ' di riposo' : '') +
+      ', da ' + Oggi.dataLunga(generatedWorkouts[0].scheduled_date).toLowerCase() + '. Tocca un giorno per leggerlo.';
 
     // Lo stesso numero che comparirà sulle schede in dashboard, calcolato
     // dalla stessa funzione. Prima l'anteprima contava le posizioni
@@ -984,36 +977,26 @@ document.addEventListener('DOMContentLoaded', async function () {
       ? window.PlanDays.planDayNumbers(generatedWorkouts)
       : generatedWorkouts.map(function () { return null; });
 
-    if (elements.workoutPreviewList) {
-      elements.workoutPreviewList.innerHTML = generatedWorkouts.map(function (w, i) {
-        // Senza numero del piano si ricade sulla posizione: meglio un
-        // numero approssimativo che un cerchio vuoto.
-        const day = dayNumbers[i];
-        const num = day || (i + 1);
-        const hint = day ? `Giorno ${day} del piano` : `Sessione ${i + 1}`;
-        return `
-          <div class="preview-item">
-            <div class="preview-item-header">
-              <span class="preview-item-number" title="${esc(hint)}">${num}</span>
-              <h4>${esc(w.name)}</h4>
-            </div>
-            <div class="preview-item-details">
-              <p><strong>Tipo:</strong> ${esc(w.activity_type || 'gym')}</p>
-              <p><strong>Data:</strong> ${esc(new Date(w.scheduled_date + 'T12:00:00').toLocaleDateString('it-IT'))}</p>
-              ${w.warmup ? `<p><strong>Riscaldamento:</strong> ${esc(w.warmup)}</p>` : ''}
-              ${w.main_phase ? `<p><strong>Fase Principale:</strong> ${esc(w.main_phase)}</p>` : ''}
-              ${w.cooldown ? `<p><strong>Defaticamento:</strong> ${esc(w.cooldown)}</p>` : ''}
-              ${w.notes ? `<p><strong>Note:</strong> ${esc(w.notes)}</p>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('');
-    }
+    const fase = (titolo, t) => t ? `<h3>${titolo}</h3><div class="phase-content">${MdLite.render(t)}</div>` : '';
+    elements.workoutPreviewList.innerHTML = generatedWorkouts.map(function (w, i) {
+      // Senza numero del piano si ricade sulla posizione: meglio un
+      // numero approssimativo che niente.
+      const forma = Sagoma.daScheda(w).blocchi, t = Oggi.titolo(w);
+      return `<details class="co-giorno">
+          <summary class="vs-scheda">${Sagoma.html(forma, { mini: 8, etichetta: Sagoma.descrivi(forma, w.total_duration) })}
+            <span class="vs-scheda__testo">
+              <span class="vs-scheda__quando">Giorno ${dayNumbers[i] || i + 1}, ${esc(Oggi.dataLunga(w.scheduled_date).toLowerCase())}</span>
+              <span class="workout-title">${esc(t.titolo)}</span>
+              <span class="vs-scheda__sotto">${esc([ACT_LABELS[w.activity_type] || w.activity_type, w.total_duration + '′', t.sotto].filter(Boolean).join(', '))}</span>
+            </span></summary>
+          <div class="co-giorno__corpo">${fase('Riscaldamento', w.warmup)}${fase('Fase principale', w.main_phase)}${
+            fase('Defaticamento', w.cooldown)}${fase('Note', w.notes)}</div>
+        </details>`;
+    }).join('');
 
-    if (elements.workoutPreviewContainer) {
-      elements.workoutPreviewContainer.style.display = 'block';
-      elements.workoutPreviewContainer.scrollIntoView({ behavior: 'smooth' });
-    }
+    elements.aiResponseContainer.style.display = '';
+    $('titoloPiano').focus({ preventScroll: true });
+    elements.aiResponseContainer.scrollIntoView({ behavior: 'smooth' });
   }
 
   async function saveWorkouts() {
@@ -1021,6 +1004,10 @@ document.addEventListener('DOMContentLoaded', async function () {
       window.showToast('Nessun allenamento da salvare.', 'warning');
       return;
     }
+    // Un secondo tocco mentre il primo è in viaggio salverebbe tutto due volte.
+    if (salvando) return;
+    salvando = true;
+    elements.confirmSaveBtn.disabled = true;
 
     const activityType = getSelectedActivityType();
 
@@ -1052,15 +1039,16 @@ document.addEventListener('DOMContentLoaded', async function () {
 
       if (result.error) throw result.error;
 
-      window.showToast('Allenamenti salvati con successo!', 'success');
-      generatedWorkouts = [];
-
-      if (elements.workoutPreviewContainer) elements.workoutPreviewContainer.style.display = 'none';
-      if (elements.aiResponseContainer) elements.aiResponseContainer.style.display = 'none';
-      if (elements.aiPrompt) elements.aiPrompt.value = '';
+      const n = generatedWorkouts.length;
+      window.showToast(n === 1 ? 'Scheda salvata.' : n + ' schede salvate.', 'success', 8000,
+                       { label: 'Vai a Oggi', href: '/dashboard' });
+      chiudiPiano();
     } catch (error) {
       console.error('Error saving workouts:', error);
       window.showToast('Errore durante il salvataggio: ' + error.message, 'error');
+    } finally {
+      salvando = false;
+      elements.confirmSaveBtn.disabled = false;
     }
   }
 
