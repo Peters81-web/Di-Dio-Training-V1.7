@@ -58,6 +58,9 @@
              Variabilità, FC a riposo e sonno. Li scrive daily-metrics.js. -->
         <section id="metricheOggi" aria-label="Dati del risveglio"></section>
 
+        <!-- Una volta a settimana, se c'è un obiettivo: vita-oggi.js -->
+        <section class="vs-pila" id="vitaOggi" aria-label="Girovita" hidden></section>
+
         <!-- ── 3. SETTIMANA ──────────────────────────────────── -->
         <section class="vs-pila">
             <div class="vs-capo">
@@ -306,6 +309,8 @@
     <!-- daily-metrics.js PRIMA di fase3-features.js, che legge
          window.DailyMetrics subito dopo aver disegnato il recupero -->
     <script src="/js/daily-metrics.js"></script>
+    <script src="/js/corpo.js"></script>
+    <script src="/js/vita-oggi.js"></script>
     <script src="/js/fase3-features.js"></script>
 </body>
 </html>

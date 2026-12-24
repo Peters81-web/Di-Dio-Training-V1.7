@@ -69,6 +69,19 @@
     return out;
   }
 
+  /**
+   * Tocca misurare il girovita? Se si', il lunedi' della settimana; se no, null.
+   * Una misura a settimana, solo finche' c'e' un obiettivo da raggiungere.
+   * Chi si e' misurato da venerdi' in poi e' a posto anche per la settimana
+   * dopo: richiederlo il lunedi' misurerebbe la cena, non l'andamento.
+   */
+  function toccaVita(righe, meta, oggi) {
+    if (!meta || meta.entro && meta.entro < oggi) return null;
+    var g = new Date(oggi + 'T12:00:00Z'), indietro = function (n) { return new Date(g.getTime() - n * 86400000).toISOString().slice(0, 10); };
+    var daLunedi = (g.getUTCDay() + 6) % 7, u = ultimo(righe, 'waist');
+    return u && u.giorno >= indietro(daLunedi + 3) ? null : indietro(daLunedi);
+  }
+
   /** Gli anni compiuti. Dividendo i giorni per 365,25 il compleanno arrivava un giorno dopo o prima. */
   function eta(nascita, oggi) {
     var n = String(nascita || '').slice(0, 10);
@@ -90,7 +103,7 @@
   }
 
   var Corpo = { giorno: giorno, ordina: ordina, con: con, ultimo: ultimo, variazione: variazione,
-                media2Settimane: media2Settimane, obiettivoVita: obiettivoVita, eta: eta, bmi: bmi, confini: confini };
+                media2Settimane: media2Settimane, obiettivoVita: obiettivoVita, toccaVita: toccaVita, eta: eta, bmi: bmi, confini: confini };
   if (typeof module !== 'undefined' && module.exports) module.exports = Corpo;
   radice.Corpo = Corpo;
 })(typeof window !== 'undefined' ? window : globalThis);

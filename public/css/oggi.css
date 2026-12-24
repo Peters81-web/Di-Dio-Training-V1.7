@@ -61,6 +61,14 @@
 .vs2 #metricheOggi .dm-btn i { display: none; }
 
 /* ── Settimana ─────────────────────────────────────────────────── */
+.vs2 #vitaOggi { gap: 8px; }
+.vs2 #vitaOggi[hidden] { display: none; }
+.vs2 #vitaOggi h2:focus { outline: none; }
+.vs2 #vitaSalta { padding: 0; color: var(--testo); font-size: 14px; font-weight: 600; text-underline-offset: 3px; }
+.vs2 .og-vita { display: flex; gap: 10px; margin-top: 4px; }
+.vs2 .og-vita .form-control { flex: 1 1 0; min-width: 0; }
+.vs2 .og-vita .vs-btn { flex: 1 1 0; }
+
 .vs2 .og-settimana { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .vs2 .og-giorno {
   display: flex; flex-direction: column; align-items: stretch; gap: 6px; min-width: 0; padding: 0;

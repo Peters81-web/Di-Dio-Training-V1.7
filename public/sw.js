@@ -362,7 +362,8 @@
 //         nella pagina. Le modifiche alle schede entrano solo dopo la
 //         conferma. Il generatore di piani sta su /bozza. Richiede
 //         migrations/012; senza, il Coach resta il generatore.
-const CACHE_NAME  = 'didio-v94';
+//   v95 → Oggi: il girovita una volta a settimana, da scrivere li'.
+const CACHE_NAME  = 'didio-v95';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -388,6 +389,7 @@ const PRECACHE = [
   '/js/statistiche.js',
   '/js/punti.js',
   '/js/corpo.js',
+  '/js/vita-oggi.js',
   '/js/profile.js',
   '/js/scheda.js',
   '/js/settimana.js',
