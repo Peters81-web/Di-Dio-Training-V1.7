@@ -63,6 +63,14 @@
             <h2 class="vs-sezione">Le sedute del mese</h2>
             <div class="vs-schede" id="arcElenco"></div>
         </section>
+
+        <!-- ── Quello che sta solo su Garmin: garmin-anno.js ───── -->
+        <section class="vs-pila ar-importa" id="arcImporta">
+            <h2 class="vs-sezione">Manca qualche seduta?</h2>
+            <p class="vs-testo" id="arcImportaStato" aria-live="polite">Confronto l’archivio con Garmin e ti mostro quelle che non ci sono. Aggiungi tu.</p>
+            <button type="button" class="vs-btn vs-btn--linea" id="arcCerca">Cerca su Garmin</button>
+            <div id="arcImportaEsito"></div>
+        </section>
     </div>
 </main>
 
@@ -166,6 +174,8 @@
 <script src="/js/sagoma.js"></script>
 <script src="/js/oggi.js"></script>
 <script src="/js/archivio.js"></script>
+<script src="/js/confronto.js"></script>
+<script src="/js/garmin-anno.js"></script>
 
 </body>
 </html>

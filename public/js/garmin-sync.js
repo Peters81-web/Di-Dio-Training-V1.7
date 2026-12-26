@@ -74,9 +74,30 @@
       e.comeSiRisolve = dati.comeSiRisolve;
       e.dettaglio     = dati.dettaglio;
       e.giorniFalliti = dati.giorniFalliti;
+      e.stato         = r.status;
+      e.chiave        = dati.chiave;
       throw e;
     }
     return dati;
+  }
+
+  // Quanto aspettare prima di ritentare un mese. Garmin, dopo molte letture
+  // di fila, per un po' non risponde: il 26 dicembre lo storico si fermo' al
+  // quarto mese su dodici. Un minuto di pausa costa meno di ricominciare.
+  var PAUSE = [20, 60];
+
+  async function conPazienza(periodo, dice) {
+    for (var i = 0; ; i++) {
+      try { return await chiama(periodo); } catch (e) {
+        // Una chiave scaduta, un guasto nostro (500) o una scrittura rifiutata non guariscono aspettando.
+        var passa = !e.stato || e.stato === 429 || e.stato > 500;
+        if (!passa || e.chiave || e.giorniFalliti || i >= PAUSE.length) throw e;
+        for (var s = PAUSE[i]; s > 0; s--) {
+          dice('Garmin non risponde, riprovo fra ' + s + ' secondi');
+          await new Promise(function (ok) { setTimeout(ok, 1000); });
+        }
+      }
+    }
   }
 
   function mostraEsito(totale, zone) {
@@ -131,6 +152,13 @@
       righe += '</ul></div>';
     }
 
+    if (totale.senzaRisposta.length) {
+      righe += '<div class="gr-scartati"><p>In <strong>' + totale.senzaRisposta.length + '</strong> ' +
+               (totale.senzaRisposta.length === 1 ? 'giorno' : 'giorni') + ' Garmin non ha risposto sul battito a riposo (' +
+               esc(totale.senzaRisposta[0]) + (totale.senzaRisposta.length > 1 ? ' → ' + esc(totale.senzaRisposta[totale.senzaRisposta.length - 1]) : '') +
+               '). Riscarica quel periodo per completarli.</p></div>';
+    }
+
     // E le giornate che il database ha comunque rifiutato.
     if (totale.giorniFalliti && totale.giorniFalliti.length) {
       righe += '<div class="gr-errore"><p><strong>' + totale.giorniFalliti.length +
@@ -176,7 +204,7 @@
 
     var pezzi = tronconi(da, a);
     var totale = { giorniScritti: 0, conSonno: 0, conHrv: 0, conFc: 0,
-                   cambiati: [], scartati: [], giorniFalliti: [] };
+                   cambiati: [], scartati: [], giorniFalliti: [], senzaRisposta: [] };
     var zone = null;
 
     // Tutt'e due: con "Ultimi 7 giorni" ancora acceso partivano due letture insieme.
@@ -186,11 +214,11 @@
 
     try {
       for (var i = 0; i < pezzi.length; i++) {
-        if (prog) {
-          prog.textContent = 'Periodo ' + (i + 1) + ' di ' + pezzi.length +
-                             ' — ' + pezzi[i].from + ' → ' + pezzi[i].to;
-        }
-        var r = await chiama(pezzi[i]);
+        var dove = 'Periodo ' + (i + 1) + ' di ' + pezzi.length +
+                   ' — ' + pezzi[i].from + ' → ' + pezzi[i].to;
+        var dice = function (t) { if (prog) prog.textContent = dove + (t ? '. ' + t : ''); };
+        dice('');
+        var r = await conPazienza(pezzi[i], dice);
         totale.giorniScritti += r.giorniScritti || 0;
         totale.conSonno      += r.conSonno || 0;
         totale.conHrv        += r.conHrv   || 0;
@@ -204,6 +232,7 @@
         if (Array.isArray(r.giorniFalliti)) {
           totale.giorniFalliti = totale.giorniFalliti.concat(r.giorniFalliti);
         }
+        totale.senzaRisposta = totale.senzaRisposta.concat(r.senzaRisposta || []);
         if (r.zone) zone = r.zone;
       }
       mostraEsito(totale, zone);

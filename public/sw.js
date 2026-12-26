@@ -363,7 +363,9 @@
 //         conferma. Il generatore di piani sta su /bozza. Richiede
 //         migrations/012; senza, il Coach resta il generatore.
 //   v95 → Oggi: il girovita una volta a settimana, da scrivere li'.
-const CACHE_NAME  = 'didio-v95';
+//   v96 → Archivio: le sedute dell'anno che stanno solo su Garmin. Lo
+//         storico del sonno riprova da solo quando Garmin rallenta.
+const CACHE_NAME  = 'didio-v96';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -401,6 +403,8 @@ const PRECACHE = [
   '/js/utils.js',
   '/js/app-core.js',
   '/js/archivio.js',
+  '/js/confronto.js',
+  '/js/garmin-anno.js',
   '/js/tcx-import.js',
   '/js/weather.js',
   '/js/exercise-log.js',

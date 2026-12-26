@@ -141,13 +141,14 @@ document.addEventListener('DOMContentLoaded', function () {
    * una colonna non correlata, ed è il motivo per cui il ripiego graduato
    * esiste. Qui era ancora nella forma vecchia.
    */
-  function fetchData() {
+  /** poi: cosa fare a pagina ridisegnata (o quando la lettura e' fallita). */
+  function fetchData(poi) {
     var plan = PLAN_COLS.slice();
     var dropped = [];
 
     function attempt(n) {
       if (n > 8) {
-        handle({ error: new Error('Troppi tentativi di ripiego'), data: null });
+        handle({ error: new Error('Troppi tentativi di ripiego'), data: null }, poi);
         return;
       }
       query(BASE_COLS + ',workout_plans(' + plan.join(',') + ')', function (res) {
@@ -157,15 +158,15 @@ document.addEventListener('DOMContentLoaded', function () {
                          'eseguire le migrazioni in migrations/. Ignorate: ' +
                          dropped.join(', '));
           }
-          handle(res);
+          handle(res, poi);
           return;
         }
-        if (!isMissingColumnError(res.error)) { handle(res); return; }
+        if (!isMissingColumnError(res.error)) { handle(res, poi); return; }
 
         var bad = missingColumnName(res.error);
         // Senza sapere QUALE colonna manca non si può togliere alla
         // cieca: meglio mostrare l'errore vero.
-        if (!bad || plan.indexOf(bad) === -1) { handle(res); return; }
+        if (!bad || plan.indexOf(bad) === -1) { handle(res, poi); return; }
 
         plan = plan.filter(function (c) { return c !== bad; });
         dropped.push(bad);
@@ -184,11 +185,12 @@ document.addEventListener('DOMContentLoaded', function () {
       .then(cb);
   }
 
-  function handle(res) {
+  function handle(res, poi) {
     if (res.error) {
       console.error('Archivio: errore caricamento', res.error);
       document.getElementById('arcGrid').innerHTML =
         '<p class="ar-attesa vs-testo">Non sono riuscito a leggere gli allenamenti. Ricarica la pagina.</p>';
+      if (poi) poi();
       return;
     }
     allCompleted = res.data || [];
@@ -201,7 +203,7 @@ document.addEventListener('DOMContentLoaded', function () {
         statusPlans = (r2 && !r2.error) ? (r2.data || []) : [];
         return profilo;
       })
-      .then(function () { indexByDay(); render(); });
+      .then(function () { indexByDay(); render(); if (poi) poi(); });
   }
 
   function indexByDay() {
@@ -243,6 +245,7 @@ document.addEventListener('DOMContentLoaded', function () {
     var ora = new Date();
     document.getElementById('arcMonthLabel').textContent = MONTHS[viewMonth];
     document.getElementById('arcAnno').textContent = viewYear;
+    document.getElementById('arcCerca').textContent = 'Cerca le sedute del ' + viewYear;
     document.getElementById('arcToday').hidden =
       viewYear === ora.getFullYear() && viewMonth === ora.getMonth();
   }
@@ -425,6 +428,13 @@ document.addEventListener('DOMContentLoaded', function () {
     btn.disabled = false;
     if (fatte) fetchData(); else renderRecupero();
   }
+
+  // Per garmin-anno.js, che aggiunge le sedute dell'anno mostrato.
+  window.ArchivioPagina = {
+    anno: function () { return viewYear; },
+    ricarica: function () { return new Promise(function (ok) { fetchData(ok); }); },
+    recupera: recupera
+  };
 
   // ── Dettaglio giorno ──────────────────────────────────────────
   // idSeduta: arrivando dall'elenco si scende alla seduta toccata.
