@@ -2063,8 +2063,16 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       garminCall('/biometric-service/heartRateZones/v2', token)
     ]);
 
+    // RIFIUTATO NON E' VUOTO. Dopo un centinaio di letture di fila Garmin
+    // risponde 429 per un po', in mezzo secondo. Il 26 dicembre nove mesi di
+    // sonno finirono cosi': ogni rifiuto diventava "nessun dato" e si passava
+    // al mese dopo. Adesso si scrive quello che e' arrivato, si dice che il
+    // periodo e' incompleto, e chi chiama aspetta e lo ripete.
+    const muta = r => !r.ok && r.stato !== 404;
+    let incompleto = muta(sonnoRes) || muta(hrvRes);
     const fcPerGiorno = {}, senzaRisposta = [];
     for (let i = 0; i < giorni.length; i += 8) {
+      if (incompleto) { senzaRisposta.push(...giorni.slice(i)); break; }   // altre domande allungano solo l'attesa
       const blocco = giorni.slice(i, i + 8);
       const esiti = await Promise.all(blocco.map(g =>
         garminCall('/wellness-service/wellness/dailyHeartRate?date=' + g, token)));
@@ -2075,7 +2083,7 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
         }
         // Senza risposta non vuol dire senza dato: si dice, perche' un
         // giorno saltato in silenzio sembra un giorno senza orologio.
-        if (!e.ok && e.stato !== 404) senzaRisposta.push(blocco[k]);
+        if (muta(e)) { senzaRisposta.push(blocco[k]); if (e.stato === 429) incompleto = true; }
       });
     }
 
@@ -2102,8 +2110,8 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
 
     if (!date.length) {
       return res.json({
-        periodo: { da, a }, giorniScritti: 0, cambiati: [], senzaRisposta: senzaRisposta,
-        nota: 'Garmin non ha dati per questo periodo. Normale per i giorni ' +
+        periodo: { da, a }, giorniScritti: 0, cambiati: [], senzaRisposta: senzaRisposta, incompleto: incompleto,
+        nota: incompleto ? 'Garmin non ha risposto.' : 'Garmin non ha dati per questo periodo. Normale per i giorni ' +
               'in cui non hai indossato l orologio.'
       });
     }
@@ -2150,6 +2158,7 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       giorniFalliti: giorniFalliti,
       scartati: scartati,
       senzaRisposta: senzaRisposta,
+      incompleto: incompleto,
       conSonno:  date.filter(d => righe[d].sleep_minutes !== undefined).length,
       conHrv:    date.filter(d => righe[d].hrv_rmssd     !== undefined).length,
       conFc:     date.filter(d => righe[d].resting_hr    !== undefined).length,
