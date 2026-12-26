@@ -368,7 +368,9 @@
 //   v97 → "Il tuo 2026": il recap dell'anno, da Statistiche.
 //   v98 → Archivio: una seduta fatta di piu' file contiene gia' le attivita'
 //         che la compongono, e non si aggiungono una seconda volta.
-const CACHE_NAME  = 'didio-v98';
+//   v99 → Storico del sonno: se Garmin chiede una pausa si aspetta e si
+//         ripete il mese, invece di crederlo senza dati.
+const CACHE_NAME  = 'didio-v99';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

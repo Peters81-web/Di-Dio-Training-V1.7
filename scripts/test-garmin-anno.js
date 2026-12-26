@@ -155,8 +155,21 @@ async function pagina(browser, porta) {
   await p.fill('#garminFrom', '2026-01-01'); await p.fill('#garminTo', '2026-02-20'); await p.click('#garminSyncBtn');
   await p.waitForFunction(() => !document.getElementById('garminSyncBtn').disabled);
   check('sonno: un rallentamento si aspetta, e il mese si rifa', [n, /62 giorni scritti/.test(await testo(p, '#garminResult'))], [3, true]);
-  check('i giorni senza risposta si dicono', /In 4 giorni Garmin non ha risposto sul battito a riposo/.test(await testo(p, '#garminResult')), true);
+  check('i giorni senza risposta si dicono', /In 4 giorni Garmin non ha risposto \(2026/.test(await testo(p, '#garminResult')), true);
   await p.click('#garminSyncBtn'); await p.waitForFunction(() => !document.getElementById('garminSyncBtn').disabled);
+  // Il caso vero del 26 dicembre: risposta 200, ma con dentro solo una parte.
+  const q = await Finto.apri(browser, porta, 'profile.html'); q.setDefaultTimeout(6000);
+  const chiesti = [];
+  await q.route('**/api/garmin/sync', r => { chiesti.push(r.request().postDataJSON().from); const primo = chiesti.length === 1;
+    return r.fulfill({ json: { giorniScritti: primo ? 9 : 31, conSonno: 31, conHrv: 31, conFc: 31, incompleto: primo, senzaRisposta: primo ? ['2026-01-10'] : [],
+      cambiati: primo ? [{ giorno: '2026-01-02', campo: 'sonno', prima: 400, dopo: 410 }] : [] } }); });
+  await q.evaluate(() => { const v = window.setTimeout; window.setTimeout = (f, ms) => v(f, ms === 1000 ? 2 : ms); });
+  await q.click('.pr-periodo summary');
+  await q.fill('#garminFrom', '2026-01-01'); await q.fill('#garminTo', '2026-01-31'); await q.click('#garminSyncBtn');
+  await q.waitForFunction(() => !document.getElementById('garminSyncBtn').disabled);
+  const esitoQ = await testo(q, '#garminResult');
+  check('un mese arrivato a meta si ripete, e non si conta due volte', [chiesti, /^31 giorni scritti/.test(esitoQ), /non ha risposto/.test(esitoQ)], [['2026-01-01', '2026-01-01'], true, false]);
+  check('i valori sostituiti al primo giro non si perdono', /400 → 410/.test(esitoQ), true);
   check('una chiave rifiutata non si ritenta', [n, /non ha accettato la chiave/.test(await testo(p, '#garminResult'))], [4, true]);
 }
 
@@ -172,6 +185,13 @@ async function serverVero() {
       fs.appendFileSync(${JSON.stringify(log)}, u.replace(/^https:..[^/]*/, '') + '\\n');
       if (/personal-api-key.token/.test(u)) return s.token ? r(s.token, 'no') : r(200, { access_token: 'x'.repeat(30) });
       if (s.lento) { const ora = Date.now; Date.now = () => ora() + 13000; }
+      if (/daily_metrics/.test(u)) { fs.appendFileSync(${JSON.stringify(log)}, 'corpo ' + (o.body || '') + '\\n'); return r(o.method === 'POST' ? 201 : 200, []); }
+      if (/-service/.test(u) && !/activitylist/.test(u)) {
+        globalThis.__n = (globalThis.__n || 0) + 1; if (s.daCapo && /sleep/.test(u)) globalThis.__n = 1;
+        if (globalThis.__n > (s.quante || 1e9)) return r(429, 'no');
+        const g = new URL(u).searchParams.get('date');
+        return /sleep/.test(u) ? r(200, [{ calendarDate: '2026-01-05', sleepTimeSeconds: 27000 }]) : g ? (s.vuoto === g ? r(404, 'no') : r(200, { restingHeartRate: 52 })) : r(200, {});
+      }
       const q = new URL(u).searchParams, da = Number(q.get('start')), max = Math.min(Number(q.get('limit')), s.tetto || 100);
       if (s.rifiuta && Number(q.get('limit')) > s.rifiuta) return r(400, 'no');
       return s.elenco ? r(s.elenco, 'no') : r(200, s.att.slice(da, da + max));
@@ -205,6 +225,18 @@ async function serverVero() {
     check('la corsa di Capodanno sta nell anno di chi la corre', r.json.attivita.map(a => a.giorno), ['2026-01-01']);
     check('troppe letture: 429, non colpa della chiave', [(r = await chiedi('anno=2026', { att: [], elenco: 429 })).stato, /rallentare/.test(r.json.error)], [429, true]);
     check('chiave scaduta: lo dice', [(r = await chiedi('anno=2026', { att: [], token: 401 })).stato, r.json.chiave], [502, true]);
+    const mese = s => { fs.writeFileSync(scena, JSON.stringify(Object.assign({ daCapo: true }, s))); fs.writeFileSync(log, '');
+      return new Promise((ok, ko) => { const q = http.request({ port: P, path: '/api/garmin/sync', method: 'POST', headers: { Authorization: 'Bearer t', 'Content-Type': 'application/json' } }, x => {
+        let t = ''; x.on('data', c => { t += c; }); x.on('end', () => ok(Object.assign({ stato: x.statusCode, letture: fs.readFileSync(log, 'utf8').split('\n').filter(l => /^\/wellness/.test(l)).length }, JSON.parse(t)))); });
+        q.on('error', ko); q.end(JSON.stringify({ from: '2026-01-01', to: '2026-01-31' })); }); };
+    r = await mese({});
+    check('sonno: un mese intero e completo', [r.stato, r.incompleto, r.conFc, r.conSonno, r.letture], [200, false, 31, 1, 31]);
+    r = await mese({ vuoto: '2026-01-09' });
+    check('un giorno senza orologio non e un rifiuto', [r.incompleto, r.conFc, r.senzaRisposta], [false, 30, []]);
+    r = await mese({ quante: 14 });
+    check('rifiutato a meta: si salva il resto, si smette di chiedere e si dice', [r.stato, r.incompleto, r.conFc + r.senzaRisposta.length, r.letture < 31], [200, true, 31, true]);
+    r = await mese({ quante: -1, daCapo: false });
+    check('rifiutato tutto: non e un mese vuoto, e non si insiste', [r.incompleto, r.giorniScritti, r.senzaRisposta.length, r.letture], [true, 0, 31, 0]);
     check('un anno senza senso non arriva a Garmin', [(r = await chiedi('anno=abc', { att: [] })).stato, r.rete], [400, []]);
   } finally { srv.removeAllListeners('exit'); srv.kill(); fs.rmSync(dir, { recursive: true, force: true }); }
 }

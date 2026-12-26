@@ -81,21 +81,32 @@
     return dati;
   }
 
-  // Quanto aspettare prima di ritentare un mese. Garmin, dopo molte letture
-  // di fila, per un po' non risponde: il 26 dicembre lo storico si fermo' al
-  // quarto mese su dodici. Un minuto di pausa costa meno di ricominciare.
-  var PAUSE = [20, 60];
+  // Quanto aspettare prima di ritentare un mese. Garmin accetta un centinaio
+  // di letture, tre mesi circa, poi per un po' rifiuta: su un anno intero le
+  // pause sono la normalita', non un guasto.
+  var PAUSE = [60, 60, 120];
 
   async function conPazienza(periodo, dice) {
+    var cambiati = [];
+    var pausa = async function (quanti) {
+      for (var s = quanti; s > 0; s--) {
+        dice('Garmin chiede una pausa, riprendo fra ' + s + ' secondi');
+        await new Promise(function (ok) { setTimeout(ok, 1000); });
+      }
+    };
     for (var i = 0; ; i++) {
-      try { return await chiama(periodo); } catch (e) {
+      try {
+        var r = await chiama(periodo);
+        // Cio' che e' arrivato e' gia' scritto: ripetendo non risulterebbe piu'
+        // cambiato, quindi i valori sostituiti si tengono da parte.
+        cambiati = cambiati.concat(r.cambiati || []);
+        if (!r.incompleto || i >= PAUSE.length) { r.cambiati = cambiati; return r; }
+        await pausa(PAUSE[i]);
+      } catch (e) {
         // Una chiave scaduta, un guasto nostro (500) o una scrittura rifiutata non guariscono aspettando.
         var passa = !e.stato || e.stato === 429 || e.stato > 500;
         if (!passa || e.chiave || e.giorniFalliti || i >= PAUSE.length) throw e;
-        for (var s = PAUSE[i]; s > 0; s--) {
-          dice('Garmin non risponde, riprovo fra ' + s + ' secondi');
-          await new Promise(function (ok) { setTimeout(ok, 1000); });
-        }
+        await pausa(PAUSE[i]);
       }
     }
   }
@@ -154,7 +165,7 @@
 
     if (totale.senzaRisposta.length) {
       righe += '<div class="gr-scartati"><p>In <strong>' + totale.senzaRisposta.length + '</strong> ' +
-               (totale.senzaRisposta.length === 1 ? 'giorno' : 'giorni') + ' Garmin non ha risposto sul battito a riposo (' +
+               (totale.senzaRisposta.length === 1 ? 'giorno' : 'giorni') + ' Garmin non ha risposto (' +
                esc(totale.senzaRisposta[0]) + (totale.senzaRisposta.length > 1 ? ' → ' + esc(totale.senzaRisposta[totale.senzaRisposta.length - 1]) : '') +
                '). Riscarica quel periodo per completarli.</p></div>';
     }
