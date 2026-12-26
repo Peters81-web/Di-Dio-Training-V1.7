@@ -159,8 +159,11 @@ const DETT = { metricDescriptors: [{ metricsIndex: 0, key: 'directTimestamp' }, 
 
   scena({ schede: [s(1), s(2)], file: () => risposta(429, { error: 'troppe' }) });
   r = await chiedi('/api/garmin/recupera', { planIds: [ID(1), ID(2)] });
-  check('troppe richieste: ci si ferma alla prima', [r.dati.fermato, scaricato(), r.dati.fallite[0].motivo], [true, 1, 'dettaglio: 404; file: 429']);
+  check('troppe richieste: ci si ferma, e restano tutte da fare', [r.dati.rallenta, scaricato(), r.dati.fallite, r.dati.restano], [true, 1, [], [ID(1), ID(2)]]);
   check('e non si scrive niente', mondo.scritture, []);
+  scena({ schede: [s(1), s(2)], file: () => risposta(401, { error: 'no' }) });
+  r = await chiedi('/api/garmin/recupera', { planIds: [ID(1), ID(2)] });
+  check('chiave rifiutata: ci si ferma alla prima e si dice', [r.dati.fermato, scaricato(), r.dati.fallite[0].motivo], [true, 1, 'dettaglio: 404; file: 401']);
   scena({ schede: [] });
   r = await chiedi('/api/garmin/recupera', { planIds: [ID(7)] });
   check('una scheda che non c e si dichiara', [r.dati.fatte, r.dati.fallite[0].motivo], [[], 'scheda non trovata']);

@@ -2947,10 +2947,14 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
       if (t.serieFc && !s.fc)  nuovo.hr_series = t.serieFc;
       if (t.traccia && !s.gps) nuovo.gps_track = t.traccia;
       if (!Object.keys(nuovo).length) {
+        // Troppe richieste: non e' colpa di questa seduta. Si restituisce
+        // insieme alle altre, e chi chiama aspetta un minuto e riprende.
+        if (/file: 429/.test(t.motivi.join('; '))) {
+          return res.json({ fatte, fallite, restano: schede.slice(schede.indexOf(s)).map(x => x.id), rallenta: true });
+        }
         fallite.push({ id: s.id, nome: s.name, motivo: t.motivi.join('; ') || 'niente di nuovo' });
-        // Chiave rifiutata o troppe richieste: insistere sulle altre
-        // peggiora soltanto.
-        if (/file: (401|403|429)/.test(t.motivi.join('; '))) {
+        // Chiave rifiutata: insistere sulle altre peggiora soltanto.
+        if (/file: (401|403)/.test(t.motivi.join('; '))) {
           return res.json({ fatte, fallite, restano: [], fermato: true });
         }
         continue;

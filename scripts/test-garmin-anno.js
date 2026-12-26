@@ -42,6 +42,18 @@ check('due corse nello stesso giorno, una sola gia qui', C.confronta([att('2026-
 check('una seduta non copre due attivita', esito(C.confronta([A, att('2026-09-20T16:00:00Z', 58, 8.5)], [sed('2026-09-20T05:19:00Z', 58, 8.5)])), [1, 1, [], 0]);
 check('la corrispondenza sicura vince su quella somigliante, in qualunque ordine',
   C.confronta([att('2026-09-20T16:00:00Z', 58, 8.5, { nome: 'sera' }), A], [sed('2026-09-20T05:19:00Z', 58, 8.5)]).nuove.map(a => a.nome), ['sera']);
+// Come la scheda del 26 agosto: 10 di riscaldamento, 21 di ripetute, 5 di defaticamento, con le pause vere.
+const conTraccia = (s, tratti) => Object.assign(s, { tracciato: tratti.flatMap(([da, a]) => Array.from({ length: a - da + 1 }, (_, i) => [(da + i) * 60, 140])) });
+const E = conTraccia(sed('2026-08-26T04:14:00Z', 36, 6), [[0, 10], [16, 37], [41, 46]]);
+const parti = [att('2026-08-26T04:14:10Z', 10, 1.6), att('2026-08-26T04:29:49Z', 21, 3.7), att('2026-08-26T04:55:00Z', 5, .7)];
+check('una seduta fatta di tre attivita le contiene tutte', esito(C.confronta(parti, [E])), [3, 0, [], 0]);
+check('anche se il tracciato arriva come testo', esito(C.confronta(parti, [Object.assign({}, E, { tracciato: JSON.stringify(E.tracciato) })])), [3, 0, [], 0]);
+check('anche se l ultima e la sera, e quella in mezzo che non c e si aggiunge', C.confronta([att('2026-09-17T19:12:00Z', 30, 2.7, { nome: 'sera' }), att('2026-09-17T12:00:00Z', 30, 5, { nome: 'mezzogiorno' })],
+  [conTraccia(sed('2026-09-17T05:21:00Z', 60, 4.3, { activity_type: 'walking' }), [[0, 30], [831, 861]])]).nuove.map(a => a.nome), ['mezzogiorno']);
+check('una camminata appena dopo e un altra attivita', esito(C.confronta([att('2026-08-31T05:05:00Z', 10, .7, { tipoApp: 'walking' })], [conTraccia(sed('2026-08-31T04:21:00Z', 40, 5.6), [[0, 40]])])), [0, 1, [], 0]);
+check('due minuti in comune non bastano', esito(C.confronta([att('2026-08-31T04:59:00Z', 20, 2, { tipoApp: 'walking' })], [conTraccia(sed('2026-08-31T04:21:00Z', 40, 5.6), [[0, 40]])])), [0, 1, [], 0]);
+check('senza tracciato valgono inizio e durata', [esito(C.confronta([att('2026-08-31T04:30:00Z', 20, 3)], [sed('2026-08-31T04:21:00Z', 40, 5.6)])), esito(C.confronta([att('2026-08-31T04:50:00Z', 20, 3, { tipoApp: 'walking' })], [sed('2026-08-31T04:21:00Z', 40, 5.6)]))], [[1, 0, [], 0], [0, 1, [], 0]]);
+check('una presa da Garmin con l id contiene solo se stessa', esito(C.confronta([att('2026-08-31T04:30:00Z', 20, 3)], [conTraccia(sed('2026-08-31T04:21:00Z', 40, 5.6, { garmin_activity_id: 5 }), [[0, 40]])])), [0, 1, [], 0]);
 check('partita per sbaglio: non si spunta', esito(C.confronta([att('2026-03-01T08:00:00Z', 1, null)], [])), [0, 0, ['dura meno di due minuti'], 0]);
 check('un doppione gia nell archivio si segnala', esito(C.confronta([], [sed('2026-07-30T04:18:25Z', 33, 5), sed('2026-07-30T04:18:25Z', 33, 5)])), [0, 0, [], 1]);
 const R = C.righe(att('2026-01-31T23:30:00Z', 40, 6, { fcMedia: 20, carico: 5000, temperatura: null }), 'P', 'u1');
@@ -119,6 +131,11 @@ async function pagina(browser, porta) {
       await q.evaluate(() => { window.__D.__guasto = ['completed_workouts']; });
       await cerca(q);
       check('se l archivio non si legge non si propone di aggiungere niente', [await testo(q, '#arcImportaStato'), await q.locator('#arcAggiungi').count(), q.chiamate], ['Non riesco a leggere l’archivio. Riprova.', 0, []]);
+      const m = await apri({ pagine: [{ json: { attivita: parti, prossimo: null } }], cambia: d => {
+        d.workout_plans.push({ id: 'unita', user_id: 'u1', completed: true, scheduled_date: '2026-08-26', garmin_activity_id: null, hr_series: E.tracciato });
+        d.completed_workouts.push(Object.assign({}, E, { workout_id: 'unita', tracciato: undefined })); } });
+      await cerca(m);
+      check('la pagina legge il battito e non propone le parti', [await testo(m, '#arcImportaStato'), await m.locator('#arcAggiungi').count()], ['Su Garmin ci sono 3 attività nel 2026: sono già tutte qui.', 0]);
       const t = await apri({ pagine: [{ json: { attivita: [], prossimo: null } }] });
       await t.click('#arcPrev'); for (let i = 0; i < 11; i++) await t.click('#arcPrev');
       await cerca(t);
@@ -159,7 +176,7 @@ async function serverVero() {
       if (s.rifiuta && Number(q.get('limit')) > s.rifiuta) return r(400, 'no');
       return s.elenco ? r(s.elenco, 'no') : r(200, s.att.slice(da, da + max));
     };`);
-  const P = 41000 + process.pid % 10000;
+  const P = 23000 + process.pid % 9000;   // sotto le porte che il sistema da' a caso
   const srv = spawn(process.execPath, ['-r', finta, 'index.js'], { cwd: path.join(__dirname, '..'), env: Object.assign({}, process.env, { PORT: P, NODE_ENV: 'development', GARMIN_API_KEY: 'k' }) });
   await new Promise((ok, ko) => { srv.stdout.on('data', t => { if (/ascolto/.test(t)) ok(); }); srv.on('exit', () => ko(new Error('il server non parte'))); });
   const chiedi = (q, s) => {

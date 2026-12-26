@@ -137,10 +137,19 @@ check('senza durata ne dati non si disegna niente', S.daCompletato({}, { activit
   check('le chiede a gruppi e riprende quella rimasta', [gruppi, await testo(m, '.toast-message')], [[4, 4, 1], 'Recuperate 8 sedute.']);
   const k = await apri({ cambia: manca });
   let giri = 0;
-  await k.route('**/api/garmin/recupera', r => { giri++; return r.fulfill({ json: { fatte: [], fallite: [{ motivo: 'dettaglio: 404; file: 429' }], restano: [], fermato: true } }); });
+  await k.route('**/api/garmin/recupera', r => { giri++; return r.fulfill({ json: { fatte: [], fallite: [{ motivo: 'dettaglio: 404; file: 401' }], restano: [], fermato: true } }); });
   await k.click('#arcRecuperaBtn');
   await k.waitForTimeout(200);
-  check('se Garmin rifiuta si ferma e dice perche', [giri, /file: 429/.test(await testo(k, '.toast-message')), await k.locator('#arcRecuperaBtn').isEnabled()], [1, true, true]);
+  check('se Garmin rifiuta si ferma e dice perche', [giri, /file: 401/.test(await testo(k, '.toast-message')), await k.locator('#arcRecuperaBtn').isEnabled()], [1, true, true]);
+  // I secondi di pausa si accorciano: conta che riprenda, non che aspetti.
+  const lenta = async quante => { const p = await apri({ cambia: manca }); const v = { giri: 0, p };
+    await p.evaluate(() => { const t = window.setTimeout; window.setTimeout = (f, ms) => t(f, ms === 1000 ? 0 : ms); });
+    await p.route('**/api/garmin/recupera', r => { const ids = r.request().postDataJSON().planIds; v.giri++;
+      return r.fulfill(v.giri <= quante ? (v.giri % 2 ? { json: { fatte: [], fallite: [], restano: ids, rallenta: true } } : { status: 429, json: { error: 'x' } }) : { json: { fatte: ids.map(id => ({ id })), fallite: [], restano: [] } }); });
+    await p.click('#arcRecuperaBtn'); await p.waitForSelector('.toast-message', { timeout: 15000 }); return v; };
+  const [l1, l2] = await Promise.all([lenta(2), lenta(99)]);
+  check('se Garmin rallenta aspetta e riprende, senza perderne', [l1.giri, await testo(l1.p, '.toast-message')], [4, 'Recuperate 8 sedute.']);
+  check('ma non all infinito', [l2.giri, await testo(l2.p, '.toast-message')], [6, 'Garmin continua a rallentare: recuperate 0 su 8. Riprendi più tardi da qui.']);
   const z = await apri({ cambia: manca });
   await z.route('**/api/garmin/recupera', r => r.fulfill({ json: { fatte: [], fallite: [], restano: r.request().postDataJSON().planIds } }));
   await z.click('#arcRecuperaBtn');

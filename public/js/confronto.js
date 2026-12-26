@@ -23,7 +23,30 @@
   }
 
   /**
+   * L'attivita' e' gia' DENTRO la seduta? Fino a dicembre, completando una
+   * scheda con piu' file (riscaldamento, ripetute, defaticamento) se ne
+   * faceva una seduta sola, con l'ora della prima parte e i totali di tutte.
+   * Le altre parti non hanno una seduta loro, e sembrano mancare.
+   *
+   * Lo dice il tracciato del battito, che tiene i tempi veri: se ha misure
+   * per almeno meta' di quei minuti, quei minuti ci sono gia'. Vale anche
+   * quando fra una parte e l'altra passano ore. Senza tracciato restano
+   * l'ora d'inizio e la durata.
+   */
+  function dentroA(a, s) {
+    var da = (new Date(a.quando) - new Date(s.completed_at)) / 1000, dura = (a.durataMin || 0) * 60, t = s.tracciato;
+    if (da < 0 || !dura) return false;
+    if (typeof t === 'string') { try { t = JSON.parse(t); } catch (e) { t = null; } }
+    if (Array.isArray(t) && t.length > 1) {
+      var qui = t.filter(function (x) { return x[0] >= da && x[0] <= da + dura; });
+      return qui.length > 1 && qui[qui.length - 1][0] - qui[0][0] >= dura / 2;
+    }
+    return da + dura <= ((Number(s.actual_duration) || 0) + 3) * 60;
+  }
+
+  /**
    * attivita: da /api/garmin/elenco. sedute: completed_workouts con la scheda.
+   * tracciato: il battito di quelle senza id, se c'e'.
    * { gia, nuove, dubbie: [{ a, perche }], doppie: [seduta] }
    * Ogni seduta vale per un'attivita' sola: prima gli id, poi le ore uguali,
    * poi le misure uguali nello stesso giorno. Fatte in un altro ordine, una
@@ -43,6 +66,12 @@
     var senzaId = function (s) { return !scheda(s).garmin_activity_id; };
     passata(function (a, s) { return Number(scheda(s).garmin_activity_id) === Number(a.activityId); });
     passata(function (a, s) { return senzaId(s) && minuti(a.quando, s.completed_at) <= 3; });
+    // Una seduta puo' contenerne tante, e contarne gia' una: non si consuma.
+    resto = resto.filter(function (a) {
+      var si = sedute.some(function (s) { return senzaId(s) && dentroA(a, s); });
+      if (si) gia++;
+      return !si;
+    });
     passata(function (a, s) { return senzaId(s) && Oggi.iso(new Date(s.completed_at)) === a.giorno && stessaMisura(a, s); });
 
     var nuove = [], dubbie = [];

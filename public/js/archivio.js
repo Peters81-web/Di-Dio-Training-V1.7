@@ -390,7 +390,7 @@ document.addEventListener('DOMContentLoaded', function () {
   async function recupera() {
     var box = document.getElementById('arcRecupero'), testo = box.querySelector('p');
     var btn = document.getElementById('arcRecuperaBtn');
-    var coda = daRecuperare(), totale = coda.length, fatte = 0, fallite = [];
+    var coda = daRecuperare(), totale = coda.length, fatte = 0, fallite = [], pause = 0, lento = false;
     if (!totale || recuperoInCorso) return;
     recuperoInCorso = true;
     btn.disabled = true;
@@ -406,14 +406,29 @@ document.addEventListener('DOMContentLoaded', function () {
           body: JSON.stringify({ planIds: gruppo })
         });
         var d = await r.json().catch(function () { return {}; });
-        if (!r.ok) throw new Error([d.error || 'HTTP ' + r.status, d.comeSiRisolve].filter(Boolean).join(' '));
+        // Dopo un centinaio di file Garmin chiede di rallentare. Si aspetta un
+        // minuto e si riprende da li': cinque pause di fila a vuoto, e basta.
+        if (r.status === 429) d = { fatte: [], fallite: [], restano: gruppo, rallenta: true };
+        else if (!r.ok) throw new Error([d.error || 'HTTP ' + r.status, d.comeSiRisolve].filter(Boolean).join(' '));
         fatte += d.fatte.length;
         fallite = fallite.concat(d.fallite);
+        if (d.fatte.length) pause = 0;
+        if (d.rallenta && pause++ < 5) {
+          coda = d.restano.concat(coda);
+          for (var sec = 60; sec > 0; sec--) {
+            testo.textContent = 'Garmin chiede di rallentare: riprendo fra ' + sec + ' secondi. Recuperate ' + fatte + ' di ' + totale + '.';
+            await new Promise(function (ok) { setTimeout(ok, 1000); });
+          }
+          continue;
+        }
         // Un giro in cui non avanza niente si ripeterebbe all'infinito.
-        if (d.fermato || (d.restano.length && !d.fatte.length && !d.fallite.length)) break;
+        lento = !!d.rallenta;
+        if (lento || d.fermato || (d.restano.length && !d.fatte.length && !d.fallite.length)) break;
         coda = d.restano.concat(coda);
       }
-      if (fallite.length) {
+      if (lento) {
+        toast('Garmin continua a rallentare: recuperate ' + fatte + ' su ' + totale + '. Riprendi più tardi da qui.', 'warning', 12000);
+      } else if (fallite.length) {
         toast((fatte ? 'Recuperate ' + fatte + ' su ' + totale + '. Le altre no: ' : 'Recupero non riuscito: ') +
               fallite[0].motivo + '.', fatte ? 'warning' : 'error', 12000);
       } else if (!fatte) {

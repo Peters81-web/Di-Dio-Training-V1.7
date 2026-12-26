@@ -46,12 +46,20 @@
   async function dallApp(uid) {
     var out = [], r;
     do {
-      r = await sc.from('completed_workouts').select('id, completed_at, actual_duration, distance, workout_plans(name, activity_type, garmin_activity_id)')
+      r = await sc.from('completed_workouts').select('id, workout_id, completed_at, actual_duration, distance, workout_plans(name, activity_type, garmin_activity_id)')
         .eq('user_id', uid).gte('completed_at', (anno - 1) + '-12-31').lte('completed_at', (anno + 1) + '-01-02')
         .order('id', { ascending: true }).range(out.length, out.length + 999);
       if (r.error) throw new Error('Non riesco a leggere l’archivio. Riprova.');
       out = out.concat(r.data || []);
     } while ((r.data || []).length === 1000);
+    // Il battito solo di quelle senza id di Garmin: serve a sapere se una
+    // seduta e' fatta di piu' attivita' (confronto.js). Senza, si va a orario.
+    var t = await sc.from('workout_plans').select('id, hr_series').eq('user_id', uid).eq('completed', true).is('garmin_activity_id', null)
+      .gte('scheduled_date', (anno - 1) + '-12-31').lte('scheduled_date', (anno + 1) + '-01-01');
+    if (t.error && !window.HrModel.isMissingColumnError(t.error)) throw new Error('Non riesco a leggere l’archivio. Riprova.');
+    var per = {};
+    (t.data || []).forEach(function (p) { per[p.id] = p.hr_series; });
+    out.forEach(function (s) { s.tracciato = per[s.workout_id] || null; });
     return out;
   }
 
