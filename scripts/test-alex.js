@@ -200,7 +200,7 @@ async function serverVero() {
     const p = spawn(process.execPath, ['-r', finta, 'index.js'], { cwd: RADICE, env: Object.assign({}, process.env, { PORT: porta, NODE_ENV: 'development', ALEX_FIRE_TOKEN: '', ALEX_ROUTINE_ID: '' }, env) });
     p.stdout.on('data', t => { if (/ascolto/.test(t)) ok(p); }); p.on('exit', () => ko(new Error('il server non parte')));
   });
-  const http = require('http'), P = 20000 + process.pid % 10000 * 2;
+  const http = require('http'), P = 12000 + process.pid % 5000 * 2;
   const chiedi = (porta, corpo, token, s) => {
     fs.writeFileSync(scena, JSON.stringify(s || {})); fs.writeFileSync(log, '');
     return new Promise((ok, ko) => {

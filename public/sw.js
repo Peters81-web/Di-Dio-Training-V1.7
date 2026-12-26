@@ -366,7 +366,9 @@
 //   v96 → Archivio: le sedute dell'anno che stanno solo su Garmin. Lo
 //         storico del sonno riprova da solo quando Garmin rallenta.
 //   v97 → "Il tuo 2026": il recap dell'anno, da Statistiche.
-const CACHE_NAME  = 'didio-v97';
+//   v98 → Archivio: una seduta fatta di piu' file contiene gia' le attivita'
+//         che la compongono, e non si aggiungono una seconda volta.
+const CACHE_NAME  = 'didio-v98';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [

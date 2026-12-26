@@ -61,13 +61,18 @@
     return best;
   }
 
-  /** Le gare corse. "a ritmo gara" e "post-gara" non sono gare: conta come comincia il titolo. */
+  /**
+   * Le gare corse. "a ritmo gara" e "post-gara" non sono gare: conta come
+   * comincia il titolo. Una maratona, mezza compresa, lo e' anche col nome
+   * che le da' Garmin, se non e' la preparazione.
+   */
+  function eGara(nome) { return /^gara\b/i.test(nome) || /\bmaratona\b/i.test(nome) && !/\b(pre|prep|prova|verso|ritmo|preparazione)\b/i.test(nome); }
   function gare(v) {
     return Conti.corse(v).filter(function (c) {
       var pulito = radice.PlanDays && radice.PlanDays.cleanTitle;
-      return /^gara\b/i.test(String((pulito && pulito(c.nome)) || c.nome || '').trim());
+      return eGara(String((pulito && pulito(c.nome)) || c.nome || '').trim());
     }).map(function (c) {
-      var t = Oggi.titolo({ name: c.nome }).titolo.replace(/^gara\s+/i, '');
+      var t = Oggi.titolo({ name: c.nome }).titolo.replace(/^gara\s+/i, '').replace(/^\S+\s+-\s+(?=.*maratona)/i, '');
       return Object.assign({}, c, { titolo: t.charAt(0).toUpperCase() + t.slice(1) });
     });
   }
