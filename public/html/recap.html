@@ -1,0 +1,97 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Il tuo anno - Vortex Stride</title>
+    <link rel="preload" href="/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="preload" href="/fonts/archivo-italic.woff2" as="font" type="font/woff2" crossorigin>
+    <link rel="stylesheet" href="/css/vs2.css">
+    <link rel="stylesheet" href="/css/hr-zones.css">
+    <link rel="stylesheet" href="/css/recap.css">
+    <link rel="manifest" href="/manifest.json">
+    <meta name="theme-color" content="#12294A">
+    <script>
+        // Le app installate prima di dicembre 2026 mandano ancora qui i file
+        // condivisi da Android. L'import vive su Oggi.
+        if (new URLSearchParams(location.search).get('shared') === '1') location.replace('/dashboard?shared=1');
+    </script>
+</head>
+<body class="vs2 vs-con-barra">
+<a class="vs-salta" href="#mainContent">Salta al contenuto principale</a>
+
+<main id="mainContent">
+    <section class="vs-notte" aria-label="L’anno in breve">
+        <div class="vs-pagina vs-fascia re-testa">
+            <div class="vs-testata">
+                <div class="vs-testata__dove"><svg class="vs-segno" viewBox="0 0 30 16" aria-hidden="true"><path d="M4 1 30 0 29 3zM0 5.5 28.4 4.6 27.6 7.4zM3 10 26.8 9 26 11.8zM0 14.6 25.2 13.4 24.2 16z"/></svg><h1 class="re-dove" id="titolo">Il tuo anno</h1></div>
+            </div>
+            <div id="pieno" hidden>
+                <div><p id="grande"></p><p class="vs-testo" id="sotto"></p></div>
+                <dl class="vs-dati" id="totali"></dl>
+                <div id="trama"></div>
+                <p class="vs-nota">Un tratto per ogni giorno: più è alto più è durato, più è rosso più era intenso.</p>
+            </div>
+            <p class="vs-testo" id="avviso" aria-live="polite">Leggo il tuo anno…</p>
+        </div>
+    </section>
+
+    <div class="vs-pagina re-corpo" id="corpo" hidden>
+        <section class="vs-pila" aria-labelledby="hMesi">
+            <h2 class="vs-sezione" id="hMesi">Mese per mese</h2>
+            <div id="mesi"></div>
+        </section>
+
+        <section class="vs-pila" id="sezGare" aria-labelledby="titoloGare">
+            <h2 class="vs-sezione" id="titoloGare"></h2>
+            <div id="gare"></div>
+            <p class="vs-testo" id="fraseGare"></p>
+        </section>
+
+        <section class="vs-pila" aria-labelledby="hMomenti">
+            <h2 class="vs-sezione" id="hMomenti">I momenti migliori</h2>
+            <dl class="re-elenco" id="momenti"></dl>
+        </section>
+
+        <section class="vs-pila" id="sezMotore" aria-labelledby="hMotore">
+            <h2 class="vs-sezione" id="hMotore">Cos’è cambiato in te</h2>
+            <div id="motore"></div>
+        </section>
+
+        <section class="vs-pila" aria-labelledby="hTempo">
+            <h2 class="vs-sezione" id="hTempo">Dove è andato il tempo</h2>
+            <div id="zone"></div>
+            <dl class="re-elenco" id="attivita"></dl>
+        </section>
+
+        <section class="vs-pila re-condividi" aria-labelledby="hCondividi">
+            <h2 class="vs-sezione" id="hCondividi">Fallo vedere</h2>
+            <p class="vs-testo">Un’immagine con i totali e la trama dell’anno. Niente battito, peso o sonno.</p>
+            <button type="button" class="vs-btn" id="condividi">Crea l’immagine</button>
+            <p class="vs-nota" id="condivisa" role="status"></p>
+        </section>
+    </div>
+</main>
+
+<footer class="vs-firma">Vortex Stride · Realizzato da <strong>Di Dio Pietro</strong> · © 2026</footer>
+
+<nav class="vs-barra" aria-label="Principale">
+  <a href="/dashboard"><svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M6 20 8 11h3L9 20zM12 20l3-16h3l-3 16z"/></svg>Oggi</a>
+  <a href="/archivio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Archivio</a>
+  <a class="vs-barra__piu" href="/dashboard?aggiungi=1" aria-label="Nuovo allenamento"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></a>
+  <a href="/stats" aria-current="page"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 20V11M12 20V4M19 20v-6"/></svg>Statistiche</a>
+  <a href="/ai-trainer"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 5h14v11h-7l-4 4v-4H5z"/></svg>Coach</a>
+</nav>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/js/supabase-config.js"></script>
+<script src="/js/utils.js"></script>
+<script src="/js/hr-model.js"></script>
+<script src="/js/plan-days.js"></script>
+<script src="/js/oggi.js"></script>
+<script src="/js/conti.js"></script>
+<script src="/js/recap-conti.js"></script>
+<script src="/js/recap-immagine.js"></script>
+<script src="/js/recap.js"></script>
+</body>
+</html>

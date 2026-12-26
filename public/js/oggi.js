@@ -235,7 +235,7 @@
     return g.nome + (g.mancano === 0 ? ', oggi' : g.mancano === 1 ? ', domani' : ' fra ' + g.mancano + ' giorni');
   }
 
-  var Oggi = { iso: iso, piu: piu, giornoDi: giornoDi, aParole: aParole, dataLunga: dataLunga,
+  var Oggi = { iso: iso, piu: piu, distanza: distanza, giornoDi: giornoDi, aParole: aParole, dataLunga: dataLunga,
                stato: stato, titolo: titolo, nomeSpostato: nomeSpostato, dati: dati, datiFatti: datiFatti, diOggi: diOggi,
                daFare: daFare, settimana: settimana, gara: gara, garaAParole: garaAParole };
   if (typeof module !== 'undefined' && module.exports) module.exports = Oggi;

@@ -365,7 +365,8 @@
 //   v95 → Oggi: il girovita una volta a settimana, da scrivere li'.
 //   v96 → Archivio: le sedute dell'anno che stanno solo su Garmin. Lo
 //         storico del sonno riprova da solo quando Garmin rallenta.
-const CACHE_NAME  = 'didio-v96';
+//   v97 → "Il tuo 2026": il recap dell'anno, da Statistiche.
+const CACHE_NAME  = 'didio-v97';
 const OFFLINE_URL = '/offline.html';
 
 const PRECACHE = [
@@ -379,6 +380,7 @@ const PRECACHE = [
   '/css/statistiche.css',
   '/css/ai-trainer.css',
   '/css/alex.css',
+  '/css/recap.css',
   '/css/profile.css',
   '/css/scheda.css',
   '/css/pianifica.css',
@@ -389,6 +391,9 @@ const PRECACHE = [
   '/js/oggi.js',
   '/js/conti.js',
   '/js/statistiche.js',
+  '/js/recap-conti.js',
+  '/js/recap-immagine.js',
+  '/js/recap.js',
   '/js/punti.js',
   '/js/corpo.js',
   '/js/vita-oggi.js',

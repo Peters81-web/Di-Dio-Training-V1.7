@@ -1,0 +1,70 @@
+/* ==================================================================
+   recap.css — "Il tuo 2026". Pagina: recap.html
+
+   La trama e' l'anno intero: una riga per mese, un tratto per giorno. Il
+   resto della pagina sta zitto, perche' si guarda quella.
+   ================================================================== */
+.vs2 .re-testa { display: flex; flex-direction: column; gap: 20px; padding-top: calc(18px + env(safe-area-inset-top)); padding-bottom: 32px; }
+.vs2 .re-dove { font-size: 15px; font-weight: 650; }
+.vs2 #pieno { display: flex; flex-direction: column; gap: 22px; }
+.vs2 #pieno[hidden], .vs2 .re-corpo[hidden], .vs2 .re-corpo [hidden] { display: none; }
+.vs2 #grande { margin: 0; font-size: clamp(60px, 23vw, 128px); line-height: .84; font-weight: 850; font-style: italic; font-stretch: 116%; letter-spacing: -.04em; white-space: nowrap; }
+.vs2 .re-unita { margin-left: -.1em; font-size: .4em; letter-spacing: -.01em; }
+.vs2 #sotto { margin-top: 12px; font-size: 17px; color: var(--testo); }
+.vs2 #avviso:empty { display: none; }
+
+/* ── La trama ──────────────────────────────────────────────────── */
+.vs2 #trama { display: flex; flex-direction: column; gap: 7px; }
+.vs2 .re-riga { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; align-items: end; font-size: 12px; line-height: 1; color: var(--testo-2); }
+.vs2 .re-riga > div { display: grid; grid-template-columns: repeat(31, minmax(0, 1fr)); align-items: end; height: 30px; margin-right: 5px; transform: skewX(var(--scia)); transform-origin: bottom; }
+.vs2 .re-riga i { display: block; width: 66%; height: 2px; background: var(--riga); opacity: .45; }
+.vs2 .re-riga i[data-z] { border-radius: 1px; opacity: 1; }
+.vs2 .re-riga--futura i { opacity: .2; }
+.vs2 :is(.re-riga, .re-zone, .re-zone__nomi) i[data-z="1"] { background: var(--z1); }
+.vs2 :is(.re-riga, .re-zone, .re-zone__nomi) i[data-z="2"] { background: var(--z2); }
+.vs2 :is(.re-riga, .re-zone, .re-zone__nomi) i[data-z="3"] { background: var(--z3); }
+.vs2 :is(.re-riga, .re-zone, .re-zone__nomi) i[data-z="4"] { background: var(--z4); }
+.vs2 :is(.re-riga, .re-zone, .re-zone__nomi) i[data-z="5"] { background: var(--z5); }
+.vs2 .re-riga i[data-z="forza"] { background: var(--forza); }
+
+.vs2 .re-corpo { display: flex; flex-direction: column; gap: 48px; padding: 32px var(--bordo) 0; }
+
+/* ── Mese per mese ─────────────────────────────────────────────── */
+.vs2 .re-mese { display: grid; grid-template-columns: 88px minmax(0, 1fr) 68px; align-items: center; gap: 0 12px; padding: 7px 0; font-size: 15px; }
+.vs2 .re-mese__nome { font-weight: 650; }
+.vs2 .re-mese__barra { height: 16px; margin-right: 3px; transform: skewX(var(--scia)); transform-origin: bottom; }
+.vs2 .re-mese__barra i { display: block; height: 100%; background: var(--z2); }
+.vs2 .re-mese--top .re-mese__barra i { background: var(--rosso); }
+.vs2 .re-mese__v { font-weight: 700; text-align: right; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.vs2 .re-mese--vuoto { color: var(--testo-3); }
+.vs2 .re-mese small { grid-column: 2 / -1; font-size: 13px; color: var(--testo-3); }
+
+/* ── Elenchi: cosa, quando, quanto ─────────────────────────────── */
+.vs2 .re-elenco { margin: 0; }
+.vs2 .re-elenco > div { display: flex; align-items: baseline; justify-content: space-between; gap: 16px; padding: 13px 0; border-bottom: 1px solid var(--riga); }
+.vs2 .re-elenco dt { font-size: 15px; }
+.vs2 .re-elenco small { display: block; font-size: 13px; color: var(--testo-3); }
+.vs2 .re-elenco dd { margin: 0; font-size: 19px; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
+
+/* ── Gare e confronti ──────────────────────────────────────────── */
+.vs2 #gare { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; }
+.vs2 .re-gara { padding: 18px 20px; border-radius: 12px; background: var(--navy); color: var(--su-colore); }
+.vs2 .re-gara h3 { margin: 0; font-size: 17px; line-height: 1.2; font-weight: 750; }
+.vs2 .re-gara p { margin: 2px 0 0; font-size: 14px; color: var(--riga-chiara); }
+.vs2 .re-gara > strong { display: block; margin: 14px 0 2px; }
+.vs2 :is(.re-gara, .re-confronto) strong { font-size: clamp(32px, 10vw, 40px); line-height: 1; white-space: nowrap; font-weight: 850; font-style: italic; font-stretch: 112%; letter-spacing: -.03em; font-variant-numeric: tabular-nums; }
+.vs2 :is(.re-gara, .re-confronto) strong small { font-size: 15px; letter-spacing: 0; }
+.vs2 #fraseGare:empty { display: none; }
+.vs2 .re-confronto { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin: 16px 0 12px; }
+.vs2 .re-confronto > div { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--testo-2); }
+.vs2 .re-confronto strong { color: var(--testo); }
+.vs2 .re-confronto > div:first-child strong { color: var(--testo-3); }
+.vs2 #motore .re-elenco { margin-top: 12px; }
+.vs2 #corpo .vs-testo strong { color: var(--testo); }
+
+.vs2 .re-zone { display: flex; gap: 2px; height: 34px; margin: 14px 6px 10px 0; transform: skewX(var(--scia)); transform-origin: bottom; }
+.vs2 .re-zone i { flex: 0 1 0; min-width: 3px; }
+.vs2 .re-zone__nomi { display: flex; flex-wrap: wrap; gap: 4px 14px; }
+.vs2 .re-zone__nomi span { display: inline-flex; align-items: center; gap: 6px; }
+.vs2 .re-zone__nomi i { width: 10px; height: 10px; transform: skewX(var(--scia)); }
+.vs2 .re-condividi .vs-btn { width: 100%; }
