@@ -105,6 +105,8 @@
     var oggi = Oggi.iso(new Date());
     var p = Conti.periodo(sedute, stato.giorni, oggi), t = p.ora;
     $('corpo').hidden = !sedute.length;
+    // Lo stesso anno che /recap sceglie da solo: a gennaio, quello appena finito.
+    $('vaiAnno').querySelector('strong').textContent = 'Il tuo ' + (Number(oggi.slice(0, 4)) - (oggi.slice(5, 7) === '01' ? 1 : 0));
     if (!sedute.length) {
       $('riepilogo').innerHTML = '<h1 class="vs-titolo vs-titolo--medio">Ancora niente</h1>' +
         '<p class="vs-testo">I numeri compaiono dopo il primo allenamento registrato.</p>';

@@ -143,7 +143,7 @@ check('nessun esadecimale fuori dalle variabili', resto.match(/#[0-9a-f]{3,8}\b/
 const selettori = [...css.replace(/@font-face\s*{[^}]*}/g, '').replace(/@media[^{]*{/g, '').matchAll(/([^{}]+){/g)]
   .flatMap(m => m[1].split(',')).map(x => x.trim()).filter(Boolean);
 check('nessuna regola esce da .vs2', selettori.filter(x => !x.startsWith('.vs2')), []);
-['vs2-finestre.css', 'oggi.css', 'archivio.css', 'hr-zones.css', 'statistiche.css', 'ai-trainer.css', 'alex.css', 'profile.css', 'scheda.css', 'pianifica.css', 'accesso.css'].forEach(f => {
+['vs2-finestre.css', 'oggi.css', 'archivio.css', 'hr-zones.css', 'statistiche.css', 'ai-trainer.css', 'alex.css', 'recap.css', 'profile.css', 'scheda.css', 'pianifica.css', 'accesso.css'].forEach(f => {
   const t = fs.readFileSync(p('css', f), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '').replace(/@keyframes[^{]*\{(?:[^{}]*\{[^}]*\})*\s*\}/g, '');
   check(f + ': nessun esadecimale', t.match(/#[0-9a-f]{3,8}\b(?=[^{}]*[;}])/gi), null);
   let s = t.replace(/@media[^{]*{/g, '');

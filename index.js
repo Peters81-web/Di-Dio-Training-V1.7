@@ -53,6 +53,7 @@ const HTML_MAP = {
   'reset-password.html': path.join(HTML_DIR, 'reset-password.html'),
   'dashboard.html':      path.join(HTML_DIR, 'dashboard.html'),
   'ai-trainer.html':     path.join(HTML_DIR, 'ai-trainer.html'),
+  'recap.html':          path.join(HTML_DIR, 'recap.html'),
   'alex.html':           path.join(HTML_DIR, 'alex.html'),
   'workout.html':        path.join(HTML_DIR, 'workout.html'),
   'profile.html':        path.join(HTML_DIR, 'profile.html'),
@@ -546,6 +547,7 @@ app.get('/bozza',          (req, res) => sendHtmlFile(res, 'ai-trainer.html'));
 app.get('/workout',        (req, res) => sendHtmlFile(res, 'workout.html'));
 app.get('/profile',        (req, res) => sendHtmlFile(res, 'profile.html'));
 app.get('/stats',          (req, res) => sendHtmlFile(res, 'stats.html'));
+app.get('/recap',          (req, res) => sendHtmlFile(res, 'recap.html'));
 app.get('/weekly_summary', (req, res) => sendHtmlFile(res, 'weekly_summary.html'));
 // Planner e Report non ci sono piu': chi ha ancora l'indirizzo arriva alla
 // pagina che ne ha preso il posto, non all'accesso.
