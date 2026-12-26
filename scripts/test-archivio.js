@@ -127,6 +127,8 @@ check('senza durata ne dati non si disegna niente', S.daCompletato({}, { activit
   const manca = d => { Finto.archivioPieno(d); d.completed_workouts.forEach((c, i) => { c.workout_plans.garmin_activity_id = 100 + i; }); };
   const m = await apri({ cambia: manca });
   check('conta solo quelle senza tracciato', await testo(m, '#arcRecupero p'), 'A 8 sedute prese da Garmin mancano battito e mappa.');
+  const vuote = await apri({ cambia: d => { manca(d); d.completed_workouts.forEach(c => { if (!c.workout_plans.hr_series) c.workout_plans.hr_series = []; }); } });
+  check('di quelle senza battito nemmeno su Garmin non si chiede piu', [await vuote.locator('#arcRecupero').isVisible(), vuote.errori], [false, []]);
   const gruppi = [];
   await m.route('**/api/garmin/recupera', r => { const ids = r.request().postDataJSON().planIds; gruppi.push(ids.length);
     // Il primo giro ne lascia una indietro: va ripresa, non persa.

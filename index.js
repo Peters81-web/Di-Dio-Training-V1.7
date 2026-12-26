@@ -2405,7 +2405,7 @@ function garminSerieCardiaca(d, durataMin) {
   const span = monotoni[monotoni.length - 1][0];
   if (typeof durataMin === 'number' && durataMin > 0) {
     const atteso = durataMin * 60;
-    if (span > atteso * 1.5 || span < atteso / 10) return null;
+    if ((span > atteso * 1.5 && !d.tempoCerto) || span < atteso / 10) return null;
   }
   return garminCampiona(monotoni);
 }
@@ -2457,7 +2457,7 @@ async function garminTracciati(activityId, att, token, chiama) {
   }
   try {
     prendi(garminFile.dettaglioDaFile(file._byte), 'file');
-    if (!out.serieFc && mancaFc) out.motivi.push('file: senza battito');
+    if (!out.serieFc && mancaFc) { out.motivi.push('file: senza battito'); out.senzaBattito = true; }
   } catch (e) {
     out.motivi.push('file: ' + e.message);
   }
@@ -2955,6 +2955,9 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
       const nuovo = {};
       if (t.serieFc && !s.fc)  nuovo.hr_series = t.serieFc;
       if (t.traccia && !s.gps) nuovo.gps_track = t.traccia;
+      // Il file e' arrivato e il battito dentro non c'e' (o ce n'e' troppo
+      // poco): un elenco vuoto lo ricorda, o si richiederebbe per sempre.
+      if (t.senzaBattito && !s.fc) nuovo.hr_series = [];
       if (!Object.keys(nuovo).length) {
         // Troppe richieste: non e' colpa di questa seduta. Si restituisce
         // insieme alle altre, e chi chiama aspetta un minuto e riprende.
@@ -2975,7 +2978,7 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
           body: JSON.stringify(nuovo) });
       const esito = await w.text();
       if (w.ok && /"id"/.test(esito)) {
-        fatte.push({ id: s.id, battito: !!nuovo.hr_series, mappa: !!nuovo.gps_track, via: t.via });
+        fatte.push({ id: s.id, battito: !!t.serieFc, mappa: !!nuovo.gps_track, via: t.via });
       } else {
         fallite.push({ id: s.id, nome: s.name, motivo: 'non salvata: ' + (w.ok ? 'nessuna riga modificata' : esito.slice(0, 120)) });
       }

@@ -157,6 +157,14 @@ const DETT = { metricDescriptors: [{ metricsIndex: 0, key: 'directTimestamp' }, 
   check('si scrive solo cio che manca', mondo.scritture.map(x => Object.keys(x[2])), [['hr_series', 'gps_track'], ['hr_series']]);
   check('e quella completa non si tocca', r.dati.fatte.map(x => x.id), [ID(1), ID(2)]);
 
+  // Le camminate del 2 aprile e del 17 giugno 2026: con pause, e col battito solo all'inizio.
+  const lunga = min => ({ completed_workouts: [{ distance: 0.75, actual_duration: min, heart_rate_avg: 90 }] });
+  scena({ schede: [s(1, lunga(2))] });
+  r = await chiedi('/api/garmin/recupera', { planIds: [ID(1)] });
+  check('una camminata con le pause tiene il suo battito', [r.dati.fatte.map(x => x.battito), mondo.scritture[0][2].hr_series.length > 200], [[true], true]);
+  scena({ schede: [s(1, Object.assign({ gps: [1, 2] }, lunga(71)))] });
+  r = await chiedi('/api/garmin/recupera', { planIds: [ID(1)] });
+  check('se il battito nel file quasi non c e, si ricorda e non si richiede piu', [r.dati.fatte.map(x => x.battito), r.dati.fallite, mondo.scritture.map(x => x[2])], [[false], [], [{ hr_series: [] }]]);
   scena({ schede: [s(1), s(2)], file: () => risposta(429, { error: 'troppe' }) });
   r = await chiedi('/api/garmin/recupera', { planIds: [ID(1), ID(2)] });
   check('troppe richieste: ci si ferma, e restano tutte da fare', [r.dati.rallenta, scaricato(), r.dati.fallite, r.dati.restano], [true, 1, [], [ID(1), ID(2)]]);
