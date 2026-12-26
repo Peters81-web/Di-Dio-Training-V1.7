@@ -140,6 +140,9 @@ function leggiMessaggi(buf, p, fine, campioni) {
 function dettaglioDaFile(buf) {
   const c = leggiFit(estraiFit(buf));
   return {
+    // Nel .fit l'ora e' in secondi per definizione: un tracciato piu' lungo
+    // dell'attivita' vuol dire pause, non un'unita' sbagliata.
+    tempoCerto: true,
     geoPolylineDTO: { polyline: c.filter(x => x.lat !== null).map(x => ({ lat: x.lat, lon: x.lon })) },
     metricDescriptors: [{ metricsIndex: 0, key: 'directTimestamp' }, { metricsIndex: 1, key: 'directHeartRate' }],
     activityDetailMetrics: c.map(x => ({ metrics: [x.t === null ? null : x.t * 1000, x.bpm] }))
