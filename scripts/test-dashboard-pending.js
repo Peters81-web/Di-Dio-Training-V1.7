@@ -191,7 +191,7 @@ checkTrue('si toglie una colonna alla volta',
 checkTrue('e solo quella che il database nomina',
   /missingColumnName\(res\.error\)/.test(ARC));
 checkTrue('un errore che NON è "colonna mancante" resta visibile',
-  /if \(!isMissingColumnError\(res\.error\)\) \{ handle\(res\); return; \}/.test(ARC),
+  /if \(!isMissingColumnError\(res\.error\)\) \{ handle\(res, poi\); return; \}/.test(ARC),
   'permessi e rete devono restare visibili: mascherarli nasconde guasti veri');
 
 console.log('\n— il service worker serve i file nuovi —');

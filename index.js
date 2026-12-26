@@ -1995,6 +1995,30 @@ function garminDifferenze(nuove, esistenti) {
   return cambiati;
 }
 
+/**
+ * Garmin non ha dato il permesso di leggere: perche', e cosa fare.
+ *
+ * LA CHIAVE SCADE, ED E' IL GUASTO PIU' PROBABILE NEL TEMPO. Ma non e'
+ * l'unico: dopo molte letture di fila Garmin risponde 429, e fino al 26
+ * dicembre anche quello diventava "la chiave e' scaduta". Chi lo leggeva
+ * andava a rigenerare una chiave buona invece di aspettare un minuto.
+ */
+function garminSenzaToken(r) {
+  if (r.stato === 429) {
+    return { stato: 429, corpo: { error: 'Garmin chiede di rallentare: troppe letture in poco tempo.',
+                                  comeSiRisolve: 'Riprova fra qualche minuto.', dettaglio: 429 } };
+  }
+  if (!r.stato || r.stato >= 500) {
+    return { stato: 503, corpo: { error: 'Garmin non risponde.', comeSiRisolve: 'Riprova fra qualche minuto.', dettaglio: r.stato || r.errore } };
+  }
+  return { stato: 502, corpo: {
+    error: 'Garmin non ha accettato la chiave.',
+    comeSiRisolve: 'Di solito significa che la chiave personale e scaduta o e stata eliminata. ' +
+                   'Rigenerala su Garmin Connect (Impostazioni -> Chiave API personale), aggiorna ' +
+                   'GARMIN_API_KEY su Vercel e fai un redeploy.',
+    chiave: true, dettaglio: r.stato } };
+}
+
 app.post('/api/garmin/sync', requireAuth, async (req, res) => {
   const apiKey = process.env.GARMIN_API_KEY;
   if (!apiKey) {
@@ -2022,17 +2046,8 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       { method: 'POST', auth: 'ApiKey ' + apiKey });
     const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
     if (!token) {
-      // LA CHIAVE SCADE, ED E' IL GUASTO PIU' PROBABILE NEL TEMPO.
-      // Dirlo chiaramente vale piu' di qualunque altro messaggio: senza,
-      // ci si accorge mesi dopo che mancano dei giorni.
-      return res.status(502).json({
-        error: 'Garmin non ha accettato la chiave.',
-        comeSiRisolve: 'Di solito significa che la chiave personale e scaduta ' +
-                       'o e stata eliminata. Rigenerala su Garmin Connect ' +
-                       '(Impostazioni -> Chiave API personale), aggiorna ' +
-                       'GARMIN_API_KEY su Vercel e fai un redeploy.',
-        dettaglio: tokenRes.stato
-      });
+      const no = garminSenzaToken(tokenRes);
+      return res.status(no.stato).json(no.corpo);
     }
 
     // ── 2. Le tre fonti ───────────────────────────────────────────
@@ -2046,7 +2061,7 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       garminCall('/biometric-service/heartRateZones/v2', token)
     ]);
 
-    const fcPerGiorno = {};
+    const fcPerGiorno = {}, senzaRisposta = [];
     for (let i = 0; i < giorni.length; i += 8) {
       const blocco = giorni.slice(i, i + 8);
       const esiti = await Promise.all(blocco.map(g =>
@@ -2056,6 +2071,9 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
         if (e.ok && d && typeof d.restingHeartRate === 'number') {
           fcPerGiorno[blocco[k]] = d.restingHeartRate;
         }
+        // Senza risposta non vuol dire senza dato: si dice, perche' un
+        // giorno saltato in silenzio sembra un giorno senza orologio.
+        if (!e.ok && e.stato !== 404) senzaRisposta.push(blocco[k]);
       });
     }
 
@@ -2082,7 +2100,7 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
 
     if (!date.length) {
       return res.json({
-        periodo: { da, a }, giorniScritti: 0, cambiati: [],
+        periodo: { da, a }, giorniScritti: 0, cambiati: [], senzaRisposta: senzaRisposta,
         nota: 'Garmin non ha dati per questo periodo. Normale per i giorni ' +
               'in cui non hai indossato l orologio.'
       });
@@ -2129,6 +2147,7 @@ app.post('/api/garmin/sync', requireAuth, async (req, res) => {
       giorniScritti: date.length - giorniFalliti.length,
       giorniFalliti: giorniFalliti,
       scartati: scartati,
+      senzaRisposta: senzaRisposta,
       conSonno:  date.filter(d => righe[d].sleep_minutes !== undefined).length,
       conHrv:    date.filter(d => righe[d].hrv_rmssd     !== undefined).length,
       conFc:     date.filter(d => righe[d].resting_hr    !== undefined).length,
@@ -2490,6 +2509,60 @@ function garminRiassunto(att) {
   return 'Importata da Garmin' + (pezzi.length ? ': ' + pezzi.join(' · ') : '.');
 }
 
+// Le attivita' di un anno, per trovare quelle che nell'archivio mancano.
+//
+// Garmin le da' dalla piu' recente, una pagina alla volta. Si va avanti di
+// quante ne sono ARRIVATE e non di quante se ne sono chieste: se un giorno
+// il tetto per pagina scendesse, non se ne salterebbe nessuna. Finito il
+// tempo si restituisce da dove riprendere, e chi chiama richiama.
+//
+// Con venti per volta si sa che funziona: e' quello che usano le altre rotte.
+// Cento non e' documentato, percio' se Garmin lo rifiuta si torna a venti.
+const GARMIN_PAGINE = [100, 20];
+
+app.get('/api/garmin/elenco', requireAuth, async (req, res) => {
+  const apiKey = process.env.GARMIN_API_KEY;
+  if (!apiKey) return res.status(503).json({ error: 'GARMIN_API_KEY non configurata sul server.' });
+  const anno = String(req.query.anno || ''), avvio = Date.now();
+  let da = Number(req.query.da || 0);
+  if (!/^20\d{2}$/.test(anno) || !Number.isInteger(da) || da < 0 || da > 20000) {
+    return res.status(400).json({ error: 'Anno non valido.' });
+  }
+  try {
+    const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null, { method: 'POST', auth: 'ApiKey ' + apiKey });
+    const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
+    if (!token) {
+      const no = garminSenzaToken(tokenRes);
+      return res.status(no.stato).json(no.corpo);
+    }
+    const attivita = [];
+    let finito = false, quante = 0;
+    while (!finito && Date.now() - avvio < GARMIN_BUDGET_MS / 2) {
+      const r = await garminCall('/activitylist-service/activities/search/activities?start=' + da + '&limit=' + GARMIN_PAGINE[quante], token, { attesa: 15000 });
+      if (r.stato === 400 && GARMIN_PAGINE[quante + 1]) { quante++; continue; }
+      if (!r.ok || !Array.isArray(r._dati)) {
+        logErr('Garmin elenco:', da, r.stato, r.errore);
+        const lento = r.stato === 429;
+        return res.status(lento ? 429 : 502).json({ dettaglio: r.stato || r.errore,
+          error: lento ? 'Garmin chiede di rallentare: troppe letture in poco tempo.' : 'Garmin non ha dato l’elenco delle attività.',
+          comeSiRisolve: 'Riprova fra qualche minuto.' });
+      }
+      da += r._dati.length;
+      finito = !r._dati.length;
+      r._dati.map(garminDaAttivita).forEach(a => {
+        const giorno = String((a && a.inizioLocale) || '').slice(0, 10), quando = garminIstante(a);
+        if (giorno && giorno < anno) finito = true;     // da qui in giu' e' tutto piu' vecchio
+        if (!a || !a.activityId || !quando || giorno.slice(0, 4) !== anno) return;
+        attivita.push(Object.assign(a, { giorno, quando, tipoApp: garminTipoApp(a.tipo), riassunto: garminRiassunto(a) }));
+      });
+    }
+    return res.json({ attivita, prossimo: finito ? null : da });
+  } catch (err) {
+    logErr('Garmin elenco:', err);
+    return res.status(500).json({ error: 'Lettura non riuscita: ' + err.message });
+  }
+});
+
 // Le attivita' di un giorno, per farti scegliere quale.
 app.get('/api/garmin/activities', requireAuth, async (req, res) => {
   const apiKey = process.env.GARMIN_API_KEY;
@@ -2506,11 +2579,8 @@ app.get('/api/garmin/activities', requireAuth, async (req, res) => {
       { method: 'POST', auth: 'ApiKey ' + apiKey });
     const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
     if (!token) {
-      return res.status(502).json({
-        error: 'Garmin non ha accettato la chiave.',
-        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
-                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
-      });
+      const no = garminSenzaToken(tokenRes);
+      return res.status(no.stato).json(no.corpo);
     }
 
     // Si chiedono le ultime attivita' e si filtra per giorno LOCALE: e'
@@ -2568,11 +2638,8 @@ app.post('/api/garmin/complete', requireAuth, async (req, res) => {
       { method: 'POST', auth: 'ApiKey ' + apiKey });
     const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
     if (!token) {
-      return res.status(502).json({
-        error: 'Garmin non ha accettato la chiave.',
-        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
-                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
-      });
+      const no = garminSenzaToken(tokenRes);
+      return res.status(no.stato).json(no.corpo);
     }
 
     // Il riepilogo (tempo in zona, carico) sta nell'ELENCO; mappa e battito
@@ -2861,11 +2928,8 @@ app.post('/api/garmin/recupera', requireAuth, async (req, res) => {
     const tokenRes = await garminCall(GARMIN_TOKEN_PATH, null, { method: 'POST', auth: 'ApiKey ' + apiKey });
     const token = garminEstraiToken(tokenRes._dati, tokenRes._testo).token;
     if (!token) {
-      return res.status(502).json({
-        error: 'Garmin non ha accettato la chiave.',
-        comeSiRisolve: 'Di solito la chiave personale e scaduta. Rigenerala su ' +
-                       'Garmin Connect, aggiorna GARMIN_API_KEY su Vercel e redeploy.'
-      });
+      const no = garminSenzaToken(tokenRes);
+      return res.status(no.stato).json(no.corpo);
     }
 
     for (const s of schede) {

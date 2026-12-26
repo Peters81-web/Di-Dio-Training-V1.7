@@ -191,11 +191,17 @@ checkTrue('e un intervallo malformato',
   /Intervallo non valido/.test(ROTTA));
 
 console.log('\n— i guasti si spiegano, non si subiscono —');
+const senza = new Function(bodyOf(SRC, 'garminSenzaToken') + '\nreturn garminSenzaToken;')();
+const scaduta = senza({ stato: 401 });
 checkTrue('chiave scaduta: messaggio esplicito',
-  /Garmin non ha accettato la chiave/.test(ROTTA) && /scaduta/.test(ROTTA),
+  /non ha accettato la chiave/.test(scaduta.corpo.error) && scaduta.corpo.chiave === true && scaduta.stato === 502,
   'e il guasto piu probabile nel tempo: la chiave dura un anno');
 checkTrue('e dice come rigenerarla',
-  /Impostazioni -> Chiave API personale/.test(ROTTA));
+  /Impostazioni -> Chiave API personale/.test(scaduta.corpo.comeSiRisolve));
+checkTrue('troppe letture, o Garmin giu: non si da la colpa alla chiave',
+  [{ stato: 429 }, { stato: 503 }, { errore: 'timeout' }].every(r => { const x = senza(r); return !x.corpo.chiave && !/chiave/.test(x.corpo.error) && [429, 503].includes(x.stato); }));
+check('tutte le rotte che leggono da Garmin lo chiedono qui',
+  (SRC.match(/garminSenzaToken\(tokenRes\)/g) || []).length, 5);
 checkTrue('migrazione 009 mancante: riconosciuta e spiegata',
   /migrazione 009/.test(ROTTA) && /source/.test(ROTTA),
   'senza, la colonna source rifiuta il valore garmin e l errore sarebbe incomprensibile');
